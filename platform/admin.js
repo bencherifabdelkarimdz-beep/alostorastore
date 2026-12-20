@@ -5,7 +5,7 @@ const A = { user: null, isAdmin: false, ready: false, tab: 'req', users: null, t
 const demo = backend.mode === 'demo';
 
 const header = (right) => `<header class="top"><div class="wrap">
-  <a class="brand" href="./admin.html"><span class="mark">أ</span><span><b>لوحة المشرف</b><small>منصة الأسطورة</small></span></a>
+  <a class="brand" href="./admin.html"><img class="logo-badge" src="../logo-v.jpg" alt="" height="46"><span><b>لوحة المشرف</b><small>منصة الأسطورة</small></span></a>
   <span class="sp"></span>${right || ''}</div></header>`;
 const demoBar = () => (demo ? '<div class="demo">وضع تجريبي: البيانات وهمية. حساب المشرف: admin@demo.dz / demo123</div>' : '');
 const bind = (map) => root.querySelectorAll('[data-act]').forEach((el) => el.addEventListener('click', (e) => { const f = map[el.dataset.act]; if (f) f(el, e); }));
@@ -81,7 +81,7 @@ function paneReq(pane) {
 
 function paneTop(pane) {
   const rows = A.topics.filter((t) => (A.fl === 'all' || t.level === A.fl) && (A.fs === 'all' || t.stream === A.fs));
-  pane.innerHTML = `<div class="bar"><button class="btn pri" style="width:auto;margin:0" data-act="new">+ موضوع جديد</button>
+  pane.innerHTML = `<div class="bar"><button class="btn pri" style="width:auto;margin:0" data-act="new">+ موضوع جديد</button><button class="btn" data-act="imp">استيراد ملف JSON</button><input type="file" id="impf" accept=".json" hidden>
    <select id="fl" style="max-width:180px"><option value="all">كل المستويات</option>${Object.entries(LEVELS).map(([k, v]) => `<option value="${k}" ${A.fl === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
    <select id="fs2" style="max-width:200px"><option value="all">كل الشعب</option>${Object.entries(STREAMS).filter(([k]) => k !== 'all').map(([k, v]) => `<option value="${k}" ${A.fs === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
    <div class="list">${rows.length ? rows.map((t) => `<div class="item"><div class="grow"><b>${esc(t.title)}</b>
@@ -90,6 +90,18 @@ function paneTop(pane) {
     <button class="btn sm" data-act="edit" data-id="${t.id}">تعديل</button></div>`).join('') : '<div class="empty">لا مواضيع بعد. اضغط «موضوع جديد».</div>'}</div>`;
   pane.querySelector('#fl').addEventListener('change', (e) => { A.fl = e.target.value; viewMain(); });
   pane.querySelector('#fs2').addEventListener('change', (e) => { A.fs = e.target.value; viewMain(); });
+  const impf = pane.querySelector('#impf');
+  pane.querySelector('[data-act=imp]').addEventListener('click', () => impf.click());
+  impf.addEventListener('change', async () => {
+    try {
+      const arr = JSON.parse(await impf.files[0].text()); let n = 0;
+      for (const t of arr) for (const st of t.streams || [t.stream]) {
+        if (A.topics.some((x) => x.title === t.title && x.stream === st)) continue;
+        const { streams, ...rest } = t; await backend.saveTopic({ ...rest, stream: st }); n++;
+      }
+      await loadTopics(); toast('تم استيراد ' + n + ' موضوع'); viewMain();
+    } catch (er) { toast(arErr(er), 'err'); }
+  });
   pane.querySelector('[data-act=new]').addEventListener('click', () => {
     A.edit = { title: '', level: '3as', stream: 'sciences', kind: 'exclusive', year: '2027', term: 't1', order: 0, published: false, statement: '', solution: '', statementUrl: '', solutionUrl: '' };
     render();

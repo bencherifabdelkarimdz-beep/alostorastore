@@ -9,10 +9,10 @@ const getDone = () => { try { return new Set(JSON.parse(localStorage.getItem(don
 const setDone = (set) => localStorage.setItem(doneKey(), JSON.stringify([...set]));
 
 const header = (right) => `<header class="top"><div class="wrap">
-  <a class="brand" href="#/"><span class="mark">أ</span><span><b>منصة الأسطورة</b><small>تلاميذ الأستاذ بن شريف عبد الكريم</small></span></a>
+  <a class="brand" href="#/"><img class="logo-badge" src="../logo-v.jpg" alt="الأسطورة" height="46"><span><b>منصة الأسطورة</b><small>الأستاذ بن شريف عبد الكريم</small></span></a>
   <span class="sp"></span>${right || ''}</div></header>`;
 const demoBar = () => (demo ? '<div class="demo">وضع تجريبي: البيانات وهمية ومحفوظة في متصفحك فقط</div>' : '');
-const footer = () => '<div class="foot">© 2026 الأستاذ بن شريف عبد الكريم · <a href="../">متجر الأسطورة</a></div>';
+const footer = () => '<div class="foot"><span class="motto">الأسطورة مر من هنا، أفسحوا الطريق</span>© 2026 الأستاذ بن شريف عبد الكريم · <a href="../">متجر الأسطورة</a></div>';
 const logoutBtn = '<button class="btn sm" data-act="logout">خروج</button>';
 
 backend.onAuth(async (u) => {
@@ -53,6 +53,7 @@ function viewAuth() {
   root.innerHTML = `${demoBar()}${header('<a class="btn sm" href="../">المتجر</a>')}
   <main class="wrap auth">
    <section class="hero">
+     <img class="logo-badge" src="../logo-v.jpg" alt="الأسطورة" height="120"><div class="motto">أبسط مما ترى، وأعمق مما تظن</div><div class="slogan">الأسطورة مر من هنا · أفسحوا الطريق</div>
      <h1>مواضيع <span>حصرية</span> بحلولها المفصّلة، لشعبتك أنت</h1>
      <p>منصة خاصة بتلاميذ الأستاذ بن شريف عبد الكريم: تسجّل مرة واحدة، فتجد مواضيع مستواك وشعبتك مع الحل الكامل لكل تمرين.</p>
      <div class="feat">

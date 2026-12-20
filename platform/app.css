@@ -1,8 +1,7 @@
 :root{--bg:#0b1612;--bg2:#0f1f19;--card:#13261e;--card2:#173027;--line:#244334;--text:#eaf3ee;--mut:#9db4a8;--green:#5CC08A;--gold:#E8B84A;--red:#ef6a6a;--r:18px}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font-family:'Cairo','Segoe UI',Tahoma,system-ui,sans-serif;line-height:1.7;
- background-image:radial-gradient(900px 500px at 85% -10%,rgba(232,184,74,.12),transparent 60%),radial-gradient(800px 600px at -10% 110%,rgba(92,192,138,.14),transparent 60%);background-attachment:fixed}
+body{margin:0;min-height:100vh;background:#050b12;color:var(--text);font-family:'Cairo','Segoe UI',Tahoma,system-ui,sans-serif;line-height:1.7;}
 a{color:var(--gold)}
 button,input,select,textarea{font-family:inherit;font-size:1rem;color:inherit}
 .wrap{max-width:1100px;margin:0 auto;padding:0 20px}
@@ -118,3 +117,34 @@ input[type=checkbox]{width:auto}
 .katex{direction:ltr;unicode-bidi:isolate}
 .katex .katex-html{direction:ltr;unicode-bidi:bidi-override}
 .katex .mopen,.katex .mclose{unicode-bidi:isolate}
+
+/* ===== الواجهة الجديدة ===== */
+.scene{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+.scene svg{width:100%;height:100%;display:block}
+.stars{animation:tw 4s ease-in-out infinite alternate}
+@keyframes tw{from{opacity:.45}to{opacity:1}}
+.top{background:rgba(5,11,18,.55);border-bottom:1px solid rgba(232,184,74,.25)}
+.brand .logo-badge{height:46px;width:auto}
+.logo-badge{background:#fff;border-radius:14px;padding:4px 8px;box-shadow:0 0 0 2px rgba(232,184,74,.7),0 10px 30px rgba(0,0,0,.45);object-fit:contain}
+.splash .logo-badge{height:108px;width:auto}
+.motto{font-size:clamp(1.3rem,4vw,2rem);margin:.8em 0 .2em;background:linear-gradient(90deg,#f6d77c,#fff3c6,#e8b84a);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:800}
+.hero .logo-badge{height:120px;width:auto;margin-bottom:18px}
+.hero .motto{font-size:clamp(1.5rem,3.6vw,2.4rem);margin:.2em 0 .1em}
+.hero h1{text-shadow:0 4px 30px rgba(0,0,0,.5)}
+.hero .slogan{display:inline-block;margin:6px 0 16px;padding:6px 18px;border:1px solid rgba(232,184,74,.55);border-radius:999px;background:rgba(5,11,18,.55);color:#f6d77c;font-weight:800;letter-spacing:.2px}
+.hero p{color:#c9dcd3}
+.feat div,.panel,.greet,.card,.doc,.item,.stat{backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.feat div{background:rgba(8,22,20,.55);border-color:rgba(232,184,74,.2)}
+.panel{background:linear-gradient(180deg,rgba(23,48,39,.82),rgba(10,28,24,.86));border:1px solid rgba(232,184,74,.3);box-shadow:0 30px 90px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.03) inset}
+.greet{background:linear-gradient(120deg,rgba(23,48,39,.78),rgba(10,28,24,.82));border-color:rgba(232,184,74,.28)}
+.card{background:linear-gradient(180deg,rgba(23,48,39,.8),rgba(10,28,24,.85))}
+.card:hover{border-color:var(--gold)}
+.doc{background:rgba(9,24,21,.88)}
+.item,.stat{background:rgba(10,28,24,.8)}
+.btn.pri{box-shadow:0 8px 24px rgba(232,184,74,.28)}
+.banner{margin:26px 0 6px;padding:20px 24px;border-radius:22px;text-align:center;background:linear-gradient(120deg,rgba(232,184,74,.16),rgba(92,192,138,.12));border:1px solid rgba(232,184,74,.35)}
+.banner b{display:block;font-size:clamp(1.1rem,3vw,1.5rem);color:#f6d77c}
+.banner span{color:#d7e6de}
+.foot .motto{display:block;font-size:1.05rem;margin-bottom:4px}
+@media(prefers-reduced-motion:reduce){.stars{animation:none}}
+@media(max-width:860px){.brand .logo-badge{height:38px}.hero .logo-badge{height:92px}}

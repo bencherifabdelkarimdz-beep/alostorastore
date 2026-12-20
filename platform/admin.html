@@ -5,7 +5,7 @@
 <link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>لوحة المشرف | منصة الأسطورة</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <link rel="stylesheet" href="app.css">
@@ -14,7 +14,23 @@
 <script type="module" src="admin.js"></script>
 </head>
 <body>
-<div id="app"><div class="state"><div class="big">…</div><p>جارٍ التحميل</p></div></div>
+<div class="scene" aria-hidden="true"><svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#050b12"/><stop offset=".45" stop-color="#0a1f24"/><stop offset=".75" stop-color="#14403a"/><stop offset="1" stop-color="#c79a3b"/></linearGradient>
+<radialGradient id="mn" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff6d6" stop-opacity=".9"/><stop offset=".25" stop-color="#f4d98a" stop-opacity=".35"/><stop offset="1" stop-color="#f4d98a" stop-opacity="0"/></radialGradient>
+<radialGradient id="gl" cx=".5" cy="1" r=".8"><stop offset="0" stop-color="#ffd27a" stop-opacity=".55"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient>
+<linearGradient id="m1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c5a4a"/><stop offset="1" stop-color="#0d2e27"/></linearGradient>
+<linearGradient id="m2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#103d33"/><stop offset="1" stop-color="#071a17"/></linearGradient>
+<linearGradient id="m3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#08201b"/><stop offset="1" stop-color="#030c0a"/></linearGradient>
+</defs>
+<rect width="1600" height="900" fill="url(#sk)"/>
+<g fill="#fff" class="stars"><circle cx="120" cy="90" r="1.6"/><circle cx="260" cy="200" r="1.1"/><circle cx="410" cy="70" r="1.4"/><circle cx="560" cy="160" r="1"/><circle cx="700" cy="60" r="1.7"/><circle cx="830" cy="190" r="1.1"/><circle cx="980" cy="90" r="1.5"/><circle cx="1130" cy="230" r="1"/><circle cx="1260" cy="70" r="1.6"/><circle cx="1400" cy="170" r="1.2"/><circle cx="1520" cy="100" r="1.4"/><circle cx="60" cy="300" r="1"/><circle cx="340" cy="330" r="1.2"/><circle cx="900" cy="310" r="1"/><circle cx="1480" cy="320" r="1.3"/><circle cx="640" cy="280" r="1"/><circle cx="1050" cy="40" r="1.2"/><circle cx="200" cy="30" r="1"/></g>
+<circle cx="1230" cy="170" r="190" fill="url(#mn)"/><circle cx="1230" cy="170" r="46" fill="#fff3cc"/><circle cx="1250" cy="158" r="42" fill="#0a1f24" opacity=".88"/>
+<rect y="450" width="1600" height="450" fill="url(#gl)"/>
+<path d="M0 640 L120 540 L230 610 L380 470 L520 600 L660 500 L800 620 L940 480 L1090 610 L1230 520 L1380 620 L1500 540 L1600 600 V900 H0Z" fill="url(#m1)" opacity=".9"/>
+<path d="M0 720 L150 610 L290 700 L450 580 L600 700 L760 600 L900 710 L1050 590 L1200 700 L1360 610 L1500 700 L1600 650 V900 H0Z" fill="url(#m2)"/>
+<path d="M0 800 L180 720 L330 790 L520 700 L700 790 L880 730 L1060 800 L1240 720 L1420 790 L1600 740 V900 H0Z" fill="url(#m3)"/>
+</svg></div><div id="app"><div class="state"><div class="big">…</div><p>جارٍ التحميل</p></div></div>
 <noscript><p style="text-align:center;padding:40px">فعّل JavaScript لتعمل المنصة.</p></noscript>
 </body>
 </html>
