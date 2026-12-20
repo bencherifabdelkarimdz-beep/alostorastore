@@ -73,10 +73,16 @@ function paneReq(pane) {
      <small>${LEVELS[u.level] || ''} · ${STREAMS[u.stream] || ''} · <span dir="ltr">${esc(u.email)}</span>${u.phone ? ` · <span dir="ltr">${esc(u.phone)}</span>` : ''} · ${fmtDate(u.createdAt)}</small></div>
      ${u.status !== 'approved' ? `<button class="btn sm grn" data-act="st" data-u="${u.uid}" data-s="approved">قبول</button>` : ''}
      ${u.status !== 'blocked' ? `<button class="btn sm red" data-act="st" data-u="${u.uid}" data-s="blocked">رفض</button>` : ''}
-     ${u.status !== 'pending' ? `<button class="btn sm" data-act="st" data-u="${u.uid}" data-s="pending">إعادة للمراجعة</button>` : ''}</div>`).join('') : '<div class="empty">لا يوجد تلاميذ في هذه القائمة.</div>'}</div>`;
+     ${u.status !== 'pending' ? `<button class="btn sm" data-act="st" data-u="${u.uid}" data-s="pending">إعادة للمراجعة</button>` : ''}
+     ${u.status === 'approved' ? ((u.courses || []).includes('functions') ? `<button class="btn sm red" data-act="crs" data-u="${u.uid}" data-on="0">🔒 سحب الدورة</button>` : `<button class="btn sm grn" data-act="crs" data-u="${u.uid}" data-on="1">🔑 فتح دورة الدوال</button>`) : ''}</div>`).join('') : '<div class="empty">لا يوجد تلاميذ في هذه القائمة.</div>'}</div>`;
   pane.querySelector('#fs').addEventListener('change', (e) => { A.fStatus = e.target.value; viewMain(); });
   const fq = pane.querySelector('#fq');
   fq.addEventListener('input', () => { A.fq = fq.value; const p = fq.selectionStart; paneReq(pane); const n = pane.querySelector('#fq'); n.focus(); n.setSelectionRange(p, p); });
+  pane.querySelectorAll('[data-act=crs]').forEach((b) => b.addEventListener('click', async () => {
+    const em = prompt('بريد حسابك كمشرف:', localStorage.getItem('alo_adm_email') || ''); if (!em) return;
+    const pin = prompt('رمزك السري (كلمة مرور المشرف):'); if (!pin) return;
+    try { await backend.grantCourse(b.dataset.u, em.trim(), pin, b.dataset.on === '1'); localStorage.setItem('alo_adm_email', em.trim()); await loadUsers(); toast('تم التحديث'); viewMain(); } catch (e) { toast('الرمز أو البريد غير صحيح', 'err'); }
+  }));
   pane.querySelectorAll('[data-act=st]').forEach((b) => b.addEventListener('click', async () => {
     try { await backend.setStatus(b.dataset.u, b.dataset.s); await loadUsers(); toast('تم التحديث'); viewMain(); } catch (e) { toast(arErr(e), 'err'); }
   }));
@@ -106,7 +112,7 @@ function paneTop(pane) {
     } catch (er) { toast(arErr(er), 'err'); }
   });
   pane.querySelector('[data-act=new]').addEventListener('click', () => {
-    A.edit = { title: '', level: '3as', stream: 'sciences', kind: 'exclusive', year: '2027', term: 't1', order: 0, published: false, statement: '', solution: '', statementUrl: '', solutionUrl: '' };
+    A.edit = { title: '', level: '3as', stream: 'sciences', kind: 'exclusive', access: 'free', year: '2027', term: 't1', order: 0, published: false, statement: '', solution: '', statementUrl: '', solutionUrl: '' };
     render();
   });
   pane.querySelectorAll('[data-act=edit]').forEach((b) => b.addEventListener('click', () => { A.edit = { ...A.topics.find((t) => t.id === b.dataset.id) }; render(); }));
@@ -154,6 +160,7 @@ function viewEditor() {
      <p class="help">كل سؤال في كتلة: السطر الأول السؤال، ثم الخيارات كلٌّ في سطر، وضع <code>*</code> قبل الخيار الصحيح. افصل بين الأسئلة بسطر فارغ.</p>
      <div class="row2"><div><label>رابط ملف الموضوع PDF (اختياري)</label><input name="statementUrl" dir="ltr" value="${esc(t.statementUrl || '')}"></div>
      <div><label>رابط ملف الحل PDF (اختياري)</label><input name="solutionUrl" dir="ltr" value="${esc(t.solutionUrl || '')}"></div></div>
+     <label>الوصول</label><select name="access"><option value="free" ${(t.access || 'free') === 'free' ? 'selected' : ''}>مجاني (لكل تلميذ مقبول)</option><option value="course" ${t.access === 'course' ? 'selected' : ''}>🔒 حصري لدورة الدوال (يتطلب رمز الأستاذ)</option></select>
      <label style="display:flex;gap:10px;align-items:center;margin-top:18px;color:var(--text)"><input type="checkbox" name="published" ${t.published ? 'checked' : ''}> منشور (يراه التلاميذ المقبولون)</label>
      <button class="btn pri">حفظ</button>
      ${t.id ? '<button type="button" class="btn red" style="width:100%;margin-top:10px" data-act="del">حذف الموضوع</button>' : ''}
@@ -173,7 +180,7 @@ function viewEditor() {
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
     const d = Object.fromEntries(new FormData(f));
-    const topic = { ...(t.id ? { id: t.id } : {}), title: d.title.trim(), level: d.level, stream: d.stream, kind: d.kind, term: d.term, year: d.year.trim(), order: Number(d.order) || 0,
+    const topic = { ...(t.id ? { id: t.id } : {}), title: d.title.trim(), level: d.level, stream: d.stream, kind: d.kind, access: d.access || 'free', term: d.term, year: d.year.trim(), order: Number(d.order) || 0,
       statement: d.statement, solution: d.solution, quiz: textToQuiz(d.quiz), statementUrl: d.statementUrl.trim(), solutionUrl: d.solutionUrl.trim(), published: !!d.published };
     if (!topic.title) return toast('اكتب عنوان الموضوع', 'err');
     try { await backend.saveTopic(topic); A.edit = null; await loadTopics(); toast('تم الحفظ'); render(); } catch (er) { toast(arErr(er), 'err'); }

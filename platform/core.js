@@ -30,7 +30,8 @@ export const LINKS = {
   tt: 'https://tiktok.com/@alostoramath',
   store: '../'
 };
-export const REQ_TYPES = { zoom: 'حصة خاصة عن بُعد (Zoom)', books: 'نسخة من مؤلفات الأستاذ', plan: 'خطة عمل ودراسة لوحدة من المنهج' };
+export const COURSES = { functions: 'دورة الدوال الحصرية' };
+export const REQ_TYPES = { course: 'فتح دورة الدوال الحصرية', zoom: 'حصة خاصة عن بُعد (Zoom)', books: 'نسخة من مؤلفات الأستاذ', plan: 'خطة عمل ودراسة لوحدة من المنهج' };
 export const streamsForLevel = (l) => (l === '1as' ? ['st1', 'lt1'] : ['sciences', 'maths', 'tech', 'gestion', 'lettres']);
 
 export const esc = (s) =>
@@ -121,7 +122,7 @@ export const arErr = (e) => AUTH_ERRORS[e && (e.code || e.message)] || (e && e.m
 /* ---------- خلفية Firebase ---------- */
 async function firebaseBackend() {
   const base = 'https://www.gstatic.com/firebasejs/10.14.1/';
-  const [{ initializeApp }, A, S] = await Promise.all([
+  const [{ initializeApp, deleteApp }, A, S] = await Promise.all([
     import(base + 'firebase-app.js'), import(base + 'firebase-auth.js'), import(base + 'firebase-firestore.js')
   ]);
   const app = initializeApp(CONFIG);
@@ -156,9 +157,21 @@ async function firebaseBackend() {
     setStatus: (uid, status) => S.updateDoc(S.doc(db, 'users', uid), { status }),
     async listTopicsForStudent(p) {
       const col = S.collection(db, 'topics');
-      const mk = (st) => S.getDocs(S.query(col, S.where('published', '==', true), S.where('level', '==', p.level), S.where('stream', '==', st)));
-      const [a, b] = await Promise.all([mk(p.stream), mk('all')]);
-      return sortT([...a.docs, ...b.docs].map(topic));
+      const mk = (st, ac) => S.getDocs(S.query(col, S.where('published', '==', true), S.where('level', '==', p.level), S.where('stream', '==', st), S.where('access', '==', ac)));
+      const jobs = [mk(p.stream, 'free'), mk('all', 'free')];
+      if ((p.courses || []).includes('functions')) jobs.push(mk(p.stream, 'course'), mk('all', 'course'));
+      const rs = await Promise.all(jobs);
+      return sortT(rs.flatMap((r) => r.docs).map(topic));
+    },
+    // الأستاذ يدخل رمزه السري على جهاز التلميذ: يُفتح حسابه مؤقتًا في تطبيق ثانوي ويُمنح التلميذ الدورة، ولا يُحفظ الرمز
+    async grantCourse(uid, adminEmail, pin, on = true) {
+      const a2 = initializeApp(CONFIG, 'grant' + Date.now());
+      try {
+        const au = A.getAuth(a2);
+        await A.signInWithEmailAndPassword(au, adminEmail, pin);
+        await S.updateDoc(S.doc(S.getFirestore(a2), 'users', uid), { courses: on ? S.arrayUnion('functions') : S.arrayRemove('functions') });
+        await A.signOut(au);
+      } finally { await deleteApp(a2); }
     },
     async listAllTopics() { return sortT((await S.getDocs(S.collection(db, 'topics'))).docs.map(topic)); },
     async saveTopic(t) {
@@ -237,7 +250,12 @@ function demoBackend() {
     async setStatus(uid, status) { data.users[uid].profile.status = status; save(); },
     async listTopicsForStudent(p) {
       await wait();
-      return sortT(data.topics.filter((t) => t.published && t.level === p.level && (t.stream === p.stream || t.stream === 'all')));
+      return sortT(data.topics.filter((t) => t.published && t.level === p.level && (t.stream === p.stream || t.stream === 'all') && ((t.access || 'free') === 'free' || (p.courses || []).includes('functions'))));
+    },
+    async grantCourse(uid, email, pin, on = true) {
+      await wait();
+      if (pin !== 'demo123') throw new Error('الرمز السري غير صحيح');
+      const pr = data.users[uid].profile; const s = new Set(pr.courses || []); on ? s.add('functions') : s.delete('functions'); pr.courses = [...s]; save();
     },
     async listAllTopics() { await wait(); return sortT([...data.topics]); },
     async saveTopic(t) {
