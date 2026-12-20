@@ -9,6 +9,7 @@ const getDone = () => { try { return new Set(JSON.parse(localStorage.getItem(don
 const setDone = (set) => localStorage.setItem(doneKey(), JSON.stringify([...set]));
 
 /* ---------- حماية المحتوى (ردع، لا حظر مطلق: المتصفح لا يستطيع منع تصوير الشاشة تقنيا) ---------- */
+setInterval(() => { document.body.classList.toggle('veil', !document.hasFocus() && !!S.user); }, 400);
 function protect() {
   document.body.classList.add('prot');
   const on = () => document.body.classList.add('veil'), off = () => document.body.classList.remove('veil');
@@ -45,11 +46,13 @@ const setFav = (set) => localStorage.setItem(favKey(), JSON.stringify([...set]))
 const unlockKey = () => 'alostora_unlock_' + (S.user ? S.user.uid : '');
 const getUnlocked = () => { try { return new Set(JSON.parse(localStorage.getItem(unlockKey()) || '[]')); } catch (e) { return new Set(); } };
 
-/* شعار الأستاذ في وسط المحتوى ثلاث مرات (ليس علامة مائية) */
+/* شعار الأستاذ قبل كل تمرين (ليس علامة مائية)؛ وإن لم توجد عناوين تمارين فثلاث مرات في الوسط */
 function withLogos(html) {
+  const logo = '<div class="logo-mid"><img src="logo-h.png" alt="الأسطورة" height="84"></div>';
+  const re = /<h[1-6][^>]*>(?:(?!<\/h[1-6]>)[\s\S])*?(?:تمرين|التمرين)/g;
+  if (re.test(html)) return html.replace(re, (m) => logo + m);
   const parts = html.split('\n');
   if (parts.length < 6) return html;
-  const logo = '<div class="logo-mid"><img src="../logo-v.jpg" alt="الأسطورة" height="64"></div>';
   [3, 2, 1].forEach((k) => parts.splice(Math.max(1, Math.floor((parts.length * k) / 4)), 0, logo));
   return parts.join('\n');
 }
@@ -60,7 +63,7 @@ if ('serviceWorker' in navigator) window.addEventListener('load', () => navigato
 { let n = 0; const tk = setInterval(() => { if (window.renderMathInElement || ++n > 40) { clearInterval(tk); typeset(document.querySelector('.math-bg')); } }, 250); }
 
 const header = (right) => `<header class="top"><div class="wrap">
-  <a class="brand" href="#/"><img class="logo-badge" src="../logo-v.jpg" alt="الأسطورة" height="46"><span><b>منصة الأسطورة</b><small>الأستاذ بن شريف عبد الكريم</small></span></a>
+  <a class="brand" href="#/"><img class="logo-badge logo-wide" src="logo-h.png" alt="Alostoramath — الأستاذ بن شريف عبد الكريم" height="58"><span class="brandtxt"><b>منصة الأسطورة</b></span></a>
   <span class="sp"></span>${right || ''}</div></header>`;
 const topNav = () => `<a class="btn sm" href="#/services">الخدمات</a><button class="btn sm" id="inst" data-act="install" hidden>ثبّت التطبيق</button>`;
 const demoBar = () => (demo ? '<div class="demo">وضع تجريبي: البيانات وهمية ومحفوظة في متصفحك فقط</div>' : '');
@@ -106,7 +109,7 @@ function viewAuth() {
   root.innerHTML = `${demoBar()}${header('<a class="btn sm" href="../">المتجر</a>')}
   <main class="wrap auth">
    <section class="hero">
-     <img class="logo-badge" src="../logo-v.jpg" alt="الأسطورة" height="120"><div class="motto">أبسط مما ترى، وأعمق مما تظن</div><div class="slogan">الأسطورة مر من هنا · أفسحوا الطريق</div>
+     <img class="logo-badge logo-hero" src="logo-h.png" alt="Alostoramath" height="150"><div class="motto">أبسط مما ترى، وأعمق مما تظن</div><div class="slogan">الأسطورة مر من هنا · أفسحوا الطريق</div>
      <h1>مواضيع <span>حصرية</span> بحلولها المفصّلة، لشعبتك أنت</h1>
      <p>منصة خاصة بتلاميذ الأستاذ بن شريف عبد الكريم: تسجّل مرة واحدة، فتجد مواضيع مستواك وشعبتك مع الحل الكامل لكل تمرين.</p>
      <div class="social" style="justify-content:flex-start;margin-top:22px"><a href="${LINKS.fb}" target="_blank" rel="noopener">فيسبوك</a><a href="${LINKS.tg}" target="_blank" rel="noopener">تيليغرام</a><a href="${LINKS.ig}" target="_blank" rel="noopener">إنستغرام</a><a href="${LINKS.tt}" target="_blank" rel="noopener">تيك توك</a></div>
@@ -226,6 +229,7 @@ function viewDash() {
   const lastT = all.find((t) => t.id === lastId);
   root.innerHTML = `${demoBar()}${header(`${topNav()}<span class="chip">${esc(p.name)}</span>${logoutBtn}`)}
   <main class="wrap">
+   <div class="toplogo"><img class="logo-badge" src="logo-h.png" alt="Alostoramath — الأستاذ بن شريف عبد الكريم"></div>
    <section class="greet">
      <div class="ring" style="--p:${pct}"><span>${pct}%</span></div>
      <div><h2>أهلًا ${esc(p.name.split(' ')[0])} 👋</h2>

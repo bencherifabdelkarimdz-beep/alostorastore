@@ -5,7 +5,7 @@ const A = { reqs: null, user: null, isAdmin: false, ready: false, tab: 'req', us
 const demo = backend.mode === 'demo';
 
 const header = (right) => `<header class="top"><div class="wrap">
-  <a class="brand" href="./admin.html"><img class="logo-badge" src="../logo-v.jpg" alt="" height="46"><span><b>لوحة المشرف</b><small>منصة الأسطورة</small></span></a>
+  <a class="brand" href="./admin.html"><img class="logo-badge" src="logo-h.png" alt="" height="46"><span><b>لوحة المشرف</b><small>منصة الأسطورة</small></span></a>
   <span class="sp"></span>${right || ''}</div></header>`;
 const demoBar = () => (demo ? '<div class="demo">وضع تجريبي: البيانات وهمية. حساب المشرف: admin@demo.dz / demo123</div>' : '');
 const bind = (map) => root.querySelectorAll('[data-act]').forEach((el) => el.addEventListener('click', (e) => { const f = map[el.dataset.act]; if (f) f(el, e); }));
