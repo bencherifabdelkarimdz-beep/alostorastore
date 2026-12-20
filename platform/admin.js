@@ -1,7 +1,7 @@
 import { backend, STREAMS, LEVELS, KINDS, TERMS, STATUS, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate } from './core.js';
 
 const root = document.getElementById('app');
-const A = { user: null, isAdmin: false, ready: false, tab: 'req', users: null, topics: null, fStatus: 'pending', fq: '', edit: null, err: '', fl: 'all', fs: 'all' };
+const A = { reqs: null, user: null, isAdmin: false, ready: false, tab: 'req', users: null, topics: null, fStatus: 'pending', fq: '', edit: null, err: '', fl: 'all', fs: 'all' };
 const demo = backend.mode === 'demo';
 
 const header = (right) => `<header class="top"><div class="wrap">
@@ -17,6 +17,7 @@ backend.onAuth(async (u) => {
 });
 
 async function loadUsers() { A.users = await backend.listUsers(); }
+async function loadReqs() { try { A.reqs = await backend.listRequests(); } catch (e) { A.reqs = []; } }
 async function loadTopics() { A.topics = await backend.listAllTopics(); }
 
 async function render() {
@@ -26,6 +27,7 @@ async function render() {
   try {
     if (!A.users) await loadUsers();
     if (!A.topics) await loadTopics();
+    if (!A.reqs) await loadReqs();
   } catch (e) { toast(arErr(e), 'err'); }
   if (A.edit) return viewEditor();
   viewMain();
@@ -53,12 +55,13 @@ function viewDenied() {
 /* ---------- الواجهة الرئيسية ---------- */
 function viewMain() {
   const pend = A.users.filter((u) => u.status === 'pending').length;
-  const tabs = [['req', 'طلبات التسجيل'], ['top', 'المواضيع'], ['ov', 'نظرة عامة']];
+  const nreq = (A.reqs || []).filter((r) => r.status === 'new').length;
+  const tabs = [['req', 'طلبات التسجيل'], ['top', 'المواضيع'], ['svc', 'طلبات الخدمات'], ['ov', 'نظرة عامة']];
   root.innerHTML = `${demoBar()}${header('<a class="btn sm" href="./" target="_blank">صفحة التلاميذ</a><button class="btn sm" data-act="out">خروج</button>')}
-  <main class="wrap"><div class="atabs">${tabs.map(([k, v]) => `<button class="${A.tab === k ? 'on' : ''}" data-act="tab" data-t="${k}">${v}${k === 'req' && pend ? `<b>${pend}</b>` : ''}</button>`).join('')}</div>
+  <main class="wrap"><div class="atabs">${tabs.map(([k, v]) => `<button class="${A.tab === k ? 'on' : ''}" data-act="tab" data-t="${k}">${v}${k === 'req' && pend ? `<b>${pend}</b>` : ''}${k === 'svc' && nreq ? `<b>${nreq}</b>` : ''}</button>`).join('')}</div>
   <div id="pane"></div></main>`;
   bind({ out: () => backend.signOut(), tab: (el) => { A.tab = el.dataset.t; viewMain(); } });
-  ({ req: paneReq, top: paneTop, ov: paneOv })[A.tab](root.querySelector('#pane'));
+  ({ req: paneReq, top: paneTop, svc: paneSvc, ov: paneOv })[A.tab](root.querySelector('#pane'));
 }
 
 function paneReq(pane) {
@@ -96,8 +99,8 @@ function paneTop(pane) {
     try {
       const arr = JSON.parse(await impf.files[0].text()); let n = 0;
       for (const t of arr) for (const st of t.streams || [t.stream]) {
-        if (A.topics.some((x) => x.title === t.title && x.stream === st)) continue;
-        const { streams, ...rest } = t; await backend.saveTopic({ ...rest, stream: st }); n++;
+        const ex = A.topics.find((x) => x.title === t.title && x.stream === st);
+        const { streams, ...rest } = t; await backend.saveTopic({ ...(ex ? { id: ex.id } : {}), ...rest, stream: st }); n++;
       }
       await loadTopics(); toast('تم استيراد ' + n + ' موضوع'); viewMain();
     } catch (er) { toast(arErr(er), 'err'); }
@@ -109,12 +112,27 @@ function paneTop(pane) {
   pane.querySelectorAll('[data-act=edit]').forEach((b) => b.addEventListener('click', () => { A.edit = { ...A.topics.find((t) => t.id === b.dataset.id) }; render(); }));
 }
 
+function paneSvc(pane) {
+  const T = { zoom: 'حصة زوم', books: 'نسخة من المؤلفات', plan: 'خطة عمل' };
+  const rs = A.reqs || [];
+  pane.innerHTML = `<div class="list">${rs.length ? rs.map((r) => `<div class="item"><div class="grow"><b>${esc(r.name)} · ${T[r.type] || r.type}</b><small>${esc(r.message)}</small><small dir="ltr" style="text-align:right">${esc(r.phone || '')} · ${esc(r.email || '')}</small></div>
+    <span class="st ${r.status === 'done' ? 'approved' : 'pending'}">${r.status === 'done' ? 'تمت' : 'جديد'}</span>
+    ${r.status === 'done' ? '' : `<button class="btn sm grn" data-id="${r.id}">تمّت المعالجة</button>`}</div>`).join('') : '<div class="empty">لا طلبات خدمات بعد.</div>'}</div>`;
+  pane.querySelectorAll('button[data-id]').forEach((b) => b.addEventListener('click', async () => { await backend.setRequestStatus(b.dataset.id, 'done'); await loadReqs(); viewMain(); }));
+}
+
 function paneOv(pane) {
   const c = (s) => A.users.filter((u) => u.status === s).length;
   const byStream = Object.keys(STREAMS).filter((k) => k !== 'all').map((k) => [k, A.users.filter((u) => u.stream === k && u.status === 'approved').length, A.topics.filter((t) => t.published && (t.stream === k || t.stream === 'all')).length]).filter((r) => r[1] || r[2]);
   pane.innerHTML = `<div class="stats"><div class="stat"><b>${A.users.length}</b><span>كل المسجَّلين</span></div><div class="stat"><b style="color:var(--gold)">${c('pending')}</b><span>قيد المراجعة</span></div><div class="stat"><b style="color:var(--green)">${c('approved')}</b><span>مقبولون</span></div><div class="stat"><b>${A.topics.filter((t) => t.published).length}</b><span>موضوعًا منشورًا</span></div></div>
   <div class="list">${byStream.map(([k, u, t]) => `<div class="item"><div class="grow"><b>${STREAMS[k]}</b></div><span class="chip">${u} تلميذ مقبول</span><span class="chip">${t} موضوع متاح</span></div>`).join('') || '<div class="empty">لا بيانات بعد.</div>'}</div>`;
 }
+
+const quizToText = (qz) => (qz || []).map((q) => [q.q, ...q.o.map((o, i) => (i === q.a ? '*' : '') + o)].join('\n')).join('\n\n');
+const textToQuiz = (s) => String(s || '').split(/\n\s*\n/).map((b) => b.split('\n').map((x) => x.trim()).filter(Boolean)).filter((l) => l.length >= 3).map((l) => {
+  const o = l.slice(1), a = o.findIndex((x) => x.startsWith('*'));
+  return { q: l[0], o: o.map((x) => x.replace(/^\*/, '').trim()), a: a < 0 ? 0 : a };
+});
 
 /* ---------- محرر الموضوع ---------- */
 function viewEditor() {
@@ -132,6 +150,8 @@ function viewEditor() {
      <label>نص الموضوع</label><textarea name="statement" id="st">${esc(t.statement || '')}</textarea>
      <p class="help">الرياضيات بين <code>$ $</code> داخل السطر و <code>$$ $$</code> في سطر مستقل. العناوين <code># عنوان</code>، القوائم <code>- نقطة</code> أو <code>1. نقطة</code>، الخط الغليظ <code>**نص**</code>.</p>
      <label>الحل المفصّل</label><textarea name="solution" id="so">${esc(t.solution || '')}</textarea>
+     <label>أسئلة الاستعداد قبل إظهار الحل (اختياري، ويُفضَّل 5)</label><textarea name="quiz" id="qz" style="min-height:180px">${esc(quizToText(t.quiz))}</textarea>
+     <p class="help">كل سؤال في كتلة: السطر الأول السؤال، ثم الخيارات كلٌّ في سطر، وضع <code>*</code> قبل الخيار الصحيح. افصل بين الأسئلة بسطر فارغ.</p>
      <div class="row2"><div><label>رابط ملف الموضوع PDF (اختياري)</label><input name="statementUrl" dir="ltr" value="${esc(t.statementUrl || '')}"></div>
      <div><label>رابط ملف الحل PDF (اختياري)</label><input name="solutionUrl" dir="ltr" value="${esc(t.solutionUrl || '')}"></div></div>
      <label style="display:flex;gap:10px;align-items:center;margin-top:18px;color:var(--text)"><input type="checkbox" name="published" ${t.published ? 'checked' : ''}> منشور (يراه التلاميذ المقبولون)</label>
@@ -154,7 +174,7 @@ function viewEditor() {
     e.preventDefault();
     const d = Object.fromEntries(new FormData(f));
     const topic = { ...(t.id ? { id: t.id } : {}), title: d.title.trim(), level: d.level, stream: d.stream, kind: d.kind, term: d.term, year: d.year.trim(), order: Number(d.order) || 0,
-      statement: d.statement, solution: d.solution, statementUrl: d.statementUrl.trim(), solutionUrl: d.solutionUrl.trim(), published: !!d.published };
+      statement: d.statement, solution: d.solution, quiz: textToQuiz(d.quiz), statementUrl: d.statementUrl.trim(), solutionUrl: d.solutionUrl.trim(), published: !!d.published };
     if (!topic.title) return toast('اكتب عنوان الموضوع', 'err');
     try { await backend.saveTopic(topic); A.edit = null; await loadTopics(); toast('تم الحفظ'); render(); } catch (er) { toast(arErr(er), 'err'); }
   });

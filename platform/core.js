@@ -23,6 +23,14 @@ export const KINDS = {
 };
 export const TERMS = { '': 'غير محدد', t1: 'الفصل الأول', t2: 'الفصل الثاني', t3: 'الفصل الثالث' };
 export const STATUS = { pending: 'قيد المراجعة', approved: 'مقبول', blocked: 'مرفوض' };
+export const LINKS = {
+  fb: 'https://facebook.com/alostoramathdz',
+  tg: 'https://t.me/alostoramathdz',
+  ig: 'https://instagram.com/alostoramathdz',
+  tt: 'https://tiktok.com/@alostoramath',
+  store: '../'
+};
+export const REQ_TYPES = { zoom: 'حصة خاصة عن بُعد (Zoom)', books: 'نسخة من مؤلفات الأستاذ', plan: 'خطة عمل ودراسة لوحدة من المنهج' };
 export const streamsForLevel = (l) => (l === '1as' ? ['st1', 'lt1'] : ['sciences', 'maths', 'tech', 'gestion', 'lettres']);
 
 export const esc = (s) =>
@@ -160,7 +168,11 @@ async function firebaseBackend() {
       data.createdAt = S.serverTimestamp();
       return (await S.addDoc(S.collection(db, 'topics'), data)).id;
     },
-    deleteTopic: (id) => S.deleteDoc(S.doc(db, 'topics', id))
+    deleteTopic: (id) => S.deleteDoc(S.doc(db, 'topics', id)),
+    async createRequest(r) { return (await S.addDoc(S.collection(db, 'requests'), { ...r, status: 'new', createdAt: S.serverTimestamp() })).id; },
+    async myRequests(uid) { const s = await S.getDocs(S.query(S.collection(db, 'requests'), S.where('uid', '==', uid))); return s.docs.map((d) => ({ id: d.id, ...d.data(), createdAt: ms(d.data().createdAt) })).sort((a, b) => b.createdAt - a.createdAt); },
+    async listRequests() { const s = await S.getDocs(S.collection(db, 'requests')); return s.docs.map((d) => ({ id: d.id, ...d.data(), createdAt: ms(d.data().createdAt) })).sort((a, b) => b.createdAt - a.createdAt); },
+    setRequestStatus: (id, status) => S.updateDoc(S.doc(db, 'requests', id), { status })
   };
 }
 
@@ -235,6 +247,10 @@ function demoBackend() {
       data.topics.push({ id: nid, ...rest, createdAt: Date.now(), updatedAt: Date.now() }); save(); return nid;
     },
     async deleteTopic(id) { data.topics = data.topics.filter((x) => x.id !== id); save(); },
+    async createRequest(r) { const a = JSON.parse(localStorage.getItem('alo_req') || '[]'); a.push({ id: 'r' + Date.now(), ...r, status: 'new', createdAt: Date.now() }); localStorage.setItem('alo_req', JSON.stringify(a)); },
+    async myRequests(uid) { return JSON.parse(localStorage.getItem('alo_req') || '[]').filter((x) => x.uid === uid); },
+    async listRequests() { return JSON.parse(localStorage.getItem('alo_req') || '[]'); },
+    async setRequestStatus() {},
     resetDemo() { data = seed(); save(); emit(); }
   };
 }
