@@ -57,8 +57,7 @@ const socials = () => `<div class="social"><a href="${LINKS.fb}" target="_blank"
 let installEv = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEv = e; const b = document.getElementById('inst'); if (b) b.hidden = false; });
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
-document.addEventListener('DOMContentLoaded', () => typeset(document.querySelector('.math-bg')));
-window.addEventListener('load', () => setTimeout(() => typeset(document.querySelector('.math-bg')), 600));
+{ let n = 0; const tk = setInterval(() => { if (window.renderMathInElement || ++n > 40) { clearInterval(tk); typeset(document.querySelector('.math-bg')); } }, 250); }
 
 const header = (right) => `<header class="top"><div class="wrap">
   <a class="brand" href="#/"><img class="logo-badge" src="../logo-v.jpg" alt="الأسطورة" height="46"><span><b>منصة الأسطورة</b><small>الأستاذ بن شريف عبد الكريم</small></span></a>
