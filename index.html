@@ -11,12 +11,32 @@
 <link href="https://fonts.googleapis.com/css2?family=Lalezar&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="market.css">
 <style>.btn.hot{background:linear-gradient(135deg,#ffb300,#ff7a00);color:#1b1200;border:0;font-weight:700;box-shadow:0 0 0 0 rgba(255,160,0,.6);animation:hotpulse 2.2s infinite}.btn.hot:hover{filter:brightness(1.08);transform:translateY(-1px)}@keyframes hotpulse{0%{box-shadow:0 0 0 0 rgba(255,160,0,.55)}70%{box-shadow:0 0 0 14px rgba(255,160,0,0)}100%{box-shadow:0 0 0 0 rgba(255,160,0,0)}}@media(prefers-reduced-motion:reduce){.btn.hot{animation:none}}</style>
+<style>
+.redsec{background:linear-gradient(135deg,#5c0610,#8b0a14 55%,#b3121d);color:#fff;border-bottom:0;position:relative;overflow:hidden}
+.redsec::after{content:"";position:absolute;inset:auto -60px -80px auto;width:340px;height:340px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.14),transparent 65%)}
+.redsec h2{color:#fff}.redsec .sub{color:#ffd9dc}
+.redsec .rgrid{display:grid;grid-template-columns:1.25fr 1fr;gap:26px;align-items:center;position:relative;z-index:1}
+.redsec .stampx{display:inline-block;border:3px solid #fff;border-radius:8px;padding:2px 16px;font-family:var(--display);font-size:24px;transform:rotate(-3deg);margin-bottom:14px;background:rgba(0,0,0,.18)}
+.redsec ul{margin:0 0 18px;padding-inline-start:22px;line-height:2;font-size:17px}
+.redsec .chips{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px}
+.redsec .chips span{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:3px 14px;font-weight:600;font-size:15px}
+.btn.red{background:#fff;color:#8b0a14;border-color:#fff;font-weight:800}
+.btn.red:hover{box-shadow:0 0 0 4px rgba(255,255,255,.3)}
+.btn.redo{background:transparent;color:#fff;border-color:#fff}
+.redsec .phone{background:#fffdf8;color:#1d2a24;border-radius:20px;padding:18px 18px 20px;box-shadow:0 18px 50px rgba(0,0,0,.35);border-top:6px solid #8b0a14}
+.redsec .phone h3{color:#8b0a14;font-size:22px;margin-bottom:8px}
+.redsec .phone li{margin:0;color:#3d4a43;font-size:16px;line-height:1.9}
+.redsec .phone ul{margin:0;padding-inline-start:20px}
+.nav a.rednav{color:#b3121d;font-weight:800;border-bottom-color:#b3121d}
+@media(max-width:820px){.redsec .rgrid{grid-template-columns:1fr}}
+@media(prefers-color-scheme:dark){.redsec .phone{background:#1b1214;color:#f3e7e8}.redsec .phone li{color:#e6d3d5}.nav a.rednav{color:#ff6b75}}
+</style>
 </head>
 <body>
 <header class="top"><div class="wrap">
   <a class="brand" href="./" aria-label="متجر الأسطورة — Alostora Store"><img src="logo-h.jpg" alt="Alostoramath — الأستاذ بن شريف عبد الكريم" width="150" height="50"></a>
   <nav class="nav" aria-label="أقسام الموقع">
-    <a href="./" aria-current="page">كل البرامج</a><a href="tayseer.html">الأسطورة تيسير</a><a href="education.html">الأسطورة education</a><a href="gsmflexy.html">الأسطورة GSM Flexy Pro</a><a href="security.html">حماية البيانات</a><a href="custom.html">اطلب برنامجك</a><a href="./#buy">كيف أشتري</a><a href="#contact">تواصل</a>
+    <a href="./" aria-current="page">كل البرامج</a><a href="tayseer.html">الأسطورة تيسير</a><a href="platform/" class="rednav">منصة الأسطورة</a><a href="education.html">الأسطورة education</a><a href="gsmflexy.html">الأسطورة GSM Flexy Pro</a><a href="security.html">حماية البيانات</a><a href="custom.html">اطلب برنامجك</a><a href="./#buy">كيف أشتري</a><a href="#contact">تواصل</a>
   </nav>
 </div></header>
 <section class="hero" id="top"><div class="wrap two">
@@ -32,6 +52,34 @@
     <span>أستاذ رياضيات ومطوّر برامج وتطبيقات حماية وتشفير</span>
     <em>أبسط ممّا ترى، وأعمق ممّا تظنّ</em>
   </aside>
+</div></section>
+
+<section class="sec redsec" id="platform"><div class="wrap">
+  <div class="rgrid">
+    <div>
+      <span class="stampx">حصريات الأسطورة</span>
+      <h2>منصة الأسطورة للتلاميذ</h2>
+      <p class="sub">تطبيق ومنصة واحدة لتلاميذي: دورات، وتمارين، ومواضيع حصرية بحلولها المفصلة، لكل شعبة، بتصميم يشبه ملف PDF.</p>
+      <div class="chips"><span>الدورات الحصرية</span><span>التمارين</span><span>المواضيع الحصرية</span><span>الحلول المفصلة</span></div>
+      <ul>
+        <li>حساب خاص لكل تلميذ، ولا يدخل إلا من يقبله الأستاذ.</li>
+        <li>دورة الفصل الأول وجميع أفكاره، وسلاسل الدوال والمتتاليات.</li>
+        <li>كل تمرين في صفحة مستقلة بشعار الأستاذ وختم «حصريات الأسطورة».</li>
+        <li>تحميل الموضوع PDF محميًا بكلمة سر لا تُفتح إلا بها.</li>
+        <li>يعمل كتطبيق على الهاتف ويثبَّت من المتصفح، وسريع جدًا.</li>
+      </ul>
+      <div class="cta"><a class="btn red" href="platform/">ادخل إلى المنصة</a><a class="btn redo" href="platform/#/services">اطلب دورة أو حصة خاصة</a></div>
+    </div>
+    <aside class="phone" aria-label="كيف تدخل">
+      <h3>كيف أبدأ؟</h3>
+      <ul>
+        <li>افتح المنصة وأنشئ حسابك بالاسم والشعبة.</li>
+        <li>ينتظر حسابك موافقة الأستاذ.</li>
+        <li>للمواضيع الحصرية يأتي التلميذ بهاتفه والأستاذ يُدخل كلمة السر بنفسه.</li>
+        <li>على الهاتف: من قائمة المتصفح اختر «تثبيت التطبيق».</li>
+      </ul>
+    </aside>
+  </div>
 </div></section>
 
 <section class="sec" id="programs"><div class="wrap">
