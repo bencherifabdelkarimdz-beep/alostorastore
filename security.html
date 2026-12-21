@@ -36,7 +36,7 @@
 <h1>الأسطورة <em>Shield</em></h1>
 <p class="lead">برامج وتطبيقات لحماية بياناتك وتشفيرها على الحاسوب والهاتف، يطوّرها مختص في التشفير والأمن السيبراني. تجرّبها تجربة كاملة قبل أن تقرّر الشراء.</p>
 <p class="notice"><b>البرنامج قيد الإعداد ولا يوجد رابط تحميل بعد.</b> سجّل اهتمامك أدناه لأخبرك أولًا عند صدور نسخة نظامك.</p>
-<p class="notice" style="border-color:#e0a030"><b>⚠ تحذير:</b> الرقم الوحيد الرسمي للتواصل مع صاحب البرامج هو <b dir="ltr">0655248301</b> (اتصال وواتساب). لا تحوّل أي مبلغ لأي رقم أو حساب آخر يدّعي أنه من طرفنا.</p>
+<p class="notice" style="border-color:#e0a030"><b>⚠ تحذير:</b> التواصل الرسمي مع صاحب البرامج يكون عبر صفحاتنا الرسمية في فيسبوك وإنستغرام وتيليغرام فقط. لا تحوّل أي مبلغ لأي رقم أو حساب آخر يدّعي أنه من طرفنا.</p>
 <div class="cta"><a class="btn main" href="#notify">سجّل اهتمامك</a><a class="btn alt" href="#platforms">الأنظمة المدعومة</a></div>
 </div></section>
 
@@ -107,7 +107,6 @@
 <h2 style="font-size:clamp(28px,4.5vw,40px);color:var(--green)">تواصل معي وتابع صفحاتي</h2>
 <p class="sub" style="margin:8px 0 0">اسأل عن الحماية والتشفير أو اطلب برنامجًا خاصًا. أكتب لك بنفسي.</p>
 <div class="links">
-<a href="https://wa.me/213655248301"><b>واتساب (الرقم الرسمي الوحيد)</b><span dir="ltr">0655248301</span></a>
 <a href="https://www.facebook.com/alostoramathdz"><b>صفحة فيسبوك</b><span>alostoramathdz</span></a>
 <a href="https://www.instagram.com/alostoramathdz"><b>إنستغرام</b><span>@alostoramathdz</span></a>
 <a href="https://www.tiktok.com/@alostoramathdz"><b>تيك توك</b><span>@alostoramathdz</span></a>
@@ -124,7 +123,7 @@ function go(e){
   if(v('n'))L.push('الاسم: '+v('n'));
   L.push('النظام الذي يهمّني: '+v('p'));
   if(v('d'))L.push('ما أريد حمايته: '+v('d'));
-  window.open('https://wa.me/213655248301?text='+encodeURIComponent(L.join('\n')),'_blank','noopener');
+  var t=L.join('\n');try{navigator.clipboard.writeText(t)}catch(x){}alert('نُسخت رسالتك. ألصقها في محادثة صفحتي على ماسنجر وأرسلها.');window.open('https://m.me/alostoramathdz','_blank','noopener');
   return false;
 }
 </script>

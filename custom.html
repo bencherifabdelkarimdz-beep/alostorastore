@@ -32,7 +32,7 @@
 <p class="kick">خدمة جديدة · برامج حسب الطلب</p>
 <h1>أطلب <em>برنامجك أو تطبيقك</em> الخاص</h1>
 <p class="lead">لديك نشاط أو فكرة تحتاج برنامجًا أو تطبيقًا يخدمها؟ أصمّمه لك لأي نظام: Windows وLinux وmacOS وAndroid وiPhone. صِف لي ما تحتاجه، وأدرس طلبك وأخبرك بما يمكن إنجازه وبالمدة والسعر. أطوّر البرنامج بنفسي، ولا وسطاء بيننا.</p>
-<p class="notice" style="border-color:#e0a030"><b>⚠ تحذير:</b> الرقم الوحيد الرسمي للتواصل مع صاحب البرامج هو <b dir="ltr">0655248301</b> (اتصال وواتساب). لا تحوّل أي مبلغ لأي رقم أو حساب آخر يدّعي أنه من طرفنا.</p>
+<p class="notice" style="border-color:#e0a030"><b>⚠ تحذير:</b> التواصل الرسمي مع صاحب البرامج يكون عبر صفحاتنا الرسمية في فيسبوك وإنستغرام وتيليغرام فقط. لا تحوّل أي مبلغ لأي رقم أو حساب آخر يدّعي أنه من طرفنا.</p>
 <div class="cta"><a class="btn main" href="#order">صِف برنامجك الآن</a><a class="btn alt" href="#kinds">ما الذي أستطيع طلبه؟</a></div>
 </div></section>
 
@@ -53,7 +53,7 @@
 <h2>كيف تطلب؟</h2>
 <div class="grid">
 <article class="card"><h3>1) صف برنامجك</h3><p>املأ النموذج أدناه: نوع البرنامج، تخصصك أو نشاطك، وما الذي يهمك فيه.</p></article>
-<article class="card"><h3>2) راسل المبرمج</h3><p>يتحوّل ما كتبته إلى رسالة جاهزة تصلني على واتساب بالرقم الرسمي 0655248301.</p></article>
+<article class="card"><h3>2) راسل المبرمج</h3><p>يتحوّل ما كتبته إلى رسالة جاهزة تصلني على صفحتي الرسمية في فيسبوك (ماسنجر).</p></article>
 <article class="card"><h3>3) أقترح عليك الحل</h3><p>أراجع طلبك وأرد عليك بالإمكانية والمدة والسعر، ثم نتفق قبل أي بدء.</p></article>
 </div>
 </div></section>
@@ -94,7 +94,6 @@
 <h2 style="font-size:clamp(28px,4.5vw,40px);color:var(--green)">تواصل معي وتابع صفحاتي</h2>
 <p class="sub" style="margin:8px 0 0">اطلب برنامجك أو اسأل عن أي برنامج. أكتب لك بنفسي.</p>
 <div class="links">
-<a href="https://wa.me/213655248301"><b>واتساب (الرقم الرسمي الوحيد)</b><span dir="ltr">0655248301</span></a>
 <a href="https://www.facebook.com/alostoramathdz"><b>صفحة فيسبوك</b><span>alostoramathdz</span></a>
 <a href="https://www.instagram.com/alostoramathdz"><b>إنستغرام</b><span>@alostoramathdz</span></a>
 <a href="https://www.tiktok.com/@alostoramathdz"><b>تيك توك</b><span>@alostoramathdz</span></a>
@@ -117,7 +116,7 @@ function go(e){
   L.push('يعمل على: '+v('p'));
   L.push('','وصف ما أريده:',v('d'));
   if(v('c'))L.push('','للاتصال بي: '+v('c'));
-  window.open('https://wa.me/213655248301?text='+encodeURIComponent(L.join('\n')),'_blank','noopener');
+  var t=L.join('\n');try{navigator.clipboard.writeText(t)}catch(x){}alert('نُسخت رسالتك. ألصقها في محادثة صفحتي على ماسنجر وأرسلها.');window.open('https://m.me/alostoramathdz','_blank','noopener');
   return false;
 }
 </script>
