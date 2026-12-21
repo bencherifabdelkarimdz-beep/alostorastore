@@ -221,3 +221,11 @@ html,body{overflow-x:hidden;max-width:100%}.doc{overflow-wrap:anywhere}
 @media(max-width:860px){.sheet{padding:22px 16px 50px;margin:12px 0;border-radius:2px}.sh-foot{inset-inline:16px}.sh-head img{height:48px}.pdfbar{top:4px}}
 @media print{.pdfbar{display:none!important}}
 .promo .ic,.vtabs .ic{color:var(--gold)}
+
+.secb{margin:18px 0 6px}
+.secb>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:12px;background:linear-gradient(90deg,rgba(255,255,255,.07),rgba(255,255,255,.02));border-right:4px solid var(--gold,#f2b84b);font-size:1.05em}
+.secb>summary::-webkit-details-marker{display:none}
+.secb>summary::after{content:'▾';margin-right:auto;opacity:.6;transition:transform .2s}
+.secb:not([open])>summary::after{transform:rotate(90deg)}
+.secb .cnt{background:rgba(255,255,255,.12);border-radius:999px;padding:1px 9px;font-size:.8em}
+.secb .grid{margin-top:12px}

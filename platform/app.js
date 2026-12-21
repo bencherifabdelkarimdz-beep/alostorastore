@@ -98,13 +98,21 @@ const header = (right) => `<header class="top"><div class="wrap">
   <a class="brand" href="#/"><img class="logo-badge logo-wide" src="logo-h.png" alt="Alostoramath — الأستاذ بن شريف عبد الكريم" height="58"><span class="brandtxt"><b>منصة الأسطورة</b></span></a>
   <span class="sp"></span>${right || ''}</div></header>`;
 const topNav = () => `<a class="btn sm" href="#/services">الخدمات</a><button class="btn sm" id="inst" data-act="install" hidden>ثبّت التطبيق</button>`;
-const demoBar = () => (demo ? '<div class="demo">وضع تجريبي: البيانات وهمية ومحفوظة في متصفحك فقط</div>' : '');
+const demoBar = () => (S.profile && S.profile.preview
+  ? `<div class="demo" style="background:#14325a;color:#cfe6ff;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap">معاينة المشرف: ترى المنصة كما يراها التلميذ. شعبة التلميذ:
+     <select onchange="window.__pv(this.value)" style="width:auto;padding:4px 8px">${['sciences', 'maths', 'tech'].map((k) => `<option value="${k}" ${S.profile.stream === k ? 'selected' : ''}>${STREAMS[k]}</option>`).join('')}</select>
+     <a class="btn sm" href="admin.html" style="margin:0">العودة للوحة المشرف</a></div>`
+  : demo ? '<div class="demo">وضع تجريبي: البيانات وهمية ومحفوظة في متصفحك فقط</div>' : '');
+window.__pv = (st) => { S.profile.stream = st; S.profile.vipTopics = []; S.topics = null; render(); };
 const footer = () => `<div class="foot"><span class="motto">الأسطورة مر من هنا، أفسحوا الطريق</span>${socials()}© 2026 الأستاذ بن شريف عبد الكريم · <a href="../">متجر الأسطورة</a></div>`;
 const logoutBtn = '<button class="btn sm" data-act="logout">خروج</button>';
 
 backend.onAuth(async (u) => {
   S.user = u; S.profile = null; S.topics = null;
-  if (u) { try { S.profile = await backend.getProfile(u.uid); } catch (e) { S.profile = null; } }
+  if (u) {
+    try { S.profile = await backend.getProfile(u.uid); } catch (e) { S.profile = null; }
+    if (!S.profile) { try { if (await backend.isAdmin(u.uid)) S.profile = { uid: u.uid, name: 'معاينة المشرف', level: '3as', stream: 'sciences', status: 'approved', courses: [], vipTopics: [], preview: true }; } catch (e) { /* ليس مشرفًا */ } }
+  }
   S.ready = true; render();
 });
 window.addEventListener('hashchange', render);
@@ -249,6 +257,7 @@ function vipDialog(pre) {
     if (!ids.length) { toast('اختر موضوعًا واحدًا على الأقل', 'err'); return; }
     const btn = ev.target.querySelector('.pri'); btn.disabled = true;
     try {
+      if (S.profile.preview) { await backend.checkVip(fd.get('p')); S.profile.vipTopics = [...new Set([...(S.profile.vipTopics || []), ...ids])]; d.remove(); S.topics = null; toast('معاينة: فُتح ' + ids.length + ' موضوع'); render(); return; }
       await backend.grantTopics(S.user.uid, fd.get('p'), ids);
       d.remove(); S.topics = null; S.profile = await backend.getProfile(S.user.uid); toast('تم فتح ' + ids.length + ' موضوع 🎉'); render();
     } catch (e) { btn.disabled = false; toast('كلمة السر غير صحيحة', 'err'); }
@@ -318,6 +327,25 @@ async function reqCourse() {
   catch (e) { toast(arErr(e), 'err'); }
 }
 
+
+const sectionOf = (t) => {
+  if (t.section) return t.section;
+  const s = t.title || '';
+  if (/السلسلة 0|دوال لا بدّ منها|الأسية واللوغاريتمية/.test(s)) return 'الدوال الأسية واللوغاريتمية';
+  if (/المتتاليات/.test(s)) return 'المتتاليات';
+  if (/دورة الفصل الأول/.test(s)) return 'دورة الفصل الأول وجميع أفكاره';
+  if (/جميع أفكار الفصل الأول/.test(s)) return 'نماذج جميع أفكار الفصل الأول';
+  if (t.access === 'course') return 'دورة الدوال';
+  const tm = TERMS[t.term || ''];
+  return tm && tm !== 'غير محدد' ? 'مواضيع ' + tm : 'مواضيع أخرى';
+};
+const sections = (list) => { const m = new Map(); list.forEach((t) => { const k = sectionOf(t); if (!m.has(k)) m.set(k, []); m.get(k).push(t); }); return [...m.entries()]; };
+const card = (t, done, fav) => `<a class="card" href="#/topic/${encodeURIComponent(t.id)}">
+        ${done.has(t.id) ? '<span class="done">✓</span>' : ''}${fav.has(t.id) ? '<span class="favmark">⭐</span>' : ''}
+        <span class="tag ${t.kind}">${KINDS[t.kind] || ''}</span>${t.access === 'vip' ? ' ' + STAMP : ''}${t.locked ? ' <span class="tag" style="background:#3a1216;color:#ffb4b4">' + ic('lock', 13) + ' مقفل</span>' : ''}
+        <h3>${esc(t.title)}</h3>
+        <div class="meta">${[t.year, TERMS[t.term || '']].filter((x) => x && x !== 'غير محدد').join(' · ')}</div></a>`;
+
 /* ---------- لوحة التلميذ ---------- */
 function viewDash() {
   const p = S.profile, done = getDone();
@@ -344,14 +372,10 @@ function viewDash() {
    <div class="promo"><div><b>خدمات خاصة بتلاميذ الأستاذ</b><span>حصة خاصة عن بُعد · نسخة من المؤلفات · خطة عمل لوحدة الدوال</span></div><a class="btn pri" style="width:auto;margin:0" href="#/services">اطلب الآن</a></div>
    <div class="bar"><input id="q" type="search" placeholder="ابحث في المواضيع…" value="${esc(S.q)}">
      <div class="kinds">${kinds.map((k) => `<button class="${S.kind === k ? 'on' : ''}" data-act="kind" data-k="${k}">${k === 'all' ? 'الكل' : k === 'fav' ? '⭐ المفضلة' : KINDS[k]}</button>`).join('')}</div></div>
-   <div class="grid" id="grid">${
-     !S.topics ? '<div class="skel"></div><div class="skel"></div><div class="skel"></div>'
-     : list.length ? list.map((t) => `<a class="card" href="#/topic/${encodeURIComponent(t.id)}">
-        ${done.has(t.id) ? '<span class="done">✓</span>' : ''}${fav.has(t.id) ? '<span class="favmark">⭐</span>' : ''}
-        <span class="tag ${t.kind}">${KINDS[t.kind] || ''}</span>${t.access === 'vip' ? ' ' + STAMP : ''}${t.locked ? ' <span class="tag" style="background:#3a1216;color:#ffb4b4">'+ic('lock',13)+' مقفل</span>' : ''}
-        <h3>${esc(t.title)}</h3>
-        <div class="meta">${[t.year, TERMS[t.term || '']].filter((x) => x && x !== 'غير محدد').join(' · ')}</div></a>`).join('')
-     : `<div class="empty" style="grid-column:1/-1">${all.length ? 'لا نتائج مطابقة.' : 'لم تُضف مواضيع لشعبتك بعد، سيعلمك الأستاذ عند نشرها.'}</div>`
+   <div id="grid">${
+     !S.topics ? '<div class="grid"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>'
+     : list.length ? sections(list).map(([name, items]) => `<details class="secb" open><summary><b>${esc(name)}</b><span class="cnt">${items.length}</span></summary><div class="grid">${items.map((t) => card(t, done, fav)).join('')}</div></details>`).join('')
+     : `<div class="empty">${all.length ? 'لا نتائج مطابقة.' : 'لم تُضف مواضيع لشعبتك بعد، سيعلمك الأستاذ عند نشرها.'}</div>`
    }</div>
   </main>${footer()}`;
   acts({ vip: () => vipDialog(), pin: pinDialog, reqcourse: reqCourse, logout: doLogout, install: () => installEv && installEv.prompt(), kind: (el) => { S.kind = el.dataset.k; viewDash(); } });
