@@ -229,3 +229,5 @@ html,body{overflow-x:hidden;max-width:100%}.doc{overflow-wrap:anywhere}
 .secb:not([open])>summary::after{transform:rotate(90deg)}
 .secb .cnt{background:rgba(255,255,255,.12);border-radius:999px;padding:1px 9px;font-size:.8em}
 .secb .grid{margin-top:12px}
+
+.sh-sign{display:flex;align-items:center;justify-content:flex-end;gap:14px;margin-top:18px;padding-top:10px;border-top:1px dashed rgba(139,10,20,.35)}.sh-sign img{height:34px;width:auto}.sh-sign span:last-child{font-weight:800;color:#8b0a14;font-size:.9rem}.sh-sign .stamp{font-size:.8rem;padding:1px 10px;border-width:2px}

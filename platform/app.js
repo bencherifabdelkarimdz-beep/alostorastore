@@ -75,7 +75,7 @@ function paperHtml(html, t) {
   else { parts = []; idx.forEach((s, i) => parts.push(html.slice(i ? s : 0, idx[i + 1] ?? html.length))); }
   const n = parts.length;
   const head = `<div class="sh-head"><img src="logo-h.png" alt="الأسطورة" decoding="async">${vip ? STAMP : ''}</div>`;
-  return parts.map((p, i) => `<section class="sheet">${head}${i === 0 ? `<h2 class="sh-title">${esc(t.title)}</h2>` : ''}<div class="sh-body">${p}</div>
+  return parts.map((p, i) => `<section class="sheet">${head}${i === 0 ? `<h2 class="sh-title">${esc(t.title)}</h2>` : ''}<div class="sh-body">${p}</div>${vip ? `<div class="sh-sign">${STAMP}<img src="logo-h.png" alt="الأسطورة" decoding="async"><span>الأسطورة مر من هنا</span></div>` : ''}
     <div class="sh-foot"><span>الأستاذ بن شريف عبد الكريم · Alostoramath</span><span>صفحة <bdi dir="ltr">${i + 1} / ${n}</bdi></span></div></section>`).join('');
 }
 function withLogos(html, vip) {
