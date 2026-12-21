@@ -1,7 +1,7 @@
 import { backend, STREAMS, LEVELS, KINDS, TERMS, LINKS, REQ_TYPES, COURSES, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate } from './core.js';
 
 const root = document.getElementById('app');
-const S = { user: null, profile: null, topics: null, kind: 'all', q: '', tab: 'in', ready: false, vtab: 'st', shown: {}, busy: false, err: '', loadingTopics: false };
+const S = { user: null, profile: null, topics: null, kind: 'all', q: '', tab: 'in', ready: false, vtab: 'st', shown: {}, busy: false, err: '', loadingTopics: false, zoom: 1 };
 const demo = backend.mode === 'demo';
 
 const doneKey = () => 'alostora_done_' + (S.user ? S.user.uid : '');
@@ -47,7 +47,37 @@ const unlockKey = () => 'alostora_unlock_' + (S.user ? S.user.uid : '');
 const getUnlocked = () => { try { return new Set(JSON.parse(localStorage.getItem(unlockKey()) || '[]')); } catch (e) { return new Set(); } };
 
 /* شعار الأستاذ قبل كل تمرين (ليس علامة مائية)؛ وإن لم توجد عناوين تمارين فثلاث مرات في الوسط */
+const IC = {
+  lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.3-9.3M17 6l3 3M14 9l2 2"/>',
+  file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
+  check: '<path d="m5 12 5 5 9-10"/>',
+  dl: '<path d="M12 3v12m0 0-4-4m4 4 4-4M4 21h16"/>',
+  star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+  timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/>',
+  back: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  plus: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M8 11h6M11 8v6"/>',
+  minus: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M8 11h6"/>',
+  book: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5M9 7h6"/>',
+  bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/>',
+  shield: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/>'
+};
+const ic = (n, s = 18) => `<svg class="ic" viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
 const STAMP = '<span class="stamp">حصريات الأسطورة</span>';
+/* عارض بشكل ورقة PDF: كل تمرين في صفحة مستقلة برأسها (الشعار + الختم) وتذييلها */
+function paperHtml(html, t) {
+  const vip = t.access === 'vip';
+  const re = /<h[1-6][^>]*>(?:(?!<\/h[1-6]>)[\s\S])*?(?:تمرين|التمرين)/g;
+  const idx = []; let m;
+  while ((m = re.exec(html))) idx.push(m.index);
+  let parts;
+  if (!idx.length) parts = [html];
+  else { parts = []; idx.forEach((s, i) => parts.push(html.slice(i ? s : 0, idx[i + 1] ?? html.length))); }
+  const n = parts.length;
+  const head = `<div class="sh-head"><img src="logo-h.png" alt="الأسطورة" decoding="async">${vip ? STAMP : ''}</div>`;
+  return parts.map((p, i) => `<section class="sheet">${head}${i === 0 ? `<h2 class="sh-title">${esc(t.title)}</h2>` : ''}<div class="sh-body">${p}</div>
+    <div class="sh-foot"><span>الأستاذ بن شريف عبد الكريم · Alostoramath</span><span>صفحة <bdi dir="ltr">${i + 1} / ${n}</bdi></span></div></section>`).join('');
+}
 function withLogos(html, vip) {
   const logo = '<div class="logo-mid"><img src="logo-h.png" alt="الأسطورة" height="84" decoding="async"></div>';
   const re = /<h[1-6][^>]*>(?:(?!<\/h[1-6]>)[\s\S])*?(?:تمرين|التمرين)/g;
@@ -189,15 +219,15 @@ function viewComplete() {
 /* ---------- دورة الدوال الحصرية ---------- */
 const hasCourse = (p) => (p.courses || []).includes('functions');
 function courseBanner(p) {
-  if (hasCourse(p)) return `<div class="promo" style="border-color:var(--green)"><div><b>✅ ${COURSES.functions}</b><span>مفتوحة لحسابك — مواضيعها الحصرية تظهر في القائمة أدناه.</span></div></div>`;
-  return `<div class="promo"><div><b>🔒 ${COURSES.functions}</b><span>مواضيع حصرية لتلاميذ الدورة. اطلب الفتح، أو ادعُ الأستاذ ليُدخل رمزه السري وأنتما معًا.</span></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" style="width:auto;margin:0" data-act="reqcourse">اطلب الفتح</button><button class="btn pri" style="width:auto;margin:0" data-act="pin">🔑 الأستاذ حاضر</button></div></div>`;
+  if (hasCourse(p)) return `<div class="promo" style="border-color:var(--green)"><div><b>${ic('check')} ${COURSES.functions}</b><span>مفتوحة لحسابك — مواضيعها الحصرية تظهر في القائمة أدناه.</span></div></div>`;
+  return `<div class="promo"><div><b>${ic('lock')} ${COURSES.functions}</b><span>مواضيع حصرية لتلاميذ الدورة. اطلب الفتح، أو ادعُ الأستاذ ليُدخل رمزه السري وأنتما معًا.</span></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" style="width:auto;margin:0" data-act="reqcourse">اطلب الفتح</button><button class="btn pri" style="width:auto;margin:0" data-act="pin">${ic('key', 16)} الأستاذ حاضر</button></div></div>`;
 }
 const hasVip = (p) => (p.courses || []).includes('bac');
 function vipBanner(p) {
   if (hasVip(p)) return `<div class="promo vipb"><div>${STAMP}<span>مفتوحة لحسابك — مواضيعها تظهر في القائمة أدناه.</span></div></div>`;
   return `<div class="promo vipb"><div>${STAMP}<span>مواضيع حصرية بكلمة سر. يُدخل الأستاذ الرمز بنفسه على هاتفك.</span></div>
-    <button class="btn pri" style="width:auto;margin:0" data-act="vip">🔐 الأستاذ يُدخل الرمز</button></div>`;
+    <button class="btn pri" style="width:auto;margin:0" data-act="vip">${ic('lock', 16)} الأستاذ يُدخل الرمز</button></div>`;
 }
 function vipDialog() {
   const d = document.createElement('div');
@@ -216,6 +246,44 @@ function vipDialog() {
       await backend.grantVip(S.user.uid, new FormData(ev.target).get('p'), true);
       d.remove(); S.topics = null; S.profile = await backend.getProfile(S.user.uid); toast('تم فتح حصريات الأسطورة 🎉'); render();
     } catch (e) { btn.disabled = false; toast('كلمة السر غير صحيحة', 'err'); }
+  });
+}
+function loadScript(src) {
+  return new Promise((ok, no) => { if (document.querySelector(`script[src="${src}"]`)) return ok(); const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+}
+function pdfDialog(t) {
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:16px';
+  d.innerHTML = `<form class="panel" style="max-width:380px;width:100%"><h3 style="margin-top:0">${ic('dl', 20)} تحميل PDF محمي</h3>
+   <p style="font-size:.9em">يُفتح الملف بعد التحميل بكلمة سر فقط. الأستاذ هو من يُدخلها بنفسه، وتصبح كلمة سر الملف ولا تُحفظ في الجهاز.</p>
+   <input name="p" type="password" dir="ltr" autocomplete="off" placeholder="كلمة السر" required>
+   <div class="pgs" style="margin-top:10px;font-size:.9em;color:var(--mut)"></div>
+   <div style="display:flex;gap:8px;margin-top:14px"><button class="btn pri" type="submit">إنشاء الملف</button><button class="btn" type="button" data-x>إلغاء</button></div></form>`;
+  document.body.appendChild(d);
+  d.querySelector('input').focus();
+  d.querySelector('[data-x]').onclick = () => d.remove();
+  d.querySelector('form').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const code = new FormData(ev.target).get('p'), btn = ev.target.querySelector('.pri'), pg = d.querySelector('.pgs');
+    btn.disabled = true;
+    try { await backend.checkVip(code); } catch (e) { btn.disabled = false; toast('كلمة السر غير صحيحة', 'err'); return; }
+    try {
+      pg.textContent = 'جارٍ تحميل أدوات الإنشاء…';
+      await Promise.all([loadScript('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js'), loadScript('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js')]);
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true, encryption: { userPassword: code, ownerPassword: code + '·' + Math.random().toString(36).slice(2), userPermissions: ['print'] } });
+      const sheets = [...document.querySelectorAll('#doc .sheet')];
+      for (let i = 0; i < sheets.length; i++) {
+        pg.textContent = `جارٍ إنشاء الصفحة ${i + 1} من ${sheets.length}…`;
+        await new Promise((r) => setTimeout(r, 30));
+        const cv = await window.html2canvas(sheets[i], { scale: 1.8, backgroundColor: '#ffffff', useCORS: true, onclone: (doc) => { doc.querySelectorAll('.sheet').forEach((s) => (s.style.cssText += ';width:794px;box-shadow:none;border-radius:0;content-visibility:visible')); } });
+        const w = 210, h = Math.min(297, (cv.height / cv.width) * w);
+        if (i) pdf.addPage();
+        pdf.addImage(cv.toDataURL('image/jpeg', 0.86), 'JPEG', 0, 0, w, h);
+      }
+      pdf.save(t.title.replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 60) + '.pdf');
+      d.remove(); toast('تم إنشاء الملف — لا يُفتح إلا بكلمة السر');
+    } catch (e) { btn.disabled = false; pg.textContent = ''; toast('تعذّر إنشاء الملف، أعد المحاولة', 'err'); }
   });
 }
 function pinDialog() {
@@ -298,18 +366,19 @@ function viewTopic(id) {
   const prev = all[i - 1], next = all[i + 1];
   root.innerHTML = `${demoBar()}${header(`${topNav()}<span class="chip">${esc(S.profile.name)}</span>${logoutBtn}`)}
   <main class="wrap">
-   <div class="vh"><a class="btn sm noprint" href="#/">← كل المواضيع</a>
+   <div class="vh"><a class="btn sm noprint" href="#/">${ic('back', 16)} كل المواضيع</a>
      <div style="margin-top:14px"><span class="tag ${t.kind}">${KINDS[t.kind] || ''}</span> <span class="meta chip">${[t.year, TERMS[t.term || '']].filter((x) => x && x !== 'غير محدد').join(' · ') || LEVELS[t.level]}</span></div>
      <h1>${esc(t.title)}</h1>${t.access === 'vip' ? STAMP : ''}</div>
-   <div class="vtabs"><button class="btn ${showSol ? '' : 'on'}" data-act="tab" data-t="st">نص الموضوع</button>
-     <button class="btn ${showSol ? 'on' : ''}" data-act="tab" data-t="sol">الحل المفصّل ${unlocked ? '' : '🔒'}</button>
+   <div class="vtabs"><button class="btn ${showSol ? '' : 'on'}" data-act="tab" data-t="st">${ic('file')} نص الموضوع</button>
+     <button class="btn ${showSol ? 'on' : ''}" data-act="tab" data-t="sol">${ic('book')} الحل المفصّل ${unlocked ? '' : ic('lock', 15)}</button>
      <span class="sp"></span>
-     <button class="btn" data-act="fav">${fav ? '⭐ في المفضلة' : '☆ أضف للمفضلة'}</button>
-     <button class="btn" data-act="exam">⏱ وضع الاختبار</button>
-     <button class="btn" data-act="done">${done.has(id) ? '✓ تمّت مراجعته' : 'علّمه كمُنجَز'}</button></div>
+     <button class="btn" data-act="fav">${ic('star')} ${fav ? 'في المفضلة' : 'أضف للمفضلة'}</button>
+     <button class="btn" data-act="exam">${ic('timer')} وضع الاختبار</button>
+     <button class="btn" data-act="done">${ic('check')} ${done.has(id) ? 'تمّت مراجعته' : 'علّمه كمُنجَز'}</button></div>
    ${S.timer && S.timer.id === id ? '<div class="timerbar">⏱ الوقت المتبقي: <b id="tm">--:--:--</b> <button class="btn sm" data-act="stopt">إيقاف</button></div>' : ''}
    ${showSol && !unlocked ? quizHtml(t)
-     : `<article class="doc" id="doc">${withLogos(renderRich(showSol ? t.solution : t.statement), t.access === 'vip') || '<p class="meta">لا يوجد محتوى نصي هنا.</p>'}
+     : `<div class="pdfbar noprint"><button class="btn sm" data-act="zout" aria-label="تصغير">${ic('minus')}</button><b id="zl">${Math.round(S.zoom * 100)}%</b><button class="btn sm" data-act="zin" aria-label="تكبير">${ic('plus')}</button><span class="sp"></span><button class="btn sm pri" data-act="pdf">${ic('dl')} تحميل PDF محمي</button></div>
+     <article class="doc pdfview" id="doc" style="--z:${S.zoom}">${paperHtml(renderRich(showSol ? t.solution : t.statement), t) || '<p class="meta">لا يوجد محتوى نصي هنا.</p>'}
         ${(showSol ? t.solutionUrl : t.statementUrl) ? `<p><a class="btn" target="_blank" rel="noopener" href="${esc(showSol ? t.solutionUrl : t.statementUrl)}">فتح الملف المرفق (PDF)</a></p>` : ''}</article>`}
    <div class="nav2 noprint">${next ? `<a class="btn" href="#/topic/${encodeURIComponent(next.id)}">← ${esc(next.title.slice(0, 30))}</a>` : '<span></span>'}${prev ? `<a class="btn" href="#/topic/${encodeURIComponent(prev.id)}">${esc(prev.title.slice(0, 30))} →</a>` : '<span></span>'}</div>
   </main>${footer()}`;
@@ -320,6 +389,9 @@ function viewTopic(id) {
   acts({
     logout: doLogout,
     tab: (el) => { S.vtab = el.dataset.t; viewTopic(id); },
+    zin: () => { S.zoom = Math.min(1.6, +(S.zoom + 0.1).toFixed(2)); viewTopic(id); },
+    zout: () => { S.zoom = Math.max(0.7, +(S.zoom - 0.1).toFixed(2)); viewTopic(id); },
+    pdf: () => pdfDialog(t),
     install: () => installEv && installEv.prompt(),
     fav: () => { const f = getFav(); f.has(id) ? f.delete(id) : f.add(id); setFav(f); viewTopic(id); },
     exam: () => { S.timer = { id, end: Date.now() + 210 * 60000 }; S.vtab = 'st'; viewTopic(id); },

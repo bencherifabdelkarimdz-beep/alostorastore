@@ -185,6 +185,10 @@ async function firebaseBackend() {
         await A.signOut(au);
       } finally { await deleteApp(a2); }
     },
+    async checkVip(code) {
+      const a2 = initializeApp(CONFIG, 'chk' + Date.now());
+      try { const au = A.getAuth(a2); await A.signInWithEmailAndPassword(au, VIP_EMAIL, code); await A.signOut(au); } finally { await deleteApp(a2); }
+    },
     async listAllTopics() { return sortT((await S.getDocs(S.collection(db, 'topics'))).docs.map(topic)); },
     async saveTopic(t) {
       const { id, ...data } = t;
@@ -274,6 +278,7 @@ function demoBackend() {
       if (code !== 'demo123') throw new Error('الرمز غير صحيح');
       const pr = data.users[uid].profile; const s = new Set(pr.courses || []); on ? s.add('bac') : s.delete('bac'); pr.courses = [...s]; save();
     },
+    async checkVip(code) { await wait(); if (code !== 'demo123') throw new Error('x'); },
     async listAllTopics() { await wait(); return sortT([...data.topics]); },
     async saveTopic(t) {
       const { id, ...rest } = t;

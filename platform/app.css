@@ -198,3 +198,26 @@ img,.doc{-webkit-touch-callout:none;-webkit-user-drag:none}
 .card,.doc{content-visibility:auto;contain-intrinsic-size:auto 220px}
 @media(max-width:600px){.stamp{font-size:.85rem;padding:2px 10px}.logo-mid.vip img{height:62px}}
 html,body{overflow-x:hidden;max-width:100%}.doc{overflow-wrap:anywhere}
+
+/* ===== عارض بشكل PDF ===== */
+.ic{vertical-align:-3px;flex:none}
+.btn .ic{margin-inline-end:2px}
+.pdfbar{position:sticky;top:8px;z-index:20;display:flex;align-items:center;gap:8px;margin:14px auto 6px;max-width:860px;padding:8px 12px;border-radius:14px;background:rgba(10,22,18,.92);border:1px solid var(--line);backdrop-filter:blur(8px)}
+.pdfbar .sp{flex:1}.pdfbar b{min-width:48px;text-align:center;color:var(--gold)}
+.doc.pdfview{background:transparent!important;border:0;padding:6px 0;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;font-size:1rem;line-height:1.9;content-visibility:visible}
+.sheet{position:relative;background:#fffefb;color:#15191d;max-width:860px;margin:18px auto;padding:30px 44px 54px;border-radius:4px;box-shadow:0 18px 50px rgba(0,0,0,.55),0 0 0 1px rgba(0,0,0,.08);font-size:calc(1.06rem*var(--z,1));content-visibility:auto;contain-intrinsic-size:auto 900px;min-height:420px}
+.sheet::before{content:"";position:absolute;inset:0 0 auto 0;height:5px;background:linear-gradient(90deg,#0f3d2e,#e8b84a,#8b0a14);border-radius:4px 4px 0 0}
+.sh-head{display:flex;align-items:center;justify-content:space-between;gap:14px;padding-bottom:12px;margin-bottom:14px;border-bottom:1px solid #e3ddcc}
+.sh-head img{height:60px;width:auto;border-radius:6px;box-shadow:none;background:#fff}
+.sh-title{margin:6px 0 14px;color:#0f3d2e;font-size:1.25em;text-align:center}
+.sheet h3,.sheet h4,.sheet h5{color:#0f3d2e;margin:.9em 0 .4em;font-size:1.08em;border-inline-start:4px solid #e8b84a;padding-inline-start:10px}
+.sheet strong{color:#0b2a20}
+.sheet img{max-width:100%;height:auto;display:block;margin:12px auto;background:#fff;border:1px solid #e6e0cf;border-radius:4px;padding:4px}
+.sheet .sh-head img{margin:0;border:0;padding:0}
+.sheet blockquote{background:#f6f0dc;border-inline-start-color:#e8b84a;color:#222}
+.sheet .stamp{transform:rotate(-3deg)}
+.sh-foot{position:absolute;inset:auto 44px 14px 44px;display:flex;justify-content:space-between;font-size:.72em;color:#7a7566;border-top:1px solid #e3ddcc;padding-top:6px}
+.sheet .katex{color:#15191d}
+@media(max-width:860px){.sheet{padding:22px 16px 50px;margin:12px 0;border-radius:2px}.sh-foot{inset-inline:16px}.sh-head img{height:48px}.pdfbar{top:4px}}
+@media print{.pdfbar{display:none!important}}
+.promo .ic,.vtabs .ic{color:var(--gold)}
