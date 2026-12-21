@@ -47,10 +47,12 @@ const unlockKey = () => 'alostora_unlock_' + (S.user ? S.user.uid : '');
 const getUnlocked = () => { try { return new Set(JSON.parse(localStorage.getItem(unlockKey()) || '[]')); } catch (e) { return new Set(); } };
 
 /* شعار الأستاذ قبل كل تمرين (ليس علامة مائية)؛ وإن لم توجد عناوين تمارين فثلاث مرات في الوسط */
-function withLogos(html) {
-  const logo = '<div class="logo-mid"><img src="logo-h.png" alt="الأسطورة" height="84"></div>';
+const STAMP = '<span class="stamp">حصريات الأسطورة</span>';
+function withLogos(html, vip) {
+  const logo = '<div class="logo-mid"><img src="logo-h.png" alt="الأسطورة" height="84" decoding="async"></div>';
   const re = /<h[1-6][^>]*>(?:(?!<\/h[1-6]>)[\s\S])*?(?:تمرين|التمرين)/g;
-  if (re.test(html)) return html.replace(re, (m) => logo + m);
+  const lg = vip ? '<div class="logo-mid vip">' + STAMP + logo.replace('<div class="logo-mid">', '').replace(/<\/div>$/, '') + '</div>' : logo;
+  if (re.test(html)) return html.replace(re, (m) => lg + m);
   const parts = html.split('\n');
   if (parts.length < 6) return html;
   [3, 2, 1].forEach((k) => parts.splice(Math.max(1, Math.floor((parts.length * k) / 4)), 0, logo));
@@ -191,6 +193,31 @@ function courseBanner(p) {
   return `<div class="promo"><div><b>🔒 ${COURSES.functions}</b><span>مواضيع حصرية لتلاميذ الدورة. اطلب الفتح، أو ادعُ الأستاذ ليُدخل رمزه السري وأنتما معًا.</span></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" style="width:auto;margin:0" data-act="reqcourse">اطلب الفتح</button><button class="btn pri" style="width:auto;margin:0" data-act="pin">🔑 الأستاذ حاضر</button></div></div>`;
 }
+const hasVip = (p) => (p.courses || []).includes('bac');
+function vipBanner(p) {
+  if (hasVip(p)) return `<div class="promo vipb"><div>${STAMP}<span>مفتوحة لحسابك — مواضيعها تظهر في القائمة أدناه.</span></div></div>`;
+  return `<div class="promo vipb"><div>${STAMP}<span>مواضيع حصرية بكلمة سر. يُدخل الأستاذ الرمز بنفسه على هاتفك.</span></div>
+    <button class="btn pri" style="width:auto;margin:0" data-act="vip">🔐 الأستاذ يُدخل الرمز</button></div>`;
+}
+function vipDialog() {
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:16px';
+  d.innerHTML = `<form class="panel" style="max-width:360px;width:100%"><h3 style="margin-top:0">${STAMP}</h3>
+   <p style="font-size:.9em">يُدخل الأستاذ كلمة السر بنفسه. لا تُحفظ في الجهاز.</p>
+   <input name="p" type="password" dir="ltr" autocomplete="off" placeholder="كلمة السر" required>
+   <div style="display:flex;gap:8px;margin-top:14px"><button class="btn pri" type="submit">فتح الحصريات</button><button class="btn" type="button" data-x>إلغاء</button></div></form>`;
+  document.body.appendChild(d);
+  d.querySelector('input').focus();
+  d.querySelector('[data-x]').onclick = () => d.remove();
+  d.querySelector('form').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const btn = ev.target.querySelector('.pri'); btn.disabled = true;
+    try {
+      await backend.grantVip(S.user.uid, new FormData(ev.target).get('p'), true);
+      d.remove(); S.topics = null; S.profile = await backend.getProfile(S.user.uid); toast('تم فتح حصريات الأسطورة 🎉'); render();
+    } catch (e) { btn.disabled = false; toast('كلمة السر غير صحيحة', 'err'); }
+  });
+}
 function pinDialog() {
   const em = localStorage.getItem('alo_adm_email') || '';
   const d = document.createElement('div');
@@ -238,6 +265,7 @@ function viewDash() {
        <p>${S.topics ? `أنجزتَ ${all.filter((t) => done.has(t.id)).length} من ${all.length} موضوعًا` : 'جارٍ تحميل مواضيعك…'}</p></div>
    </section>
    ${lastT ? `<a class="continue" href="#/topic/${encodeURIComponent(lastT.id)}"><span>تابع من حيث توقفت</span><b>${esc(lastT.title)}</b></a>` : ''}
+   ${vipBanner(p)}
    ${courseBanner(p)}
    <div class="promo"><div><b>خدمات خاصة بتلاميذ الأستاذ</b><span>حصة خاصة عن بُعد · نسخة من المؤلفات · خطة عمل لوحدة الدوال</span></div><a class="btn pri" style="width:auto;margin:0" href="#/services">اطلب الآن</a></div>
    <div class="bar"><input id="q" type="search" placeholder="ابحث في المواضيع…" value="${esc(S.q)}">
@@ -246,13 +274,13 @@ function viewDash() {
      !S.topics ? '<div class="skel"></div><div class="skel"></div><div class="skel"></div>'
      : list.length ? list.map((t) => `<a class="card" href="#/topic/${encodeURIComponent(t.id)}">
         ${done.has(t.id) ? '<span class="done">✓</span>' : ''}${fav.has(t.id) ? '<span class="favmark">⭐</span>' : ''}
-        <span class="tag ${t.kind}">${KINDS[t.kind] || ''}</span>
+        <span class="tag ${t.kind}">${KINDS[t.kind] || ''}</span>${t.access === 'vip' ? ' ' + STAMP : ''}
         <h3>${esc(t.title)}</h3>
         <div class="meta">${[t.year, TERMS[t.term || '']].filter((x) => x && x !== 'غير محدد').join(' · ')}</div></a>`).join('')
      : `<div class="empty" style="grid-column:1/-1">${all.length ? 'لا نتائج مطابقة.' : 'لم تُضف مواضيع لشعبتك بعد، سيعلمك الأستاذ عند نشرها.'}</div>`
    }</div>
   </main>${footer()}`;
-  acts({ pin: pinDialog, reqcourse: reqCourse, logout: doLogout, install: () => installEv && installEv.prompt(), kind: (el) => { S.kind = el.dataset.k; viewDash(); } });
+  acts({ vip: vipDialog, pin: pinDialog, reqcourse: reqCourse, logout: doLogout, install: () => installEv && installEv.prompt(), kind: (el) => { S.kind = el.dataset.k; viewDash(); } });
   const qi = root.querySelector('#q');
   qi.addEventListener('input', () => { S.q = qi.value; const pos = qi.selectionStart; viewDash(); const n = root.querySelector('#q'); n.focus(); n.setSelectionRange(pos, pos); });
 }
@@ -272,7 +300,7 @@ function viewTopic(id) {
   <main class="wrap">
    <div class="vh"><a class="btn sm noprint" href="#/">← كل المواضيع</a>
      <div style="margin-top:14px"><span class="tag ${t.kind}">${KINDS[t.kind] || ''}</span> <span class="meta chip">${[t.year, TERMS[t.term || '']].filter((x) => x && x !== 'غير محدد').join(' · ') || LEVELS[t.level]}</span></div>
-     <h1>${esc(t.title)}</h1></div>
+     <h1>${esc(t.title)}</h1>${t.access === 'vip' ? STAMP : ''}</div>
    <div class="vtabs"><button class="btn ${showSol ? '' : 'on'}" data-act="tab" data-t="st">نص الموضوع</button>
      <button class="btn ${showSol ? 'on' : ''}" data-act="tab" data-t="sol">الحل المفصّل ${unlocked ? '' : '🔒'}</button>
      <span class="sp"></span>
@@ -281,7 +309,7 @@ function viewTopic(id) {
      <button class="btn" data-act="done">${done.has(id) ? '✓ تمّت مراجعته' : 'علّمه كمُنجَز'}</button></div>
    ${S.timer && S.timer.id === id ? '<div class="timerbar">⏱ الوقت المتبقي: <b id="tm">--:--:--</b> <button class="btn sm" data-act="stopt">إيقاف</button></div>' : ''}
    ${showSol && !unlocked ? quizHtml(t)
-     : `<article class="doc" id="doc">${withLogos(renderRich(showSol ? t.solution : t.statement)) || '<p class="meta">لا يوجد محتوى نصي هنا.</p>'}
+     : `<article class="doc" id="doc">${withLogos(renderRich(showSol ? t.solution : t.statement), t.access === 'vip') || '<p class="meta">لا يوجد محتوى نصي هنا.</p>'}
         ${(showSol ? t.solutionUrl : t.statementUrl) ? `<p><a class="btn" target="_blank" rel="noopener" href="${esc(showSol ? t.solutionUrl : t.statementUrl)}">فتح الملف المرفق (PDF)</a></p>` : ''}</article>`}
    <div class="nav2 noprint">${next ? `<a class="btn" href="#/topic/${encodeURIComponent(next.id)}">← ${esc(next.title.slice(0, 30))}</a>` : '<span></span>'}${prev ? `<a class="btn" href="#/topic/${encodeURIComponent(prev.id)}">${esc(prev.title.slice(0, 30))} →</a>` : '<span></span>'}</div>
   </main>${footer()}`;

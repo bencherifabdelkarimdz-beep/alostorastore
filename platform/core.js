@@ -30,7 +30,8 @@ export const LINKS = {
   tt: 'https://tiktok.com/@alostoramath',
   store: '../'
 };
-export const COURSES = { functions: 'دورة الدوال الحصرية' };
+export const COURSES = { functions: 'دورة الدوال الحصرية', bac: 'حصريات الأسطورة' };
+export const VIP_EMAIL = 'vip@alostora.dz';
 export const REQ_TYPES = { course: 'فتح دورة الدوال الحصرية', zoom: 'حصة خاصة عن بُعد (Zoom)', books: 'نسخة من مؤلفات الأستاذ', plan: 'خطة عمل ودراسة لوحدة من المنهج' };
 export const streamsForLevel = (l) => (l === '1as' ? ['st1', 'lt1'] : ['sciences', 'maths', 'tech', 'gestion', 'lettres']);
 
@@ -160,6 +161,7 @@ async function firebaseBackend() {
       const mk = (st, ac) => S.getDocs(S.query(col, S.where('published', '==', true), S.where('level', '==', p.level), S.where('stream', '==', st), S.where('access', '==', ac)));
       const jobs = [mk(p.stream, 'free'), mk('all', 'free')];
       if ((p.courses || []).includes('functions')) jobs.push(mk(p.stream, 'course'), mk('all', 'course'));
+      if ((p.courses || []).includes('bac')) jobs.push(mk(p.stream, 'vip'), mk('all', 'vip'));
       const rs = await Promise.all(jobs);
       return sortT(rs.flatMap((r) => r.docs).map(topic));
     },
@@ -170,6 +172,16 @@ async function firebaseBackend() {
         const au = A.getAuth(a2);
         await A.signInWithEmailAndPassword(au, adminEmail, pin);
         await S.updateDoc(S.doc(S.getFirestore(a2), 'users', uid), { courses: on ? S.arrayUnion('functions') : S.arrayRemove('functions') });
+        await A.signOut(au);
+      } finally { await deleteApp(a2); }
+    },
+    // الأستاذ يكتب الرمز فقط على جهاز التلميذ؛ الرمز هو كلمة سر حساب المنح في Firebase ولا يُخزَّن في الموقع
+    async grantVip(uid, code, on = true) {
+      const a2 = initializeApp(CONFIG, 'vip' + Date.now());
+      try {
+        const au = A.getAuth(a2);
+        await A.signInWithEmailAndPassword(au, VIP_EMAIL, code);
+        await S.updateDoc(S.doc(S.getFirestore(a2), 'users', uid), { courses: on ? S.arrayUnion('bac') : S.arrayRemove('bac') });
         await A.signOut(au);
       } finally { await deleteApp(a2); }
     },
@@ -250,12 +262,17 @@ function demoBackend() {
     async setStatus(uid, status) { data.users[uid].profile.status = status; save(); },
     async listTopicsForStudent(p) {
       await wait();
-      return sortT(data.topics.filter((t) => t.published && t.level === p.level && (t.stream === p.stream || t.stream === 'all') && ((t.access || 'free') === 'free' || (p.courses || []).includes('functions'))));
+      return sortT(data.topics.filter((t) => t.published && t.level === p.level && (t.stream === p.stream || t.stream === 'all') && ((t.access || 'free') === 'free' || (t.access === 'vip' ? (p.courses || []).includes('bac') : (p.courses || []).includes('functions')))));
     },
     async grantCourse(uid, email, pin, on = true) {
       await wait();
       if (pin !== 'demo123') throw new Error('الرمز السري غير صحيح');
       const pr = data.users[uid].profile; const s = new Set(pr.courses || []); on ? s.add('functions') : s.delete('functions'); pr.courses = [...s]; save();
+    },
+    async grantVip(uid, code, on = true) {
+      await wait();
+      if (code !== 'demo123') throw new Error('الرمز غير صحيح');
+      const pr = data.users[uid].profile; const s = new Set(pr.courses || []); on ? s.add('bac') : s.delete('bac'); pr.courses = [...s]; save();
     },
     async listAllTopics() { await wait(); return sortT([...data.topics]); },
     async saveTopic(t) {

@@ -74,7 +74,8 @@ function paneReq(pane) {
      ${u.status !== 'approved' ? `<button class="btn sm grn" data-act="st" data-u="${u.uid}" data-s="approved">قبول</button>` : ''}
      ${u.status !== 'blocked' ? `<button class="btn sm red" data-act="st" data-u="${u.uid}" data-s="blocked">رفض</button>` : ''}
      ${u.status !== 'pending' ? `<button class="btn sm" data-act="st" data-u="${u.uid}" data-s="pending">إعادة للمراجعة</button>` : ''}
-     ${u.status === 'approved' ? ((u.courses || []).includes('functions') ? `<button class="btn sm red" data-act="crs" data-u="${u.uid}" data-on="0">🔒 سحب الدورة</button>` : `<button class="btn sm grn" data-act="crs" data-u="${u.uid}" data-on="1">🔑 فتح دورة الدوال</button>`) : ''}</div>`).join('') : '<div class="empty">لا يوجد تلاميذ في هذه القائمة.</div>'}</div>`;
+     ${u.status === 'approved' ? ((u.courses || []).includes('functions') ? `<button class="btn sm red" data-act="crs" data-u="${u.uid}" data-on="0">🔒 سحب الدورة</button>` : `<button class="btn sm grn" data-act="crs" data-u="${u.uid}" data-on="1">🔑 فتح دورة الدوال</button>`) : ''}
+     ${u.status === 'approved' ? ((u.courses || []).includes('bac') ? `<button class="btn sm red" data-act="vipg" data-u="${u.uid}" data-on="0">🔒 سحب الحصريات</button>` : `<button class="btn sm grn" data-act="vipg" data-u="${u.uid}" data-on="1">🔐 فتح الحصريات</button>`) : ''}</div>`).join('') : '<div class="empty">لا يوجد تلاميذ في هذه القائمة.</div>'}</div>`;
   pane.querySelector('#fs').addEventListener('change', (e) => { A.fStatus = e.target.value; viewMain(); });
   const fq = pane.querySelector('#fq');
   fq.addEventListener('input', () => { A.fq = fq.value; const p = fq.selectionStart; paneReq(pane); const n = pane.querySelector('#fq'); n.focus(); n.setSelectionRange(p, p); });
@@ -82,6 +83,10 @@ function paneReq(pane) {
     const em = prompt('بريد حسابك كمشرف:', localStorage.getItem('alo_adm_email') || ''); if (!em) return;
     const pin = prompt('رمزك السري (كلمة مرور المشرف):'); if (!pin) return;
     try { await backend.grantCourse(b.dataset.u, em.trim(), pin, b.dataset.on === '1'); localStorage.setItem('alo_adm_email', em.trim()); await loadUsers(); toast('تم التحديث'); viewMain(); } catch (e) { toast('الرمز أو البريد غير صحيح', 'err'); }
+  }));
+  pane.querySelectorAll('[data-act=vipg]').forEach((b) => b.addEventListener('click', async () => {
+    const code = prompt('كلمة سر الحصريات:'); if (!code) return;
+    try { await backend.grantVip(b.dataset.u, code, b.dataset.on === '1'); await loadUsers(); toast('تم التحديث'); viewMain(); } catch (e) { toast('كلمة السر غير صحيحة', 'err'); }
   }));
   pane.querySelectorAll('[data-act=st]').forEach((b) => b.addEventListener('click', async () => {
     try { await backend.setStatus(b.dataset.u, b.dataset.s); await loadUsers(); toast('تم التحديث'); viewMain(); } catch (e) { toast(arErr(e), 'err'); }
@@ -160,7 +165,7 @@ function viewEditor() {
      <p class="help">كل سؤال في كتلة: السطر الأول السؤال، ثم الخيارات كلٌّ في سطر، وضع <code>*</code> قبل الخيار الصحيح. افصل بين الأسئلة بسطر فارغ.</p>
      <div class="row2"><div><label>رابط ملف الموضوع PDF (اختياري)</label><input name="statementUrl" dir="ltr" value="${esc(t.statementUrl || '')}"></div>
      <div><label>رابط ملف الحل PDF (اختياري)</label><input name="solutionUrl" dir="ltr" value="${esc(t.solutionUrl || '')}"></div></div>
-     <label>الوصول</label><select name="access"><option value="free" ${(t.access || 'free') === 'free' ? 'selected' : ''}>مجاني (لكل تلميذ مقبول)</option><option value="course" ${t.access === 'course' ? 'selected' : ''}>🔒 حصري لدورة الدوال (يتطلب رمز الأستاذ)</option></select>
+     <label>الوصول</label><select name="access"><option value="free" ${(t.access || 'free') === 'free' ? 'selected' : ''}>مجاني (لكل تلميذ مقبول)</option><option value="course" ${t.access === 'course' ? 'selected' : ''}>🔒 حصري لدورة الدوال (يتطلب رمز الأستاذ)</option><option value="vip" ${t.access === 'vip' ? 'selected' : ''}>🔐 حصريات الأسطورة (كلمة سر)</option></select>
      <label style="display:flex;gap:10px;align-items:center;margin-top:18px;color:var(--text)"><input type="checkbox" name="published" ${t.published ? 'checked' : ''}> منشور (يراه التلاميذ المقبولون)</label>
      <button class="btn pri">حفظ</button>
      ${t.id ? '<button type="button" class="btn red" style="width:100%;margin-top:10px" data-act="del">حذف الموضوع</button>' : ''}

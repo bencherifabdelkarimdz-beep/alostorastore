@@ -188,3 +188,13 @@ body.veil::after{content:"🔒 المحتوى محمي — عُد إلى هذه 
 img,.doc{-webkit-touch-callout:none;-webkit-user-drag:none}
 @media(max-width:860px){.brand .logo-wide{height:44px;max-width:150px}.hero .logo-hero{height:104px}.logo-mid img{height:64px}.brandtxt b{font-size:.95rem}}
 .toplogo{display:flex;justify-content:center;margin:6px 0 18px}.toplogo img{height:150px;width:auto;max-width:94%;padding:8px 20px}@media(max-width:860px){.toplogo img{height:100px}}
+
+.stamp{display:inline-block;color:#8b0a14;border:3px solid #8b0a14;border-radius:6px;padding:3px 14px;font-weight:900;font-size:1.05rem;transform:rotate(-4deg);background:rgba(255,255,255,.92);letter-spacing:.5px;box-shadow:inset 0 0 0 2px rgba(139,10,20,.25);white-space:nowrap}
+.card .stamp{font-size:.75rem;padding:1px 8px;border-width:2px}
+.logo-mid.vip{justify-content:center;flex-wrap:wrap;gap:10px 18px;margin:18px 0 8px}.logo-mid.vip::before,.logo-mid.vip::after{display:none}
+.logo-mid.vip .stamp{font-size:1.1rem}
+.vipb{border-color:#8b0a14}.vipb .stamp{margin-inline-end:10px}
+.doc img{max-width:100%;height:auto;display:block;margin:12px auto;background:#fff;border-radius:8px;padding:6px;content-visibility:auto}
+.card,.doc{content-visibility:auto;contain-intrinsic-size:auto 220px}
+@media(max-width:600px){.stamp{font-size:.85rem;padding:2px 10px}.logo-mid.vip img{height:62px}}
+html,body{overflow-x:hidden;max-width:100%}.doc{overflow-wrap:anywhere}

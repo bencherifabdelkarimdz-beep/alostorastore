@@ -33,7 +33,12 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(
              ['name', 'email', 'phone', 'stream', 'level', 'status', 'createdAt']);
       allow update: if isAdmin() || (signedIn() && request.auth.uid == uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'phone']));
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'phone']))
+        // حساب المنح (كلمة سره هي رمز الحصريات): يضيف أو يزيل 'bac' فقط من courses
+        || (signedIn() && request.auth.token.email == 'vip@alostora.dz'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['courses'])
+        && request.resource.data.courses.hasOnly(resource.data.get('courses', []).concat(['bac']))
+        && request.resource.data.courses.hasAll(resource.data.get('courses', []).removeAll(['bac'])));
       allow delete: if isAdmin();
     }
 
@@ -44,7 +49,8 @@ service cloud.firestore {
         && resource.data.level == myProfile().level
         && (resource.data.stream == myProfile().stream || resource.data.stream == 'all')
         && (resource.data.get('access', 'free') == 'free'
-            || (resource.data.access == 'course' && 'functions' in myProfile().get('courses', []))));
+            || (resource.data.access == 'course' && 'functions' in myProfile().get('courses', []))
+            || (resource.data.access == 'vip' && 'bac' in myProfile().get('courses', []))));
       allow write: if isAdmin();
     }
 
