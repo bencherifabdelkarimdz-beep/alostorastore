@@ -34,11 +34,10 @@ service cloud.firestore {
              ['name', 'email', 'phone', 'stream', 'level', 'status', 'createdAt']);
       allow update: if isAdmin() || (signedIn() && request.auth.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'phone']))
-        // حساب المنح (كلمة سره هي رمز الحصريات): يضيف أو يزيل 'bac' فقط من courses
+        // حساب المنح (كلمة سره هي رمز الحصريات): يضيف معرّفات مواضيع إلى vipTopics فقط ولا يحذف منها
         || (signedIn() && request.auth.token.email == 'vip@alostora.dz'
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['courses'])
-        && request.resource.data.courses.hasOnly(resource.data.get('courses', []).concat(['bac']))
-        && request.resource.data.courses.hasAll(resource.data.get('courses', []).removeAll(['bac'])));
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['vipTopics'])
+        && request.resource.data.vipTopics.hasAll(resource.data.get('vipTopics', [])));
       allow delete: if isAdmin();
     }
 
@@ -50,7 +49,16 @@ service cloud.firestore {
         && (resource.data.stream == myProfile().stream || resource.data.stream == 'all')
         && (resource.data.get('access', 'free') == 'free'
             || (resource.data.access == 'course' && 'functions' in myProfile().get('courses', []))
-            || (resource.data.access == 'vip' && 'bac' in myProfile().get('courses', []))));
+            || (resource.data.access == 'vip' && id in myProfile().get('vipTopics', []))));
+      allow write: if isAdmin();
+    }
+
+    // فهرس المواضيع الحصرية: عناوين فقط ليرى التلميذ أنّها موجودة ومقفلة
+    match /vipIndex/{id} {
+      allow read: if isAdmin() || (isApproved()
+        && resource.data.published == true
+        && resource.data.level == myProfile().level
+        && (resource.data.stream == myProfile().stream || resource.data.stream == 'all'));
       allow write: if isAdmin();
     }
 

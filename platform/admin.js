@@ -75,7 +75,7 @@ function paneReq(pane) {
      ${u.status !== 'blocked' ? `<button class="btn sm red" data-act="st" data-u="${u.uid}" data-s="blocked">رفض</button>` : ''}
      ${u.status !== 'pending' ? `<button class="btn sm" data-act="st" data-u="${u.uid}" data-s="pending">إعادة للمراجعة</button>` : ''}
      ${u.status === 'approved' ? ((u.courses || []).includes('functions') ? `<button class="btn sm red" data-act="crs" data-u="${u.uid}" data-on="0">🔒 سحب الدورة</button>` : `<button class="btn sm grn" data-act="crs" data-u="${u.uid}" data-on="1">🔑 فتح دورة الدوال</button>`) : ''}
-     ${u.status === 'approved' ? ((u.courses || []).includes('bac') ? `<button class="btn sm red" data-act="vipg" data-u="${u.uid}" data-on="0">🔒 سحب الحصريات</button>` : `<button class="btn sm grn" data-act="vipg" data-u="${u.uid}" data-on="1">🔐 فتح الحصريات</button>`) : ''}</div>`).join('') : '<div class="empty">لا يوجد تلاميذ في هذه القائمة.</div>'}</div>`;
+     ${(u.vipTopics || []).length ? `<button class="btn sm red" data-act="vipg" data-u="${u.uid}">🔒 سحب كل الحصريات (${u.vipTopics.length})</button>` : ''}</div>`).join('') : '<div class="empty">لا يوجد تلاميذ في هذه القائمة.</div>'}</div>`;
   pane.querySelector('#fs').addEventListener('change', (e) => { A.fStatus = e.target.value; viewMain(); });
   const fq = pane.querySelector('#fq');
   fq.addEventListener('input', () => { A.fq = fq.value; const p = fq.selectionStart; paneReq(pane); const n = pane.querySelector('#fq'); n.focus(); n.setSelectionRange(p, p); });
@@ -84,9 +84,9 @@ function paneReq(pane) {
     const pin = prompt('رمزك السري (كلمة مرور المشرف):'); if (!pin) return;
     try { await backend.grantCourse(b.dataset.u, em.trim(), pin, b.dataset.on === '1'); localStorage.setItem('alo_adm_email', em.trim()); await loadUsers(); toast('تم التحديث'); viewMain(); } catch (e) { toast('الرمز أو البريد غير صحيح', 'err'); }
   }));
-  pane.querySelectorAll('[data-act=vipg]').forEach((b) => b.addEventListener('click', async () => {
-    const code = prompt('كلمة سر الحصريات:'); if (!code) return;
-    try { await backend.grantVip(b.dataset.u, code, b.dataset.on === '1'); await loadUsers(); toast('تم التحديث'); viewMain(); } catch (e) { toast('كلمة السر غير صحيحة', 'err'); }
+  pane.querySelectorAll('[data-act=vipg]').forEach((x) => x.addEventListener('click', async () => {
+    if (!confirm('سحب كل المواضيع الحصرية المفتوحة لهذا التلميذ؟')) return;
+    try { await backend.revokeVip(x.dataset.u); await loadUsers(); toast('تم السحب'); viewMain(); } catch (e) { toast(arErr(e), 'err'); }
   }));
   pane.querySelectorAll('[data-act=st]').forEach((b) => b.addEventListener('click', async () => {
     try { await backend.setStatus(b.dataset.u, b.dataset.s); await loadUsers(); toast('تم التحديث'); viewMain(); } catch (e) { toast(arErr(e), 'err'); }
@@ -95,7 +95,7 @@ function paneReq(pane) {
 
 function paneTop(pane) {
   const rows = A.topics.filter((t) => (A.fl === 'all' || t.level === A.fl) && (A.fs === 'all' || t.stream === A.fs));
-  pane.innerHTML = `<div class="bar"><button class="btn pri" style="width:auto;margin:0" data-act="new">+ موضوع جديد</button><button class="btn" data-act="imp">استيراد ملف JSON</button><input type="file" id="impf" accept=".json" hidden>
+  pane.innerHTML = `<div class="bar"><button class="btn pri" style="width:auto;margin:0" data-act="new">+ موضوع جديد</button><button class="btn" data-act="imp">استيراد ملف JSON</button><button class="btn" data-act="syncv">مزامنة قفل الحصريات</button><input type="file" id="impf" accept=".json" hidden>
    <select id="fl" style="max-width:180px"><option value="all">كل المستويات</option>${Object.entries(LEVELS).map(([k, v]) => `<option value="${k}" ${A.fl === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
    <select id="fs2" style="max-width:200px"><option value="all">كل الشعب</option>${Object.entries(STREAMS).filter(([k]) => k !== 'all').map(([k, v]) => `<option value="${k}" ${A.fs === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
    <div class="list">${rows.length ? rows.map((t) => `<div class="item"><div class="grow"><b>${esc(t.title)}</b>
@@ -106,6 +106,7 @@ function paneTop(pane) {
   pane.querySelector('#fs2').addEventListener('change', (e) => { A.fs = e.target.value; viewMain(); });
   const impf = pane.querySelector('#impf');
   pane.querySelector('[data-act=imp]').addEventListener('click', () => impf.click());
+  pane.querySelector('[data-act=syncv]').addEventListener('click', async () => { try { const n = await backend.syncVipIndex(); toast('تمت المزامنة: ' + n + ' موضوع حصري'); } catch (e) { toast(arErr(e), 'err'); } });
   impf.addEventListener('change', async () => {
     try {
       const arr = JSON.parse(await impf.files[0].text()); let n = 0;

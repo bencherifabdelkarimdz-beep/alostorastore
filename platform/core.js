@@ -133,6 +133,12 @@ async function firebaseBackend() {
   const prof = (d) => (d.exists() ? { uid: d.id, ...d.data(), createdAt: ms(d.data().createdAt) } : null);
   const topic = (d) => ({ id: d.id, ...d.data(), createdAt: ms(d.data().createdAt), updatedAt: ms(d.data().updatedAt) });
   const sortT = (a) => a.sort((x, y) => (y.order || 0) - (x.order || 0) || y.createdAt - x.createdAt);
+  // فهرس خفيف (عنوان فقط) للمواضيع الحصرية ليرى التلميذ أنّها موجودة ومقفلة دون محتواها
+  const mirror = async (id, t) => {
+    const ref = S.doc(db, 'vipIndex', id);
+    if (t.access === 'vip') await S.setDoc(ref, { title: t.title || '', stream: t.stream, level: t.level, kind: t.kind || 'serie', year: t.year || '', term: t.term || '', order: t.order || 0, published: t.published === true, access: 'vip' });
+    else { try { await S.deleteDoc(ref); } catch (e) { /* لا شيء */ } }
+  };
   return {
     mode: 'firebase',
     onAuth: (cb) => A.onAuthStateChanged(auth, (u) => cb(u ? { uid: u.uid, email: u.email } : null)),
@@ -159,11 +165,17 @@ async function firebaseBackend() {
     async listTopicsForStudent(p) {
       const col = S.collection(db, 'topics');
       const mk = (st, ac) => S.getDocs(S.query(col, S.where('published', '==', true), S.where('level', '==', p.level), S.where('stream', '==', st), S.where('access', '==', ac)));
+      const mkI = (st) => S.getDocs(S.query(S.collection(db, 'vipIndex'), S.where('published', '==', true), S.where('level', '==', p.level), S.where('stream', '==', st)));
       const jobs = [mk(p.stream, 'free'), mk('all', 'free')];
       if ((p.courses || []).includes('functions')) jobs.push(mk(p.stream, 'course'), mk('all', 'course'));
-      if ((p.courses || []).includes('bac')) jobs.push(mk(p.stream, 'vip'), mk('all', 'vip'));
-      const rs = await Promise.all(jobs);
-      return sortT(rs.flatMap((r) => r.docs).map(topic));
+      const [rs, ix] = await Promise.all([Promise.all(jobs), Promise.all([mkI(p.stream), mkI('all')])]);
+      // الحصريات: القائمة تظهر للجميع (عناوين فقط)، والمحتوى لا يُقرأ إلا للمواضيع التي فتحها الأستاذ لهذا التلميذ
+      const mine = new Set(p.vipTopics || []);
+      const vips = await Promise.all(ix.flatMap((r) => r.docs).map(async (d) => {
+        if (mine.has(d.id)) { try { const g = await S.getDoc(S.doc(db, 'topics', d.id)); if (g.exists()) return topic(g); } catch (e) { /* يبقى مقفلًا */ } }
+        return { id: d.id, ...d.data(), access: 'vip', locked: true, statement: '', solution: '', createdAt: 0, updatedAt: 0 };
+      }));
+      return sortT([...rs.flatMap((r) => r.docs).map(topic), ...vips]);
     },
     // الأستاذ يدخل رمزه السري على جهاز التلميذ: يُفتح حسابه مؤقتًا في تطبيق ثانوي ويُمنح التلميذ الدورة، ولا يُحفظ الرمز
     async grantCourse(uid, adminEmail, pin, on = true) {
@@ -176,14 +188,21 @@ async function firebaseBackend() {
       } finally { await deleteApp(a2); }
     },
     // الأستاذ يكتب الرمز فقط على جهاز التلميذ؛ الرمز هو كلمة سر حساب المنح في Firebase ولا يُخزَّن في الموقع
-    async grantVip(uid, code, on = true) {
+    async grantTopics(uid, code, ids) {
       const a2 = initializeApp(CONFIG, 'vip' + Date.now());
       try {
         const au = A.getAuth(a2);
         await A.signInWithEmailAndPassword(au, VIP_EMAIL, code);
-        await S.updateDoc(S.doc(S.getFirestore(a2), 'users', uid), { courses: on ? S.arrayUnion('bac') : S.arrayRemove('bac') });
+        await S.updateDoc(S.doc(S.getFirestore(a2), 'users', uid), { vipTopics: S.arrayUnion(...ids) });
         await A.signOut(au);
       } finally { await deleteApp(a2); }
+    },
+    revokeVip: (uid) => S.updateDoc(S.doc(db, 'users', uid), { vipTopics: [] }),
+    async syncVipIndex() {
+      const all = (await S.getDocs(S.collection(db, 'topics'))).docs.map(topic);
+      let n = 0;
+      for (const t of all) { await mirror(t.id, t); if (t.access === 'vip') n++; }
+      return n;
     },
     async checkVip(code) {
       const a2 = initializeApp(CONFIG, 'chk' + Date.now());
@@ -193,11 +212,13 @@ async function firebaseBackend() {
     async saveTopic(t) {
       const { id, ...data } = t;
       data.updatedAt = S.serverTimestamp();
-      if (id) { await S.setDoc(S.doc(db, 'topics', id), data, { merge: true }); return id; }
+      if (id) { await S.setDoc(S.doc(db, 'topics', id), data, { merge: true }); const g = await S.getDoc(S.doc(db, 'topics', id)); await mirror(id, g.data()); return id; }
       data.createdAt = S.serverTimestamp();
-      return (await S.addDoc(S.collection(db, 'topics'), data)).id;
+      const nid = (await S.addDoc(S.collection(db, 'topics'), data)).id;
+      await mirror(nid, data);
+      return nid;
     },
-    deleteTopic: (id) => S.deleteDoc(S.doc(db, 'topics', id)),
+    async deleteTopic(id) { await S.deleteDoc(S.doc(db, 'topics', id)); try { await S.deleteDoc(S.doc(db, 'vipIndex', id)); } catch (e) { /* لا شيء */ } },
     async createRequest(r) { return (await S.addDoc(S.collection(db, 'requests'), { ...r, status: 'new', createdAt: S.serverTimestamp() })).id; },
     async myRequests(uid) { const s = await S.getDocs(S.query(S.collection(db, 'requests'), S.where('uid', '==', uid))); return s.docs.map((d) => ({ id: d.id, ...d.data(), createdAt: ms(d.data().createdAt) })).sort((a, b) => b.createdAt - a.createdAt); },
     async listRequests() { const s = await S.getDocs(S.collection(db, 'requests')); return s.docs.map((d) => ({ id: d.id, ...d.data(), createdAt: ms(d.data().createdAt) })).sort((a, b) => b.createdAt - a.createdAt); },
@@ -266,18 +287,22 @@ function demoBackend() {
     async setStatus(uid, status) { data.users[uid].profile.status = status; save(); },
     async listTopicsForStudent(p) {
       await wait();
-      return sortT(data.topics.filter((t) => t.published && t.level === p.level && (t.stream === p.stream || t.stream === 'all') && ((t.access || 'free') === 'free' || (t.access === 'vip' ? (p.courses || []).includes('bac') : (p.courses || []).includes('functions')))));
+      const mine = new Set(p.vipTopics || []);
+      return sortT(data.topics.filter((t) => t.published && t.level === p.level && (t.stream === p.stream || t.stream === 'all') && (((t.access || 'free') === 'free') || (t.access === 'vip') || (t.access === 'course' && (p.courses || []).includes('functions'))))
+        .map((t) => (t.access === 'vip' && !mine.has(t.id) ? { ...t, locked: true, statement: '', solution: '' } : t)));
     },
     async grantCourse(uid, email, pin, on = true) {
       await wait();
       if (pin !== 'demo123') throw new Error('الرمز السري غير صحيح');
       const pr = data.users[uid].profile; const s = new Set(pr.courses || []); on ? s.add('functions') : s.delete('functions'); pr.courses = [...s]; save();
     },
-    async grantVip(uid, code, on = true) {
+    async grantTopics(uid, code, ids) {
       await wait();
       if (code !== 'demo123') throw new Error('الرمز غير صحيح');
-      const pr = data.users[uid].profile; const s = new Set(pr.courses || []); on ? s.add('bac') : s.delete('bac'); pr.courses = [...s]; save();
+      const pr = data.users[uid].profile; pr.vipTopics = [...new Set([...(pr.vipTopics || []), ...ids])]; save();
     },
+    async revokeVip(uid) { data.users[uid].profile.vipTopics = []; save(); },
+    async syncVipIndex() { return 0; },
     async checkVip(code) { await wait(); if (code !== 'demo123') throw new Error('x'); },
     async listAllTopics() { await wait(); return sortT([...data.topics]); },
     async saveTopic(t) {
