@@ -124,6 +124,7 @@ async function render() {
   if (!S.profile) return viewComplete();
   if (S.profile.status === 'pending') return viewState('⏳', 'طلبك قيد المراجعة', 'سجّلتَ بنجاح يا ' + esc(S.profile.name) + '. سيراجع الأستاذ طلبك ويقبله قريبًا، وبعدها تفتح لك مواضيع شعبتك. أعد زيارة هذه الصفحة لاحقًا.');
   if (S.profile.status === 'blocked') return viewState('🚫', 'لم يُقبل طلبك', 'تواصل مع الأستاذ إن كنتَ ترى أنّ في الأمر خطأ.');
+  if (!followDone()) return viewFollow();
   if (!S.topics && !S.loadingTopics) {
     S.loadingTopics = true;
     viewDash();
@@ -136,6 +137,25 @@ async function render() {
   viewDash();
 }
 
+/* بوابة الاشتراك في صفحات الأستاذ: تظهر مرة واحدة لكل حساب على هذا الجهاز */
+const FOLLOW = [['fb', 'فيسبوك', 'facebook'], ['tg', 'تيليغرام', 'telegram'], ['ig', 'إنستغرام', 'instagram'], ['tt', 'تيك توك', 'tiktok']];
+const fkey = () => 'alo-follow-' + (S.user && S.user.uid);
+const followDone = () => { try { return localStorage.getItem(fkey()) === '1'; } catch (e) { return true; } };
+function viewFollow() {
+  const seen = S.fseen || (S.fseen = {});
+  const all = () => FOLLOW.every(([k]) => seen[k]);
+  root.innerHTML = `${demoBar()}${header('')}
+  <main class="wrap auth"><div class="panel" style="max-width:520px;margin:20px auto;text-align:center">
+   <h2 style="margin-top:0">${STAMP}</h2>
+   <h2>يرجى الاشتراك في صفحات الأستاذ كلها</h2>
+   <p style="opacity:.85">اشترك في الصفحات التالية (اضغط كل زر وتابع الصفحة)، ثم ارجع إلى هنا واضغط «متابعة» لتتصفح مواضيعك.</p>
+   <div style="display:grid;gap:10px;margin:18px 0">${FOLLOW.map(([k, n]) => `<a class="btn ${seen[k] ? '' : 'pri'}" data-f="${k}" href="${LINKS[k]}" target="_blank" rel="noopener" style="margin:0;text-decoration:none">${seen[k] ? '✓ ' : ''}${n}</a>`).join('')}</div>
+   <button class="btn pri" id="fgo" ${all() ? '' : 'disabled'} style="margin:0;${all() ? '' : 'opacity:.45'}">متابعة وتصفح مواضيعك ←</button>
+   <p id="fhint" style="font-size:.85em;opacity:.7;margin-bottom:0">${all() ? '' : 'يُفتح زر المتابعة بعد الضغط على الصفحات الأربع.'}</p>
+  </div></main>`;
+  root.querySelectorAll('[data-f]').forEach((a) => a.addEventListener('click', () => { seen[a.dataset.f] = 1; a.classList.remove('pri'); a.textContent = '✓ ' + a.textContent.replace('✓ ', ''); if (all()) { const b = root.querySelector('#fgo'); b.disabled = false; b.style.opacity = ''; root.querySelector('#fhint').textContent = ''; } }));
+  root.querySelector('#fgo').addEventListener('click', () => { try { localStorage.setItem(fkey(), '1'); } catch (e) {} render(); });
+}
 function bind(sel, ev, fn) { root.querySelectorAll(sel).forEach((el) => el.addEventListener(ev, fn)); }
 function acts(map) {
   root.querySelectorAll('[data-act]').forEach((el) => el.addEventListener('click', (e) => { const f = map[el.dataset.act]; if (f) f(el, e); }));
