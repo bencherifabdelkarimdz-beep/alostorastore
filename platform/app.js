@@ -127,6 +127,7 @@ window.addEventListener('hashchange', render);
 async function render() {
   if (!S.ready) return;
   const h = location.hash || '#/';
+  if (h === '#/install') return viewInstall();
   if (!S.user) return viewAuth();
   if (!S.profile) return viewComplete();
   if (S.profile.status === 'pending') return viewState('⏳', 'طلبك قيد المراجعة', 'سجّلتَ بنجاح يا ' + esc(S.profile.name) + '. سيراجع الأستاذ طلبك ويقبله قريبًا، وبعدها تفتح لك مواضيع شعبتك. أعد زيارة هذه الصفحة لاحقًا.');
@@ -162,6 +163,22 @@ function viewFollow() {
   </div></main>`;
   root.querySelectorAll('[data-f]').forEach((a) => a.addEventListener('click', () => { seen[a.dataset.f] = 1; a.classList.remove('pri'); a.textContent = '✓ ' + a.textContent.replace('✓ ', ''); if (all()) { const b = root.querySelector('#fgo'); b.disabled = false; b.style.opacity = ''; root.querySelector('#fhint').textContent = ''; } }));
   root.querySelector('#fgo').addEventListener('click', () => { try { localStorage.setItem(fkey(), '1'); } catch (e) {} render(); });
+}
+/* صفحة التحميل المباشر: تعمل قبل الدخول (يصل إليها زر المتجر) */
+function viewInstall() {
+  const ios = isIos(), done = isStandalone();
+  root.innerHTML = `${demoBar()}${header('')}
+  <main class="wrap auth"><div class="panel" style="max-width:520px;margin:20px auto;text-align:center">
+   <img src="icon-192.png" alt="" width="96" height="96" style="border-radius:22px">
+   <h2>منصة الأسطورة BAC</h2>
+   <p style="opacity:.85">تطبيق تلاميذ الأستاذ بن شريف عبد الكريم: مواضيع حصرية بحلولها المفصلة، على هاتفك بضغطة زر.</p>
+   ${done ? '<p class="ok">✓ التطبيق مثبّت على هذا الجهاز.</p><a class="btn pri" href="#/" style="margin:0">افتح المنصة</a>' : `
+   <button class="btn pri" id="goinst" style="margin:12px 0;font-size:1.15em">📲 حمّل التطبيق الآن</button>
+   <p id="insthint" style="font-size:.9em;opacity:.8">${ios ? 'على الآيفون: افتح الرابط في Safari، ثم اضغط زر المشاركة واختر «إضافة إلى الشاشة الرئيسية».' : 'اضغط الزر ليُثبَّت التطبيق على هاتفك. وإن لم يظهر شيء فافتح قائمة Chrome (⋮) واختر «تثبيت التطبيق».'}</p>
+   <a href="#/" style="font-size:.9em">أو تابع في المتصفح ←</a>`}
+  </div></main>`;
+  const b = root.querySelector('#goinst');
+  if (b) b.addEventListener('click', () => { if (installEv) installEv.prompt(); else root.querySelector('#insthint').style.fontWeight = '800'; });
 }
 function bind(sel, ev, fn) { root.querySelectorAll(sel).forEach((el) => el.addEventListener(ev, fn)); }
 function acts(map) {
