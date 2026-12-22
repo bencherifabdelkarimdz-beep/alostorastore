@@ -88,9 +88,10 @@ const ICON={"سلاسل":"📝","فروض":"📄","اختبارات":"✍️","�
 const ITEMS=[
  {l:"2as",t:"فروض",n:"10 مواضيع فروض الثلاثي الأول — ثانية علوم تجريبية",d:"عشرة مواضيع بنمط الفرض الرسمي مع الحلول.",p:0,s:"avail"},
  {l:"3sc",t:"سلاسل",n:"سلسلة 0 — الدوال الأسية واللوغاريتمية",d:"سلسلة تمارين مع الحلول المفصّلة.",p:0,s:"avail"},
+ {l:"3sc",t:"سلاسل",n:"المتتاليات العددية — حصريات الأسطورة (24 تمريناً على نمط البكالوريا)",d:"8 تمارين لكل شعبة: رياضيات · علوم تجريبية · تقني رياضي، مع الأجوبة المختصرة. الملف محمي بكود الأستاذ.",p:0,s:"avail",f:"files/Sequences_Alostora.enc"},
  {l:"3sc",t:"سلاسل",n:"سلسلة 01 — سلسلة الانضباط والعمل المنزلي",d:"سلسلة منزلية مرقّمة على الدوال الأسية واللوغاريتمية مع الحل المفصّل.",p:0,s:"avail"},
  {l:"3sc",t:"مواضيع تحضيرية للبكالوريا",n:"دورة المواضيع الأسطورية — 5 نماذج (10 مواضيع) · علوم تجريبية",d:"نماذج بكالوريا تجريبية مرقّمة M1-T1 … M5-T2. الملف محمي بكود الأستاذ.",p:0,s:"avail",f:"files/Dawrat_Alostora_All.enc"},
- {l:"3sc",t:"مواضيع تحضيرية للبكالوريا",n:"حصريات الأسطورة — مواضيع الفصل الأول",d:"مواضيع حصرية بمشروع «العلامة الكاملة» مع الحلول.",p:0,s:"avail"},
+ {l:"3sc",t:"مواضيع تحضيرية للبكالوريا",n:"خمس مواضيع جاهزة — الفصل الأول (دعم) · علوم تجريبية",d:"جاري الرفع — قريباً.",p:0,s:"soon"},
  {l:"3sc",t:"مجلات",n:"مجلة الأسطورة في الرياضيات — العدد 1 (الدوال الأسية واللوغاريتمية)",d:"لتلاميذ شعبة الرياضيات: دروس وتطبيقات وتمارين.",p:0,s:"avail"},
  {l:"3sc",t:"مجلات",n:"مجلة المتتاليات — نحو العلامة الكاملة",d:"دروس وتطبيقات وتمارين جديدة للشعب الثلاث (~80 صفحة).",p:0,s:"soon"},
  {l:"bk",t:"كتب إلكترونية",n:"الأسطورة في المعادلات التفاضلية",d:"معادلات تفاضلية عادية ثم جزئية بأسلوب Balac–Sturm.",p:0,s:"soon"},
@@ -124,7 +125,7 @@ function card(x){
  const msg=encodeURIComponent("السلام عليكم أستاذ، أريد اقتناء: "+x.n+" (موسوعة الأسطورة العلمية)");
  const av=x.s==="avail",price=x.p>0?x.p+" دج":"السعر عند الطلب";
  const e=document.createElement("div");e.className="card";
- e.innerHTML=`<div class="cover">${ICON[x.t]||"📚"}</div><div class="b"><div class="cat"></div><h3></h3><p></p></div><div class="f"><span class="${av?'price':'soon'}">${av?price:'قريبا'}</span><span class="acts"></span></div>`;
+ e.innerHTML=`<div class="cover">${ICON[x.t]||"📚"}</div><div class="b"><div class="cat"></div><h3></h3><p></p></div><div class="f"><span class="${av?'price':'soon'}">${av?price:'جاري الرفع قريباً'}</span><span class="acts"></span></div>`;
  const A=e.querySelector(".acts");
  const tg=(t,m)=>`<a class="btn ${av?'':'off'}" target="_blank" rel="noopener" href="https://t.me/${CONTACT_TG}?text=${encodeURIComponent(m)}">${t}</a>`;
  if(x.f&&av){{A.innerHTML=`<button class="btn dl" style="border:0;cursor:pointer">🔓 فتح الملف</button> `+tg("طلب الفتح","السلام عليكم أستاذ، أطلب فتح الملف: "+x.n+" (موسوعة الأسطورة العلمية)");A.querySelector("button").onclick=()=>openEnc(x.f,x.n)}}
