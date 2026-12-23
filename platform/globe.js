@@ -24,6 +24,7 @@
   var seed = 20261223;
   function rnd() { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
   function gauss() { return (rnd() + rnd() + rnd() + rnd() - 2) * 1.2; }
+  var calm = false, frozen = false;
   var small = Math.min(screen.width, screen.height) < 520 || (navigator.hardwareConcurrency || 4) <= 4;
   var PER = small ? 30 : 62, DUST = small ? 260 : 620;
 
@@ -91,6 +92,8 @@
     document.body.classList.toggle('g-on', S.on);
     document.body.classList.toggle('g-explore', S.on && S.explore);
     document.body.classList.toggle('g-ring', S.on && S.ring);
+    calm = S.on && document.body.classList.contains('g-in') && !S.explore;
+    document.body.classList.toggle('g-lite', small || frozen);
     layer.style.display = S.on ? '' : 'none';
     back.hidden = !(S.on && S.explore);
     cta.hidden = !(S.on && S.focus === GOLD);
@@ -131,7 +134,7 @@
     cv.width = Math.round(W * dpr); cv.height = Math.round(Hh * dpr); cv.style.width = W + 'px'; cv.style.height = Hh + 'px';
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
-  window.addEventListener('resize', resize); resize();
+  window.addEventListener('resize', function () { resize(); kick(); }); resize();
 
   var mAl = 1, ringOff = 0, ringFs = 0, ringW = {};
   var yaw = .6, pitch = .25, vy = 0, vx = 0, zoom = 1, tzoom = 1, mx = 0, my = 0, dragging = false, lowq = false;
@@ -151,8 +154,10 @@
   function frame(t) {
     raf = 0; if (!S.on) return;
     var dt = last ? Math.min(.05, (t - last) / 1000) : .016; last = t; tm += dt;
-    acc += dt; if (++nfr === 90) { if (acc / 90 > .03) lowq = true; else if (acc / 90 < .02) lowq = false; acc = 0; nfr = 0; }
-    update(dt); draw(); raf = requestAnimationFrame(frame);
+    acc += dt; if (++nfr === 90) { if (acc / 90 > .05 && !S.explore) { frozen = true; sync(); } else if (acc / 90 > .03) lowq = true; else if (acc / 90 < .02) lowq = false; acc = 0; nfr = 0; }
+    update(dt); draw();
+    if (calm || frozen) { raf = 0; return; }
+    raf = requestAnimationFrame(frame);
   }
   function update(dt) {
     if (S.focus >= 0 && !dragging) {
@@ -207,7 +212,7 @@
     stroke(HH, 'rgba(190,210,255,' + (.5 * dim + .1) + ')', 1.2);
     stroke(FOC, 'rgba(120,255,190,.85)', 1.5);
     /* نبضات تتدفق على الروابط */
-    if (S.flow) {
+    if (S.flow && !calm) {
       ctx.fillStyle = '#fff';
       for (i = 0; i < pulses.length; i++) {
         var pu = pulses[i]; pu.t += (1 / 60) * pu.v * S.speed * 1.2; if (pu.t > 1) { pu.t = 0; pu.e = i % 2 ? Math.floor(Math.random() * NE) : firstHH + Math.floor(Math.random() * LINKS.length); }
@@ -243,13 +248,13 @@
       if (gold) s4 *= 1.5;
       ctx.globalAlpha = al; ctx.fillStyle = on ? '#ffe08a' : '#fff'; ctx.fillRect(px[i] - s4 / 2, py[i] - s4 / 2, s4, s4);
       ctx.strokeStyle = on ? 'rgba(255,224,138,.9)' : 'rgba(255,255,255,.5)'; ctx.strokeRect(px[i] - s4, py[i] - s4, s4 * 2, s4 * 2);
-      if (S.labels && hz2 > -.2) {
+      if (S.labels && !calm && hz2 > -.2) {
         ctx.fillStyle = on ? '#ffe08a' : (hz2 > .2 ? '#fff' : 'rgba(255,255,255,.55)'); ctx.fillText((gold ? '🔥 ' : '') + HUBS[i], px[i] + s4 + 7, py[i]);
       }
     }
     ctx.globalAlpha = 1;
     /* عناوين العلاقات بالنعناعي */
-    if (S.labels) {
+    if (S.labels && !calm) {
       ctx.font = '600 ' + (W < 700 ? 11 : 12.5) + 'px Cairo,system-ui,sans-serif'; ctx.textAlign = 'center';
       for (i = 0; i < LINKS.length; i++) {
         e = firstHH + i; if (czA[e] < .05) continue;
@@ -259,9 +264,9 @@
       }
       ctx.globalAlpha = 1; ctx.textAlign = 'left';
     }
-    if (S.ring) { ctx.textBaseline = 'middle'; ring(RING1, -.56, '#ffe08a', ringOff, 'a'); ring(RING2, .66, '#9dffd0', -ringOff * .8 + 1.2, 'b'); }
+    if (S.ring && !calm) { ctx.textBaseline = 'middle'; ring(RING1, -.56, '#ffe08a', ringOff, 'a'); ring(RING2, .66, '#9dffd0', -ringOff * .8 + 1.2, 'b'); }
     /* شهب خارج الكرة */
-    if (S.meteors) {
+    if (S.meteors && !calm) {
       ctx.lineWidth = 1.2; ctx.lineCap = 'round';
       for (i = 0; i < meteors.length; i++) {
         var m = meteors[i]; m.x -= m.v * (1 / 60) * S.speed * .6; m.y += m.v * (1 / 60) * S.speed * .6 * (Hh / W) * 1.0;
@@ -282,6 +287,10 @@
     ctx.drawImage(img, CX - r, CY - r, r * 2, r * 2); ctx.restore();
     ctx.lineWidth = 3; ctx.strokeStyle = '#ffd77a'; ctx.beginPath(); ctx.arc(CX, CY, r + 1.5, 0, 6.2832); ctx.stroke();
     ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.arc(CX, CY, r + 7, 0, 6.2832); ctx.stroke();
+    var fs = Math.max(13, Math.round(r * .2)); ctx.font = '800 ' + fs + 'px Cairo,system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,70,.85)'; ctx.fillStyle = '#ffe08a';
+    ctx.strokeText('الأستاذ بن شريف عبد الكريم', CX, CY + r + fs * 1.5); ctx.fillText('الأستاذ بن شريف عبد الكريم', CX, CY + r + fs * 1.5);
+    ctx.textAlign = 'left';
   }
   var RING1 = ['الأسطورة', 'مر', 'من', 'هنا', '·', 'أفسحوا', 'الطريق'], RING2 = ['تحيات', 'أبو', 'حرب', 'أسيد', 'في', 'العالم', 'الموازي'];
   function ring(words, phi, color, off, key) {
@@ -341,6 +350,15 @@
   }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) kick(); });
 
+  /* وضعان: واجهة الدخول (الكرة كاملة) وداخل المنصة (هادئ ومنظّم) */
+  var mt = 0, appEl = document.getElementById('app');
+  function mode() {
+    var inApp = !!appEl && !appEl.querySelector('.auth') && !appEl.querySelector('.splash');
+    if (document.body.classList.contains('g-in') === inApp) return;
+    document.body.classList.toggle('g-in', inApp); document.body.classList.toggle('g-auth', !inApp); sync();
+  }
+  if (appEl && window.MutationObserver) new MutationObserver(function () { clearTimeout(mt); mt = setTimeout(mode, 40); }).observe(appEl, { childList: true });
+  document.body.classList.add('g-auth'); mode();
   sync(); kick();
   window.AloGlobe = { state: S, redraw: function () { kick(); } };
 })();

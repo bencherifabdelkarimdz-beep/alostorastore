@@ -431,9 +431,9 @@ const card = (t, done, fav) => `<a class="card" href="#/topic/${encodeURICompone
 
 /* ---------- أشبال الأسطورة + الانضباط + ذكّرني ---------- */
 const CUBS = [['قندوز لينة', ''], ['بوكرابيلة يحي', 'BAC 2026 · علوم تجريبية'], ['بريشي نورهان', 'BAC 2026 · رياضيات'], ['قندوسي وائل', 'BAC 2026 · علوم تجريبية'], ['بشلاغم نورهان', 'BAC 2023 · علوم تجريبية'], ['قادة آسيا', 'BAC 2026 · علوم تجريبية']];
-const honorBoard = () => `<section class="honor" aria-label="أشبال الأسطورة"><div class="stars" aria-hidden="true">${'<i></i>'.repeat(14)}</div>
-  <div class="h-top"><span class="trophy" aria-hidden="true">🏆</span><div><h2>أشبال الأسطورة</h2><p>الحاصلون على العلامة الكاملة <b dir="ltr">20/20</b> — وأنتَ التالي بإذن الله</p></div></div>
-  <div class="cubs">${CUBS.map(([n, d], i) => `<div class="cub" style="--d:${i * 0.35}s"><span class="medal">${i + 1}</span><b>${n}</b>${d ? `<small>${d}</small>` : ''}</div>`).join('')}</div></section>`;
+const honorBoard = () => `<section class="honor" aria-label="أشبال سبقوكم للعلامة الكاملة"><div class="stars" aria-hidden="true">${'<i></i>'.repeat(14)}</div>
+  <div class="h-top"><span class="trophy" aria-hidden="true">🏆</span><div><h2>أشبال سبقوكم للعلامة الكاملة <b class="full" dir="ltr">20/20</b> رياضيات في البكالوريا</h2><p>سيروا على خطاهم .... أفسحوا الطريق</p></div></div>
+  <div class="cubs">${CUBS.map(([n, d], i) => `<div class="cub" style="--d:${i * 0.35}s"><span class="medal">${i + 1}</span><em class="sc" dir="ltr">20/20</em><b>${n}</b>${d ? `<small>${d}</small>` : ''}</div>`).join('')}</div></section>`;
 const REM_MSGS = [
   ['حان وقت تمرين اليوم ✍️', 'ألم الانضباط خير من ألم الندم والانتكاسة.'],
   ['حلّ تمرين اليوم الآن', 'ما تقوم به الآن لن ينفعك من دردشات ومشاهدات… توقّف وابدأ الآن.'],

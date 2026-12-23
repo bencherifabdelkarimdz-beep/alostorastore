@@ -71,3 +71,37 @@ body.g-on:not(.g-explore) #g-layer canvas{opacity:.66}
 #g-panel .g-hubs button:last-child{border-color:#ffd77a;color:#ffe08a}
 #g-panel .g-hubs button:last-child.on{background:#ffd77a;color:#05106a}
 body.g-explore.g-ring .g-slogan{opacity:0}
+
+/* ===== داخل المنصة بعد الدخول: لون هادئ احترافي للتركيز والتنظيم ===== */
+body.g-in:not(.g-explore) #g-layer{background:linear-gradient(180deg,#0a1224 0%,#0c1832 55%,#09111f 100%)}
+body.g-in:not(.g-explore) #g-layer canvas{opacity:.1}
+body.g-in:not(.g-explore) .g-slogan{opacity:0}
+body.g-in{background:#09111f;
+  --bg:#0a1224;--bg2:#0e1a33;--card:#121f3a;--card2:#16264a;--line:#243759;--mut:#9fb1d3;--text:#eef3ff;--green:#4fd1a1;--gold:#e8b84a}
+body.g-in .math-bg{display:none}
+body.g-in .top{background:rgba(10,18,36,.94);border-bottom:1px solid #243759}
+body.g-in .greet{background:linear-gradient(120deg,#16264a,#112042);border-color:#2a4070}
+body.g-in .card{background:#121f3a;border-color:#243759}
+body.g-in .card:hover{border-color:#e8b84a;box-shadow:0 14px 34px rgba(0,0,0,.45)}
+body.g-in .doc{background:#0e1a33;border-color:#243759}
+body.g-in .item,body.g-in .stat{background:#121f3a;border-color:#243759}
+body.g-in .promo,body.g-in .banner{background:linear-gradient(120deg,rgba(232,184,74,.12),rgba(79,209,161,.08));border-color:rgba(232,184,74,.35)}
+body.g-in .chip{background:#16264a;border-color:#2a4070}
+body.g-in .tabs button.on,body.g-in .btn.grn{background:#4fd1a1}
+body.g-in .kinds button.on{background:#e8b84a}
+body.g-in input,body.g-in select,body.g-in textarea{background:#0b152b;border-color:#243759}
+body.g-in input:focus,body.g-in select:focus,body.g-in textarea:focus{border-color:#4fd1a1}
+body.g-in .foot{color:#9fb1d3}
+/* لوحة أشبال العلامة الكاملة: كحلي وذهبي بدل الأحمر */
+.honor{background:linear-gradient(135deg,#0d1a36,#16305f 55%,#6b4f10);border-color:rgba(232,184,74,.65);box-shadow:0 10px 36px rgba(0,0,0,.4)}
+.h-top h2{font-size:clamp(1.05rem,3vw,1.4rem);line-height:1.5}
+.h-top .full{display:inline-block;margin:0 4px;padding:0 10px;border-radius:999px;background:#ffe27a;color:#0d1a36;font-size:.95em}
+.cub{position:relative;background:rgba(7,14,34,.55);border-color:rgba(255,226,122,.4)}
+.cub .sc{position:absolute;top:10px;left:10px;font-style:normal;font-weight:900;font-size:.82rem;color:#0d1a36;background:linear-gradient(135deg,#ffe27a,#e8b84a);border-radius:999px;padding:1px 10px}
+.medal{color:#0d1a36}
+/* سرعة: بلا تمويه ثقيل ولا حركات زائدة على الأجهزة الضعيفة وداخل المنصة */
+body.g-in .feat div,body.g-in .panel,body.g-in .greet,body.g-in .card,body.g-in .doc,body.g-in .item,body.g-in .stat,body.g-lite .feat div,body.g-lite .panel,body.g-lite .greet,body.g-lite .card,body.g-lite .doc,body.g-lite .item,body.g-lite .stat,body.g-lite .top,body.g-lite #g-fab,body.g-lite #g-panel{-webkit-backdrop-filter:none;backdrop-filter:none}
+body.g-lite .honor::before,body.g-lite .stars i,body.g-lite .trophy{animation:none}
+body.g-in .honor::before{animation:none;display:none}
+.grid .card{content-visibility:auto;contain-intrinsic-size:auto 170px}
+.cubs{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
