@@ -131,7 +131,7 @@ const demoBar = () => (S.profile && S.profile.preview
      <a class="btn sm" href="admin.html" style="margin:0">العودة للوحة المشرف</a></div>`
   : demo ? '<div class="demo">وضع تجريبي: البيانات وهمية ومحفوظة في متصفحك فقط</div>' : '');
 window.__pv = (st) => { S.profile.stream = st; S.profile.vipTopics = []; S.topics = null; render(); };
-const footer = () => `<div class="foot"><span class="motto">الأسطورة مر من هنا، أفسحوا الطريق</span>${socials()}© 2026 الأستاذ بن شريف عبد الكريم · <a href="../">متجر الأسطورة</a></div>`;
+const footer = () => `<div class="foot"><span class="motto">الأسطورة مر من هنا، أفسحوا الطريق</span><span class="pw">تحيات أبو حرب أسيد في العالم الموازي</span>${socials()}© 2026 الأستاذ بن شريف عبد الكريم · <a href="../">متجر الأسطورة</a></div>`;
 const logoutBtn = '<button class="btn sm" data-act="logout">خروج</button>';
 
 function deviceId() {
@@ -229,7 +229,7 @@ function viewAuth() {
   root.innerHTML = `${demoBar()}${header('<a class="btn sm" href="../">المتجر</a>')}
   <main class="wrap auth">
    <section class="hero">
-     <img class="logo-badge logo-hero" src="logo-h.png" alt="Alostoramath" height="150"><div class="motto">أبسط مما ترى، وأعمق مما تظن</div><div class="slogan">الأسطورة مر من هنا · أفسحوا الطريق</div>
+     <img class="logo-badge logo-hero" src="logo-h.png" alt="Alostoramath" height="150"><div class="motto">أبسط مما ترى، وأعمق مما تظن</div><div class="slogan">الأسطورة مر من هنا · أفسحوا الطريق</div><div class="greet-pw">تحيات أبو حرب أسيد في العالم الموازي</div>
      <h1>مواضيع <span>حصرية</span> بحلولها المفصّلة، لشعبتك أنت</h1>
      <p>منصة خاصة بتلاميذ الأستاذ بن شريف عبد الكريم: تسجّل مرة واحدة، فتجد مواضيع مستواك وشعبتك مع الحل الكامل لكل تمرين.</p>
      <div class="social" style="justify-content:flex-start;margin-top:22px"><a href="${LINKS.fb}" target="_blank" rel="noopener">فيسبوك</a><a href="${LINKS.tg}" target="_blank" rel="noopener">تيليغرام</a><a href="${LINKS.ig}" target="_blank" rel="noopener">إنستغرام</a><a href="${LINKS.tt}" target="_blank" rel="noopener">تيك توك</a></div>
