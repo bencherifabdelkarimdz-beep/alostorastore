@@ -231,3 +231,46 @@ html,body{overflow-x:hidden;max-width:100%}.doc{overflow-wrap:anywhere}
 .secb .grid{margin-top:12px}
 
 .sh-sign{display:flex;align-items:center;justify-content:flex-end;gap:14px;margin-top:18px;padding-top:10px;border-top:1px dashed rgba(139,10,20,.35)}.sh-sign img{height:34px;width:auto}.sh-sign span:last-child{font-weight:800;color:#8b0a14;font-size:.9rem}.sh-sign .stamp{font-size:.8rem;padding:1px 10px;border-width:2px}
+
+/* ===== عرض احترافي بشكل PDF ===== */
+.pl{margin:.35em 0}
+.ln{margin:.18em 0;line-height:2.05;text-align:start}
+.ln.q1{position:relative;margin-top:.8em;padding-inline-start:2.6em}
+.ln.q1>strong:first-child{position:absolute;right:0;left:auto;top:.32em;min-width:2em;text-align:center;direction:ltr;unicode-bidi:isolate;color:#fff;background:#0f3d2e;border-radius:7px;padding:0 6px;font-size:.82em;line-height:1.7}
+.ln.q2{padding-inline-start:3.2em;text-indent:-1.1em}
+.sheet .katex,.doc .katex{white-space:nowrap;overflow-wrap:normal;word-break:keep-all;max-width:100%}
+.sheet .katex-display{overflow-x:auto;overflow-y:hidden;max-width:100%;margin:.6em 0}
+.sheet .katex .base{white-space:nowrap}
+.sheet{padding-bottom:64px;line-height:2}
+.sheet::after{content:"";position:absolute;inset:0;background-image:var(--wm);background-size:360px 240px;pointer-events:none;border-radius:4px;z-index:2}
+.sheet>*:not(.sh-foot){position:relative;z-index:1}.sh-foot{z-index:1}
+.exh{display:flex;align-items:center;gap:12px;margin:2px 0 8px;padding-bottom:8px;border-bottom:2px solid #e8b84a}
+.exn{background:#0f3d2e;color:#fff;font-weight:800;border-radius:8px;padding:3px 14px;white-space:nowrap}
+.exs{color:#6b6552;font-size:.88em}
+.sh-title{font-size:1.4em;border-bottom:0;background:linear-gradient(90deg,#0f3d2e,#14594a);color:#fff;border-radius:10px;padding:10px 16px}
+.sheet{content-visibility:auto;contain-intrinsic-size:auto 760px}
+@media(max-width:860px){.ln.q1{padding-inline-start:2.5em}.sheet .katex{font-size:1.02em}.sheet{font-size:calc(1rem*var(--z,1))}}
+
+/* أقسام مرقّمة ملوّنة */
+.secb{--c:#e8b84a}.secb.c0{--c:#e8b84a}.secb.c1{--c:#4fc3a1}.secb.c2{--c:#6aa9ff}.secb.c3{--c:#ff8fa3}.secb.c4{--c:#b79cff}.secb.c5{--c:#ffa94d}.secb.c6{--c:#5ad1e6}.secb.c7{--c:#9be564}
+.secb>summary{border-right-color:var(--c)!important;background:linear-gradient(90deg,color-mix(in srgb,var(--c) 22%,transparent),rgba(255,255,255,.02))!important}
+.secb .sn{display:inline-grid;place-items:center;min-width:30px;height:30px;border-radius:50%;background:var(--c);color:#0b1d18;font-weight:900}
+/* أشبال الأسطورة */
+.honor{position:relative;overflow:hidden;margin:14px 0;padding:20px;border-radius:20px;background:linear-gradient(135deg,#3b0a10,#7a1220 45%,#b8860b);border:1px solid rgba(232,184,74,.6);box-shadow:0 10px 40px rgba(139,10,20,.35)}
+.honor::before{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 35%,rgba(255,255,255,.18) 50%,transparent 65%);transform:translateX(-100%);animation:shine 4.5s infinite}
+@keyframes shine{to{transform:translateX(100%)}}
+.honor .stars i{position:absolute;width:6px;height:6px;border-radius:50%;background:#ffe27a;box-shadow:0 0 10px #ffe27a;opacity:0;animation:tw 3s infinite}
+.honor .stars i:nth-child(1){top:12%;left:6%;animation-delay:.1s}.honor .stars i:nth-child(2){top:70%;left:12%;animation-delay:.9s}.honor .stars i:nth-child(3){top:20%;left:28%;animation-delay:1.7s}.honor .stars i:nth-child(4){top:80%;left:40%;animation-delay:.4s}.honor .stars i:nth-child(5){top:15%;left:52%;animation-delay:2.1s}.honor .stars i:nth-child(6){top:60%;left:63%;animation-delay:1.2s}.honor .stars i:nth-child(7){top:25%;left:74%;animation-delay:.6s}.honor .stars i:nth-child(8){top:75%;left:84%;animation-delay:2.4s}.honor .stars i:nth-child(9){top:10%;left:92%;animation-delay:1.5s}.honor .stars i:nth-child(10){top:50%;left:3%;animation-delay:2.7s}.honor .stars i:nth-child(11){top:90%;left:70%;animation-delay:.2s}.honor .stars i:nth-child(12){top:40%;left:96%;animation-delay:1s}.honor .stars i:nth-child(13){top:5%;left:40%;animation-delay:1.9s}.honor .stars i:nth-child(14){top:88%;left:25%;animation-delay:2.2s}
+@keyframes tw{0%,100%{opacity:0;transform:scale(.4)}50%{opacity:1;transform:scale(1.4)}}
+.h-top{position:relative;display:flex;align-items:center;gap:14px;color:#fff}.h-top h2{margin:0;font-size:1.5em;color:#ffe27a}.h-top p{margin:2px 0 0;opacity:.92}
+.trophy{font-size:3em;animation:bob 2.4s ease-in-out infinite;filter:drop-shadow(0 6px 10px rgba(0,0,0,.4))}
+@keyframes bob{50%{transform:translateY(-8px) rotate(-6deg)}}
+.cubs{position:relative;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:14px}
+.cub{display:flex;flex-direction:column;gap:2px;background:rgba(0,0,0,.28);border:1px solid rgba(255,226,122,.45);border-radius:14px;padding:10px 12px;color:#fff;animation:pop .6s both;animation-delay:var(--d)}
+.cub b{color:#ffe27a}.cub small{opacity:.85}.medal{align-self:flex-start;background:#ffe27a;color:#5a0b13;font-weight:900;border-radius:50%;width:24px;height:24px;display:grid;place-items:center;font-size:.8em}
+@keyframes pop{from{opacity:0;transform:translateY(14px) scale(.94)}}
+@media(prefers-reduced-motion:reduce){.honor::before,.trophy,.stars i,.cub{animation:none}.honor .stars i{opacity:.7}}
+.disc{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
+.disc>div{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.disc h3{margin:0 0 6px}.disc .remind{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+@media(max-width:700px){.disc{grid-template-columns:1fr}}

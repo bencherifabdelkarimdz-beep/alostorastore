@@ -64,6 +64,26 @@ const IC = {
 };
 const ic = (n, s = 18) => `<svg class="ic" viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
 const STAMP = '<span class="stamp">حصريات الأسطورة</span>';
+/* ترتيب الرياضيات بالتدريج: أول صفحتين فورًا والبقية قبل وصولها للشاشة */
+function lazyTypeset(doc) {
+  if (!doc) return;
+  const sheets = [...doc.querySelectorAll('.sheet')];
+  if (!sheets.length) { typeset(doc); return; }
+  const go = (el) => { if (el.dataset.ts) return; el.dataset.ts = '1'; typeset(el); };
+  sheets.slice(0, 2).forEach(go);
+  const rest = sheets.slice(2);
+  if (!rest.length) return;
+  if (!('IntersectionObserver' in window)) { rest.forEach(go); return; }
+  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { go(e.target); io.unobserve(e.target); } }), { rootMargin: '900px 0px' });
+  rest.forEach((el) => io.observe(el));
+}
+/* علامة مائية خاصة بالتلميذ: تبقى حتى في لقطة الشاشة */
+function wmUrl() {
+  const who = (S.profile && (S.profile.email || S.profile.name)) || '';
+  const txt = ('الأسطورة · ' + who).replace(/[<>&"']/g, '');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="240"><text x="180" y="120" transform="rotate(-24 180 120)" text-anchor="middle" font-family="Tajawal,Arial,sans-serif" font-size="19" font-weight="700" fill="#8b0a14" fill-opacity=".085">${txt}</text></svg>`;
+  return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
+}
 /* عارض بشكل ورقة PDF: كل تمرين في صفحة مستقلة برأسها (الشعار + الختم) وتذييلها */
 function paperHtml(html, t) {
   const vip = t.access === 'vip';
@@ -75,7 +95,7 @@ function paperHtml(html, t) {
   else { parts = []; idx.forEach((s, i) => parts.push(html.slice(i ? s : 0, idx[i + 1] ?? html.length))); }
   const n = parts.length;
   const head = `<div class="sh-head"><img src="logo-h.png" alt="الأسطورة" decoding="async">${vip ? STAMP : ''}</div>`;
-  return parts.map((p, i) => `<section class="sheet">${head}${i === 0 ? `<h2 class="sh-title">${esc(t.title)}</h2>` : ''}<div class="sh-body">${p}</div>${vip ? `<div class="sh-sign">${STAMP}<img src="logo-h.png" alt="الأسطورة" decoding="async"><span>الأسطورة مر من هنا</span></div>` : ''}
+  return parts.map((p, i) => `<section class="sheet">${head}${i === 0 ? `<h2 class="sh-title">${esc(t.title)}</h2>` : ''}<div class="sh-body">${p.replace(/<h[345]>\s*(التمرين\s*\d+)\s*(?:—|-)?\s*([\s\S]*?)<\/h[345]>/, (x, a, b) => '<div class="exh"><span class="exn">' + a + '</span><span class="exs">' + b + '</span></div>')}</div>${vip ? `<div class="sh-sign">${STAMP}<img src="logo-h.png" alt="الأسطورة" decoding="async"><span>الأسطورة مر من هنا</span></div>` : ''}
     <div class="sh-foot"><span>الأستاذ بن شريف عبد الكريم · Alostoramath</span><span>صفحة <bdi dir="ltr">${i + 1} / ${n}</bdi></span></div></section>`).join('');
 }
 function withLogos(html, vip) {
@@ -409,6 +429,41 @@ const card = (t, done, fav) => `<a class="card" href="#/topic/${encodeURICompone
         <h3>${esc(t.title)}</h3>
         <div class="meta">${[t.year, TERMS[t.term || '']].filter((x) => x && x !== 'غير محدد').join(' · ')}</div></a>`;
 
+/* ---------- أشبال الأسطورة + الانضباط + ذكّرني ---------- */
+const CUBS = [['قندوز لينة', ''], ['بوكرابيلة يحي', 'BAC 2026 · علوم تجريبية'], ['بريشي نورهان', 'BAC 2026 · رياضيات'], ['قندوسي وائل', 'BAC 2026 · علوم تجريبية'], ['بشلاغم نورهان', 'BAC 2023 · علوم تجريبية'], ['قادة آسيا', 'BAC 2026 · علوم تجريبية']];
+const honorBoard = () => `<section class="honor" aria-label="أشبال الأسطورة"><div class="stars" aria-hidden="true">${'<i></i>'.repeat(14)}</div>
+  <div class="h-top"><span class="trophy" aria-hidden="true">🏆</span><div><h2>أشبال الأسطورة</h2><p>الحاصلون على العلامة الكاملة <b dir="ltr">20/20</b> — وأنتَ التالي بإذن الله</p></div></div>
+  <div class="cubs">${CUBS.map(([n, d], i) => `<div class="cub" style="--d:${i * 0.35}s"><span class="medal">${i + 1}</span><b>${n}</b>${d ? `<small>${d}</small>` : ''}</div>`).join('')}</div></section>`;
+const REM_MSGS = [
+  ['حان وقت تمرين اليوم ✍️', 'ألم الانضباط خير من ألم الندم والانتكاسة.'],
+  ['حلّ تمرين اليوم الآن', 'ما تقوم به الآن لن ينفعك من دردشات ومشاهدات… توقّف وابدأ الآن.'],
+  ['لا تؤجّل!', 'عشر دقائق من الحل أفضل من ساعة من التسويف.'],
+  ['تمرين واحد فقط', 'ابدأ بتمرين واحد من منصة الأسطورة، والباقي يأتي وحده.'],
+  ['آخر تنبيه اليوم', 'العلامة الكاملة تُصنع بالعادة اليومية. افتح المنصة وحلّ تمرينك.']
+];
+const REM_AT = [5, 10, 60, 120, 180];
+let remTimers = [];
+function remOn() { return localStorage.getItem('alo-remind') === '1'; }
+function armReminders() {
+  remTimers.forEach(clearTimeout); remTimers = [];
+  if (!remOn() || !('Notification' in window) || Notification.permission !== 'granted') return;
+  REM_AT.forEach((m, i) => remTimers.push(setTimeout(async () => {
+    const [t, b] = REM_MSGS[i];
+    try { const reg = await navigator.serviceWorker.getRegistration(); if (reg) { reg.showNotification(t, { body: b, icon: 'icon-192.png', badge: 'icon-192.png', tag: 'alo-rem-' + i, dir: 'rtl', lang: 'ar' }); return; } } catch (e) { /* احتياطي */ }
+    try { new Notification(t, { body: b, icon: 'icon-192.png', dir: 'rtl', lang: 'ar' }); } catch (e) { toast(t + ' — ' + b); }
+  }, m * 60000)));
+}
+async function toggleRemind() {
+  if (remOn()) { localStorage.setItem('alo-remind', '0'); armReminders(); toast('أُوقف التذكير'); viewDash(); return; }
+  if (!('Notification' in window)) { toast('متصفحك لا يدعم الإشعارات، ثبّت المنصة كتطبيق'); return; }
+  const r = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+  if (r !== 'granted') { toast('اسمح بالإشعارات من المتصفح ليعمل التذكير'); return; }
+  localStorage.setItem('alo-remind', '1'); armReminders(); toast('فُعّل التذكير ✅ ستصلك تنبيهات بعد 5 د، 10 د، ساعة، ساعتين، 3 ساعات'); viewDash();
+}
+const disciplineBlock = () => `<section class="disc"><div><h3>${ic('shield', 20)} الأسطورة للانضباط</h3><p>تطبيق يحجب مواقع التواصل والتطبيقات الملهية في أوقات المراجعة، حتى تركّز على هدفك.</p><p class="meta">قريبًا على هاتفك — سيعلمك الأستاذ عند صدوره.</p></div>
+  <div class="remind"><b>⏰ ذكّرني بتمرين اليوم</b><span>تنبيهات تحفيزية تصلك بعد 5 د ثم 10 د ثم ساعة ثم ساعتين ثم 3 ساعات من فتحك للمنصة.</span>
+  <button class="btn ${remOn() ? '' : 'pri'}" style="width:auto" data-act="remind">${remOn() ? 'إيقاف التذكير' : 'فعّل التذكير'}</button></div></section>`;
+
 /* ---------- لوحة التلميذ ---------- */
 function viewDash() {
   const p = S.profile, done = getDone();
@@ -429,6 +484,7 @@ function viewDash() {
        <div class="gstats"><span class="chip">🔥 ${st.streak || 1} يوم متتالٍ</span><span class="chip">⭐ ${xp} نقطة</span><span class="chip">🏅 المستوى ${Math.floor(xp / 100) + 1}</span></div>
        <p>${S.topics ? `أنجزتَ ${all.filter((t) => done.has(t.id)).length} من ${all.length} موضوعًا` : 'جارٍ تحميل مواضيعك…'}</p></div>
    </section>
+   ${honorBoard()}${disciplineBlock()}
    ${installCard()}
    ${lastT ? `<a class="continue" href="#/topic/${encodeURIComponent(lastT.id)}"><span>تابع من حيث توقفت</span><b>${esc(lastT.title)}</b></a>` : ''}
    ${vipBanner()}
@@ -438,11 +494,12 @@ function viewDash() {
      <div class="kinds">${kinds.map((k) => `<button class="${S.kind === k ? 'on' : ''}" data-act="kind" data-k="${k}">${k === 'all' ? 'الكل' : k === 'fav' ? '⭐ المفضلة' : KINDS[k]}</button>`).join('')}</div></div>
    <div id="grid">${
      !S.topics ? '<div class="grid"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>'
-     : list.length ? sections(list).map(([name, items]) => `<details class="secb" open><summary><b>${esc(name)}</b><span class="cnt">${items.length}</span></summary><div class="grid">${items.map((t) => card(t, done, fav)).join('')}</div></details>`).join('')
+     : list.length ? sections(list).map(([name, items], si) => `<details class="secb c${si % 8}" open><summary><span class="sn">${si + 1}</span><b>${esc(name)}</b><span class="cnt">${items.length}</span></summary><div class="grid">${items.map((t) => card(t, done, fav)).join('')}</div></details>`).join('')
      : `<div class="empty">${all.length ? 'لا نتائج مطابقة.' : 'لم تُضف مواضيع لشعبتك بعد، سيعلمك الأستاذ عند نشرها.'}</div>`
    }</div>
   </main>${footer()}`;
-  acts({ vip: () => vipDialog(), pin: pinDialog, reqcourse: reqCourse, logout: doLogout, install: () => installEv ? installEv.prompt() : (isIos() ? toast('اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية»') : toast('افتح قائمة Chrome ⋮ ثم اختر «تثبيت التطبيق»')), kind: (el) => { S.kind = el.dataset.k; viewDash(); } });
+  armReminders();
+  acts({ remind: toggleRemind, vip: () => vipDialog(), pin: pinDialog, reqcourse: reqCourse, logout: doLogout, install: () => installEv ? installEv.prompt() : (isIos() ? toast('اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية»') : toast('افتح قائمة Chrome ⋮ ثم اختر «تثبيت التطبيق»')), kind: (el) => { S.kind = el.dataset.k; viewDash(); } });
   const qi = root.querySelector('#q');
   qi.addEventListener('input', () => { S.q = qi.value; const pos = qi.selectionStart; viewDash(); const n = root.querySelector('#q'); n.focus(); n.setSelectionRange(pos, pos); });
 }
@@ -485,11 +542,11 @@ function viewTopic(id) {
    ${S.timer && S.timer.id === id ? '<div class="timerbar">⏱ الوقت المتبقي: <b id="tm">--:--:--</b> <button class="btn sm" data-act="stopt">إيقاف</button></div>' : ''}
    ${showSol && !unlocked ? quizHtml(t)
      : `<div class="pdfbar noprint"><button class="btn sm" data-act="zout" aria-label="تصغير">${ic('minus')}</button><b id="zl">${Math.round(S.zoom * 100)}%</b><button class="btn sm" data-act="zin" aria-label="تكبير">${ic('plus')}</button><span class="sp"></span><button class="btn sm pri" data-act="pdf">${ic('dl')} تحميل PDF محمي</button></div>
-     <article class="doc pdfview" id="doc" style="--z:${S.zoom}">${paperHtml(renderRich(showSol ? t.solution : t.statement), t) || '<p class="meta">لا يوجد محتوى نصي هنا.</p>'}
+     <article class="doc pdfview" id="doc" style="--z:${S.zoom};--wm:${wmUrl()}">${paperHtml(renderRich(showSol ? t.solution : t.statement), t) || '<p class="meta">لا يوجد محتوى نصي هنا.</p>'}
         ${(showSol ? t.solutionUrl : t.statementUrl) ? `<p><a class="btn" target="_blank" rel="noopener" href="${esc(showSol ? t.solutionUrl : t.statementUrl)}">فتح الملف المرفق (PDF)</a></p>` : ''}</article>`}
    <div class="nav2 noprint">${next ? `<a class="btn" href="#/topic/${encodeURIComponent(next.id)}">← ${esc(next.title.slice(0, 30))}</a>` : '<span></span>'}${prev ? `<a class="btn" href="#/topic/${encodeURIComponent(prev.id)}">${esc(prev.title.slice(0, 30))} →</a>` : '<span></span>'}</div>
   </main>${footer()}`;
-  typeset(root.querySelector('#doc'));
+  lazyTypeset(root.querySelector('#doc'));
   if (showSol && !unlocked) typeset(root.querySelector('.quiz'));
   window.scrollTo(0, 0);
   startTimer(id);
