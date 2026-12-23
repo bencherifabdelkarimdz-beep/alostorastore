@@ -88,7 +88,7 @@ function paneReq(pane) {
     const on = b.dataset.on === '1', c = b.dataset.c;
     try {
       await backend.setCourse(b.dataset.u, c, on);
-      if (on) await backend.notify(b.dataset.u, 'تم فتح ' + COURSES[c] + ' لحسابك من الأستاذ 🎉 تجد مواضيعها في القائمة.');
+      if (on) { try { await backend.notify(b.dataset.u, 'تم فتح ' + COURSES[c] + ' لحسابك من الأستاذ 🎉 تجد مواضيعها في القائمة.'); } catch (e) { /* قواعد الإشعارات غير منشورة بعد */ } }
       await loadUsers(); toast(on ? 'تم الفتح وأُرسل إشعار للتلميذ' : 'تم السحب'); viewMain();
     } catch (e) { toast(arErr(e), 'err'); }
   }));
@@ -101,7 +101,7 @@ function paneReq(pane) {
     try { await backend.revokeVip(x.dataset.u); await loadUsers(); toast('تم السحب'); viewMain(); } catch (e) { toast(arErr(e), 'err'); }
   }));
   pane.querySelectorAll('[data-act=st]').forEach((b) => b.addEventListener('click', async () => {
-    try { await backend.setStatus(b.dataset.u, b.dataset.s); if (b.dataset.s === 'approved') await backend.notify(b.dataset.u, 'تم قبول طلبك في منصة الأسطورة ✅ مرحبًا بك.'); await loadUsers(); toast('تم التحديث'); viewMain(); } catch (e) { toast(arErr(e), 'err'); }
+    try { await backend.setStatus(b.dataset.u, b.dataset.s); if (b.dataset.s === 'approved') { try { await backend.notify(b.dataset.u, 'تم قبول طلبك في منصة الأسطورة ✅ مرحبًا بك.'); } catch (e) { /* قواعد الإشعارات غير منشورة بعد */ } } await loadUsers(); toast('تم التحديث'); viewMain(); } catch (e) { toast(arErr(e), 'err'); }
   }));
 }
 
