@@ -4,16 +4,18 @@
   var KEY = 'alo-globe-v1';
   var HUBS = [
     'الدوال', 'المتتاليات', 'التكامل', 'الاحتمالات', 'الأعداد المركبة',
-    'المعادلات التفاضلية', 'الأعداد الأولية', 'التشفير', 'الهندسة في الفضاء', 'الأولمبياد'
+    'المعادلات التفاضلية', 'الأعداد الأولية', 'التشفير', 'الهندسة في الفضاء', 'الأولمبياد', 'حصريات الأسطورة'
   ];
+  var GOLD = HUBS.length - 1;
   /* روابط بين المحاور مع عنوان العلاقة */
   var LINKS = [
     [0, 2, 'اشتقاق'], [1, 0, 'نهاية'], [4, 8, 'تحويل'], [6, 7, 'RSA'], [3, 2, 'كثافة'],
     [5, 0, 'حلول'], [9, 1, 'استدلال'], [7, 4, 'منحنيات'], [0, 3, 'تغيّر'], [5, 2, 'مسألة كوشي'],
-    [9, 6, 'تقسيم'], [8, 4, 'مرجح']
+    [9, 6, 'تقسيم'], [8, 4, 'مرجح'],
+    [10, 0, 'تمارين'], [10, 1, 'سلاسل'], [10, 2, 'مواضيع'], [10, 9, 'نخبة'], [10, 3, 'بكالوريا']
   ];
   var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var S = { on: true, spin: !reduce, flow: !reduce, labels: true, meteors: !reduce, follow: true, speed: 1, dir: 1 };
+  var S = { on: true, spin: !reduce, flow: !reduce, labels: true, meteors: !reduce, follow: true, ring: true, photo: true, speed: 1, dir: 1 };
   try { var sv = JSON.parse(localStorage.getItem(KEY) || 'null'); if (sv) for (var k in sv) if (k in S) S[k] = sv[k]; } catch (e) { }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }
   S.focus = -1; S.explore = false;
@@ -37,12 +39,12 @@
     EA.push(a); EB.push(b); EO.push(owner); EK.push(kind); EX.push(mx * bulge); EY.push(my * bulge); EZ.push(mz * bulge);
   }
   for (i = 0; i < H; i++) {
-    var cnt = Math.round(PER * (.6 + rnd() * .9)), hx = nx[i], hy = ny[i], hz = nz[i], hl = Math.sqrt(hx * hx + hy * hy + hz * hz);
+    var cnt = i === GOLD ? Math.round(PER * 1.6) : Math.round(PER * (.6 + rnd() * .9)), hx = nx[i], hy = ny[i], hz = nz[i], hl = Math.sqrt(hx * hx + hy * hy + hz * hz);
     for (j = 0; j < cnt; j++) {
       var s = .22 + rnd() * .55, dx = hx / hl + gauss() * s, dy = hy / hl + gauss() * s, dz = hz / hl + gauss() * s;
       var dl = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1, r = .38 + .62 * Math.pow(rnd(), .55);
       nx.push(dx / dl * r); ny.push(dy / dl * r); nz.push(dz / dl * r);
-      nsz.push(rnd() < .08 ? 3.4 : (rnd() < .3 ? 2.4 : 1.6)); nmint.push(rnd() < .06 ? 1 : 0); nhub.push(i);
+      nsz.push(rnd() < .08 ? 3.4 : (rnd() < .3 ? 2.4 : 1.6)); nmint.push(rnd() < (i === GOLD ? .45 : .06) ? 1 : 0); nhub.push(i);
       edge(i, nx.length - 1, i, 0, 1.1 + rnd() * .08);
     }
   }
@@ -69,6 +71,8 @@
   layer.appendChild(slog);
   var fab = document.createElement('button'); fab.id = 'g-fab'; fab.type = 'button'; fab.setAttribute('aria-label', 'التحكم بالعالم الموازي'); fab.textContent = '🌐';
   var panel = document.createElement('div'); panel.id = 'g-panel'; panel.hidden = true;
+  var cta = document.createElement('button'); cta.id = 'g-cta'; cta.type = 'button'; cta.hidden = true; cta.textContent = '🔥 افتح تمارين حصريات الأسطورة';
+  var img = new Image(); img.src = '../ustaz.jpg'; var imgOk = false; img.onload = function () { imgOk = true; };
   var back = document.createElement('button'); back.id = 'g-back'; back.type = 'button'; back.textContent = '✕ عودة إلى المنصة'; back.hidden = true;
   panel.innerHTML = '<h4>العالم الموازي · أنا أختار ما يدور</h4>' +
     '<div class="g-tg"></div>' +
@@ -77,7 +81,7 @@
     '<h5>ركّز على محور <small>(يدور نحوه وتتوهّج روابطه)</small></h5><div class="g-hubs"></div>' +
     '<div class="g-row"><button type="button" class="g-main" data-a="explore">🌐 وضع الاستكشاف</button><button type="button" data-a="off">إخفاء الكرة</button></div>' +
     '<p class="g-hint">في وضع الاستكشاف: اسحب لتدير الكرة، مرّر العجلة أو اقرص للتقريب، وانقر على اسم محور للتركيز عليه.</p>';
-  var TG = [['spin', 'الكرة تدور'], ['flow', 'تدفّق الروابط'], ['labels', 'العناوين'], ['meteors', 'الشهب'], ['follow', 'تتبّع المؤشر']];
+  var TG = [['spin', 'الكرة تدور'], ['flow', 'تدفّق الروابط'], ['labels', 'العناوين'], ['meteors', 'الشهب'], ['follow', 'تتبّع المؤشر'], ['ring', 'شريط الشعار'], ['photo', 'الصورة (في الاستكشاف)']];
   var tg = panel.querySelector('.g-tg'), hubBox = panel.querySelector('.g-hubs');
   TG.forEach(function (t) { var b = document.createElement('button'); b.type = 'button'; b.dataset.k = t[0]; b.textContent = t[1]; tg.appendChild(b); });
   HUBS.forEach(function (n, ix) { var b = document.createElement('button'); b.type = 'button'; b.dataset.h = ix; b.textContent = n; hubBox.appendChild(b); });
@@ -86,8 +90,10 @@
   function sync() {
     document.body.classList.toggle('g-on', S.on);
     document.body.classList.toggle('g-explore', S.on && S.explore);
+    document.body.classList.toggle('g-ring', S.on && S.ring);
     layer.style.display = S.on ? '' : 'none';
     back.hidden = !(S.on && S.explore);
+    cta.hidden = !(S.on && S.focus === GOLD);
     tg.querySelectorAll('button').forEach(function (b) { var on = !!S[b.dataset.k]; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
     hubBox.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', +b.dataset.h === S.focus); });
     var off = panel.querySelector('[data-a=off]'); off.textContent = S.on ? 'إخفاء الكرة' : 'عرض الكرة';
@@ -108,10 +114,14 @@
   });
   sp.addEventListener('input', function () { S.speed = +sp.value; save(); });
   fab.addEventListener('click', function () { panel.hidden = !panel.hidden; });
+  cta.addEventListener('click', function () {
+    S.explore = false; S.focus = -1; sync(); location.hash = '#/';
+    setTimeout(function () { var v = document.querySelector('.vipb,.grid'); if (v && v.scrollIntoView) v.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 500);
+  });
   back.addEventListener('click', function () { S.explore = false; sync(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && S.explore) { S.explore = false; sync(); } });
   document.body.insertBefore(layer, document.body.firstChild);
-  document.body.appendChild(fab); document.body.appendChild(panel); document.body.appendChild(back);
+  document.body.appendChild(fab); document.body.appendChild(panel); document.body.appendChild(back); document.body.appendChild(cta);
 
   /* ---------- الرسم ---------- */
   var ctx = cv.getContext('2d', { alpha: true }), W = 0, Hh = 0, dpr = 1;
@@ -123,6 +133,7 @@
   }
   window.addEventListener('resize', resize); resize();
 
+  var mAl = 1, ringOff = 0, ringFs = 0, ringW = {};
   var yaw = .6, pitch = .25, vy = 0, vx = 0, zoom = 1, tzoom = 1, mx = 0, my = 0, dragging = false, lowq = false;
   var px = new Float32Array(NS), py = new Float32Array(NS), pz = new Float32Array(NS), pf = new Float32Array(NS);
   var cxA = new Float32Array(NE), cyA = new Float32Array(NE), czA = new Float32Array(NE);
@@ -151,6 +162,7 @@
       yaw += vy * dt * 60; pitch += vx * dt * 60; vy *= .95; vx *= .95;
       if (S.spin) yaw += dt * .14 * S.speed * S.dir;
     }
+    if (S.spin && !dragging) ringOff += dt * .1 * S.speed * S.dir;
     if (pitch > 1.25) pitch = 1.25; if (pitch < -1.25) pitch = -1.25;
     if (yaw > 6.2832 || yaw < -6.2832) yaw = wrap(yaw);
     zoom += (tzoom - zoom) * Math.min(1, dt * 6);
@@ -222,12 +234,17 @@
     }
     /* المحاور وعناوينها */
     ctx.font = '700 ' + (W < 700 ? 12 : 14) + 'px Cairo,system-ui,sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+    mAl += ((S.focus >= 0 ? 0 : 1) - mAl) * .12;
+    var showPhoto = S.photo && imgOk && S.explore && mAl > .02, mr = Math.max(34, R * .23);
+    if (showPhoto) { ctx.globalAlpha = mAl; medallion(mr); ctx.globalAlpha = 1; }
     for (i = 0; i < H; i++) {
-      var hz2 = pz[i], al = hz2 > -.15 ? 1 : .25, s4 = 7 * pf[i], on = i === fo;
+      var hz2 = pz[i], al = hz2 > -.15 ? 1 : .25, s4 = 7 * pf[i], gold = i === GOLD, on = i === fo || gold;
+      if (showPhoto && hz2 > -.2) { var ddx = px[i] - CX, ddy = py[i] - CY; if (ddx * ddx + ddy * ddy < mr * mr * 1.5) al *= .2; }
+      if (gold) s4 *= 1.5;
       ctx.globalAlpha = al; ctx.fillStyle = on ? '#ffe08a' : '#fff'; ctx.fillRect(px[i] - s4 / 2, py[i] - s4 / 2, s4, s4);
       ctx.strokeStyle = on ? 'rgba(255,224,138,.9)' : 'rgba(255,255,255,.5)'; ctx.strokeRect(px[i] - s4, py[i] - s4, s4 * 2, s4 * 2);
       if (S.labels && hz2 > -.2) {
-        ctx.fillStyle = on ? '#ffe08a' : (hz2 > .2 ? '#fff' : 'rgba(255,255,255,.55)'); ctx.fillText(HUBS[i], px[i] + s4 + 7, py[i]);
+        ctx.fillStyle = on ? '#ffe08a' : (hz2 > .2 ? '#fff' : 'rgba(255,255,255,.55)'); ctx.fillText((gold ? '🔥 ' : '') + HUBS[i], px[i] + s4 + 7, py[i]);
       }
     }
     ctx.globalAlpha = 1;
@@ -236,11 +253,13 @@
       ctx.font = '600 ' + (W < 700 ? 11 : 12.5) + 'px Cairo,system-ui,sans-serif'; ctx.textAlign = 'center';
       for (i = 0; i < LINKS.length; i++) {
         e = firstHH + i; if (czA[e] < .05) continue;
+        if (showPhoto) { var qx = cxA[e] - CX, qy = cyA[e] - CY; if (qx * qx + qy * qy < mr * mr * 1.4) continue; }
         var f2 = fo < 0 || LINKS[i][0] === fo || LINKS[i][1] === fo; ctx.globalAlpha = Math.min(1, czA[e] * 2.2) * (f2 ? 1 : .35);
         ctx.fillStyle = '#7dffc4'; ctx.fillText(LINKS[i][2], cxA[e], cyA[e]);
       }
       ctx.globalAlpha = 1; ctx.textAlign = 'left';
     }
+    if (S.ring) { ctx.textBaseline = 'middle'; ring(RING1, -.56, '#ffe08a', ringOff, 'a'); ring(RING2, .66, '#9dffd0', -ringOff * .8 + 1.2, 'b'); }
     /* شهب خارج الكرة */
     if (S.meteors) {
       ctx.lineWidth = 1.2; ctx.lineCap = 'round';
@@ -254,6 +273,45 @@
       }
       ctx.lineCap = 'butt';
     }
+  }
+  function medallion(r) {
+    var g = ctx.createRadialGradient(CX, CY, r * .8, CX, CY, r * 2.1);
+    g.addColorStop(0, 'rgba(255,215,120,.38)'); g.addColorStop(1, 'rgba(255,215,120,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(CX, CY, r * 2.1, 0, 6.2832); ctx.fill();
+    ctx.save(); ctx.beginPath(); ctx.arc(CX, CY, r, 0, 6.2832); ctx.clip();
+    ctx.drawImage(img, CX - r, CY - r, r * 2, r * 2); ctx.restore();
+    ctx.lineWidth = 3; ctx.strokeStyle = '#ffd77a'; ctx.beginPath(); ctx.arc(CX, CY, r + 1.5, 0, 6.2832); ctx.stroke();
+    ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.arc(CX, CY, r + 7, 0, 6.2832); ctx.stroke();
+  }
+  var RING1 = ['الأسطورة', 'مر', 'من', 'هنا', '·', 'أفسحوا', 'الطريق'], RING2 = ['تحيات', 'أبو', 'حرب', 'أسيد', 'في', 'العالم', 'الموازي'];
+  function ring(words, phi, color, off, key) {
+    var rr = 1.17, cp = cos(phi), sp = sin(phi), fs0 = Math.max(14, Math.round(R * .06)), n = words.length, k, c, wv = ringW[key + fs0];
+    ctx.font = '800 ' + fs0 + 'px Cairo,system-ui,sans-serif';
+    if (!wv) { wv = []; for (k = 0; k < n; k++) wv.push(ctx.measureText(words[k]).width); ringW[key + fs0] = wv; }
+    var unit = R * rr * cp, gap = fs0 * .75 / unit, tot = 0; for (k = 0; k < n; k++) tot += wv[k] / unit + gap;
+    var pitch = Math.max(tot + .35, 6.2832 / Math.max(1, Math.floor(6.2832 / (tot + .35)))), copies = Math.max(1, Math.round(6.2832 / pitch));
+    pitch = 6.2832 / copies; var tl = .3;
+    ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,70,.7)';
+    for (c = 0; c < copies; c++) {
+      var th = c * pitch + off, cum = 0;
+      for (k = 0; k < n; k++) {
+        var w = wv[k] / unit, tc = th - cum - w / 2; cum += w + gap;
+        var x0 = cp * sin(tc), z0 = cp * cos(tc), y0 = sp, zc = 0;
+        // ميل خفيف للحلقة حول المحور z
+        var X = (x0 * cos(tl) - y0 * sin(tl)) * rr, Y = (x0 * sin(tl) + y0 * cos(tl)) * rr, Z = z0 * rr;
+        P(X, Y, Z, T); if (T.z < .12) continue;
+        var tx = T.x, ty = T.y, tf = T.f, tz = T.z, e = .03, ta = tc + e, tb = tc - e;
+        var xa = cp * sin(ta), za = cp * cos(ta), xb = cp * sin(tb), zb = cp * cos(tb);
+        P((xa * cos(tl) - y0 * sin(tl)) * rr, (xa * sin(tl) + y0 * cos(tl)) * rr, za * rr, T); var ax = T.x, ay = T.y;
+        P((xb * cos(tl) - y0 * sin(tl)) * rr, (xb * sin(tl) + y0 * cos(tl)) * rr, zb * rr, T);
+        var ang = Math.atan2(ay - T.y, ax - T.x), ca = cos(ang); if (ca < .4) continue;
+        var sxr = Math.max(.45, Math.min(1, Math.hypot(ax - T.x, ay - T.y) / (2 * e * R * rr * cp * tf)));
+        ctx.save(); ctx.translate(tx, ty); ctx.rotate(ang); ctx.scale(sxr, 1); ctx.globalAlpha = Math.min(1, (tz - .12) * 3.2, (ca - .4) * 3);
+        ctx.font = '800 ' + (fs0 * tf).toFixed(1) + 'px Cairo,system-ui,sans-serif';
+        ctx.strokeText(words[k], 0, 0); ctx.fillStyle = color; ctx.fillText(words[k], 0, 0); ctx.restore();
+      }
+    }
+    ctx.globalAlpha = 1; ctx.textAlign = 'left';
   }
   var firstHH = 0; for (i = 0; i < NE; i++) if (EK[i] === 1) { firstHH = i; break; }
 

@@ -64,3 +64,10 @@ body.g-explore .g-slogan b{font-size:clamp(1.2rem,3.4vw,2rem);animation:gGlow 3.
 .foot .pw{display:block;color:#9dffd0;font-weight:700;font-size:.9rem;margin-bottom:6px}
 body.g-on:not(.g-explore) #g-layer canvas{opacity:.66}
 #g-layer canvas{transition:opacity .45s}
+#g-cta{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);z-index:70;font:inherit;font-weight:800;font-size:1rem;padding:12px 26px;border-radius:999px;border:0;cursor:pointer;
+  background:linear-gradient(135deg,#ffe08a,#e8b84a);color:#0a1060;box-shadow:0 10px 34px rgba(255,200,80,.45);animation:gPulse 2s ease-in-out infinite}
+#g-cta[hidden]{display:none}
+@keyframes gPulse{50%{box-shadow:0 10px 50px rgba(255,200,80,.85)}}
+#g-panel .g-hubs button:last-child{border-color:#ffd77a;color:#ffe08a}
+#g-panel .g-hubs button:last-child.on{background:#ffd77a;color:#05106a}
+body.g-explore.g-ring .g-slogan{opacity:0}
