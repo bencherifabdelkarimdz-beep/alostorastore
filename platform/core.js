@@ -30,7 +30,8 @@ export const LINKS = {
   tt: 'https://tiktok.com/@alostoramath',
   store: '../'
 };
-export const COURSES = { functions: 'دورة الدوال الحصرية', bac: 'حصريات الأسطورة' };
+// أضف هنا أي دورة جديدة: المفتاح بالإنجليزية بلا مسافات، والقيمة اسمها. تظهر تلقائيًّا في لوحة المشرف وفي نموذج المواضيع
+export const COURSES = { functions: 'دورة الدوال الحصرية', sequences: 'دورة المتتاليات', complex: 'دورة الأعداد المركبة', probability: 'دورة الاحتمالات' };
 export const VIP_EMAIL = 'vip@alostora.dz';
 export const REQ_TYPES = { course: 'فتح دورة الدوال الحصرية', zoom: 'حصة خاصة عن بُعد (Zoom)', books: 'نسخة من مؤلفات الأستاذ', plan: 'خطة عمل ودراسة لوحدة من المنهج' };
 export const streamsForLevel = (l) => (l === '1as' ? ['st1', 'lt1'] : ['sciences', 'maths', 'tech', 'gestion', 'lettres']);
@@ -167,7 +168,10 @@ async function firebaseBackend() {
       const mk = (st, ac) => S.getDocs(S.query(col, S.where('published', '==', true), S.where('level', '==', p.level), S.where('stream', '==', st), S.where('access', '==', ac)));
       const mkI = (st) => S.getDocs(S.query(S.collection(db, 'vipIndex'), S.where('published', '==', true), S.where('level', '==', p.level), S.where('stream', '==', st)));
       const jobs = [mk(p.stream, 'free'), mk('all', 'free')];
-      if ((p.courses || []).includes('functions')) jobs.push(mk(p.stream, 'course'), mk('all', 'course'));
+      for (const c of (p.courses || [])) {
+        const mc = (st) => S.getDocs(S.query(col, S.where('published', '==', true), S.where('level', '==', p.level), S.where('stream', '==', st), S.where('access', '==', 'course'), S.where('course', '==', c)));
+        jobs.push(mc(p.stream), mc('all'));
+      }
       const [rs, ix] = await Promise.all([Promise.all(jobs), Promise.all([mkI(p.stream), mkI('all')])]);
       // الحصريات: القائمة تظهر للجميع (عناوين فقط)، والمحتوى لا يُقرأ إلا للمواضيع التي فتحها الأستاذ لهذا التلميذ
       const mine = new Set(p.vipTopics || []);
@@ -177,13 +181,25 @@ async function firebaseBackend() {
       }));
       return sortT([...rs.flatMap((r) => r.docs).map(topic), ...vips]);
     },
+    // فتح/سحب دورة عن بعد من لوحة المشرف (المشرف مسجَّل دخوله، فلا حاجة لكلمة سر)
+    setCourse: (uid, course, on) => S.updateDoc(S.doc(db, 'users', uid), { courses: on ? S.arrayUnion(course) : S.arrayRemove(course) }),
+    // قفل الحساب على جهاز واحد: يُربط عند أول دخول بعد القبول، ويفرّغه المشرف
+    bindDevice: (uid, deviceId) => S.updateDoc(S.doc(db, 'users', uid), { deviceId }),
+    resetDevice: (uid) => S.updateDoc(S.doc(db, 'users', uid), { deviceId: '' }),
+    // إشعارات داخل المنصة
+    notify: (uid, text) => S.addDoc(S.collection(db, 'notifications'), { uid, text, read: false, createdAt: S.serverTimestamp() }),
+    async myNotifications(uid) {
+      const s = await S.getDocs(S.query(S.collection(db, 'notifications'), S.where('uid', '==', uid)));
+      return s.docs.map((d) => ({ id: d.id, ...d.data(), createdAt: ms(d.data().createdAt) })).sort((a, b) => b.createdAt - a.createdAt);
+    },
+    markRead: (id) => S.updateDoc(S.doc(db, 'notifications', id), { read: true }),
     // الأستاذ يدخل رمزه السري على جهاز التلميذ: يُفتح حسابه مؤقتًا في تطبيق ثانوي ويُمنح التلميذ الدورة، ولا يُحفظ الرمز
-    async grantCourse(uid, adminEmail, pin, on = true) {
+    async grantCourse(uid, adminEmail, pin, on = true, course = 'functions') {
       const a2 = initializeApp(CONFIG, 'grant' + Date.now());
       try {
         const au = A.getAuth(a2);
         await A.signInWithEmailAndPassword(au, adminEmail, pin);
-        await S.updateDoc(S.doc(S.getFirestore(a2), 'users', uid), { courses: on ? S.arrayUnion('functions') : S.arrayRemove('functions') });
+        await S.updateDoc(S.doc(S.getFirestore(a2), 'users', uid), { courses: on ? S.arrayUnion(course) : S.arrayRemove(course) });
         await A.signOut(au);
       } finally { await deleteApp(a2); }
     },
@@ -288,13 +304,19 @@ function demoBackend() {
     async listTopicsForStudent(p) {
       await wait();
       const mine = new Set(p.vipTopics || []);
-      return sortT(data.topics.filter((t) => t.published && t.level === p.level && (t.stream === p.stream || t.stream === 'all') && (((t.access || 'free') === 'free') || (t.access === 'vip') || (t.access === 'course' && (p.courses || []).includes('functions'))))
+      return sortT(data.topics.filter((t) => t.published && t.level === p.level && (t.stream === p.stream || t.stream === 'all') && (((t.access || 'free') === 'free') || (t.access === 'vip') || (t.access === 'course' && (p.courses || []).includes(t.course || 'functions'))))
         .map((t) => (t.access === 'vip' && !mine.has(t.id) ? { ...t, locked: true, statement: '', solution: '' } : t)));
     },
-    async grantCourse(uid, email, pin, on = true) {
+    async setCourse(uid, course, on) { const pr = data.users[uid].profile; const st = new Set(pr.courses || []); on ? st.add(course) : st.delete(course); pr.courses = [...st]; save(); },
+    async bindDevice(uid, deviceId) { data.users[uid].profile.deviceId = deviceId; save(); },
+    async resetDevice(uid) { data.users[uid].profile.deviceId = ''; save(); },
+    async notify(uid, text) { const a = JSON.parse(localStorage.getItem('alo_nt') || '[]'); a.push({ id: 'n' + Date.now(), uid, text, read: false, createdAt: Date.now() }); localStorage.setItem('alo_nt', JSON.stringify(a)); },
+    async myNotifications(uid) { return JSON.parse(localStorage.getItem('alo_nt') || '[]').filter((n) => n.uid === uid).sort((a, b) => b.createdAt - a.createdAt); },
+    async markRead(id) { const a = JSON.parse(localStorage.getItem('alo_nt') || '[]'); a.forEach((n) => { if (n.id === id) n.read = true; }); localStorage.setItem('alo_nt', JSON.stringify(a)); },
+    async grantCourse(uid, email, pin, on = true, course = 'functions') {
       await wait();
       if (pin !== 'demo123') throw new Error('الرمز السري غير صحيح');
-      const pr = data.users[uid].profile; const s = new Set(pr.courses || []); on ? s.add('functions') : s.delete('functions'); pr.courses = [...s]; save();
+      const pr = data.users[uid].profile; const s = new Set(pr.courses || []); on ? s.add(course) : s.delete(course); pr.courses = [...s]; save();
     },
     async grantTopics(uid, code, ids) {
       await wait();

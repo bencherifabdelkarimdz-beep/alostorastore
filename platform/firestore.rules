@@ -34,6 +34,10 @@ service cloud.firestore {
              ['name', 'email', 'phone', 'stream', 'level', 'status', 'createdAt']);
       allow update: if isAdmin() || (signedIn() && request.auth.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'phone']))
+        // قفل الجهاز: التلميذ المقبول يربط حسابه بجهازه مرة واحدة فقط (والمشرف يفرّغه)
+        || (signedIn() && request.auth.uid == uid && resource.data.status == 'approved'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deviceId'])
+        && resource.data.get('deviceId', '') == '')
         // حساب المنح (كلمة سره هي رمز الحصريات): يضيف معرّفات مواضيع إلى vipTopics فقط ولا يحذف منها
         || (signedIn() && request.auth.token.email == 'vip@alostora.dz'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['vipTopics'])
@@ -48,7 +52,7 @@ service cloud.firestore {
         && resource.data.level == myProfile().level
         && (resource.data.stream == myProfile().stream || resource.data.stream == 'all')
         && (resource.data.get('access', 'free') == 'free'
-            || (resource.data.access == 'course' && 'functions' in myProfile().get('courses', []))
+            || (resource.data.access == 'course' && resource.data.get('course', 'functions') in myProfile().get('courses', []))
             || (resource.data.access == 'vip' && id in myProfile().get('vipTopics', []))));
       allow write: if isAdmin();
     }
@@ -60,6 +64,15 @@ service cloud.firestore {
         && resource.data.level == myProfile().level
         && (resource.data.stream == myProfile().stream || resource.data.stream == 'all'));
       allow write: if isAdmin();
+    }
+
+    // إشعارات التلاميذ: ينشئها المشرف، ويقرؤها صاحبها ويعلّمها مقروءة فقط
+    match /notifications/{id} {
+      allow create: if isAdmin();
+      allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow update: if signedIn() && resource.data.uid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+      allow delete: if isAdmin();
     }
 
     // طلبات الخدمات (حصة زوم، مؤلفات، خطة عمل)

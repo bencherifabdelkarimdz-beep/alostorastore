@@ -114,6 +114,15 @@ window.__pv = (st) => { S.profile.stream = st; S.profile.vipTopics = []; S.topic
 const footer = () => `<div class="foot"><span class="motto">الأسطورة مر من هنا، أفسحوا الطريق</span>${socials()}© 2026 الأستاذ بن شريف عبد الكريم · <a href="../">متجر الأسطورة</a></div>`;
 const logoutBtn = '<button class="btn sm" data-act="logout">خروج</button>';
 
+function deviceId() {
+  try { let d = localStorage.getItem('alo-device'); if (!d) { d = (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2)); localStorage.setItem('alo-device', d); } return d; } catch (e) { return 'nolocalstorage'; }
+}
+let notesBusy = false;
+async function showNotes() {
+  if (notesBusy || !S.user) return; notesBusy = true;
+  try { const ns = (await backend.myNotifications(S.user.uid)).filter((n) => !n.read); for (const n of ns) { toast(n.text); await backend.markRead(n.id); } } catch (e) { /* لا شيء */ }
+  notesBusy = false;
+}
 backend.onAuth(async (u) => {
   S.user = u; S.profile = null; S.topics = null;
   if (u) {
@@ -132,6 +141,13 @@ async function render() {
   if (!S.profile) return viewComplete();
   if (S.profile.status === 'pending') return viewState('⏳', 'طلبك قيد المراجعة', 'سجّلتَ بنجاح يا ' + esc(S.profile.name) + '. سيراجع الأستاذ طلبك ويقبله قريبًا، وبعدها تفتح لك مواضيع شعبتك. أعد زيارة هذه الصفحة لاحقًا.');
   if (S.profile.status === 'blocked') return viewState('🚫', 'لم يُقبل طلبك', 'تواصل مع الأستاذ إن كنتَ ترى أنّ في الأمر خطأ.');
+  // قفل الحساب على جهاز واحد: يُربط بأول جهاز يدخل منه بعد القبول
+  if (!S.profile.preview) {
+    const did = deviceId();
+    if (!S.profile.deviceId) { try { await backend.bindDevice(S.user.uid, did); S.profile.deviceId = did; } catch (e) { /* يُعاد عند الدخول التالي */ } }
+    else if (S.profile.deviceId !== did) return viewState('📱', 'هذا الحساب مرتبط بجهاز آخر', 'حسابك مفتوح على جهاز واحد فقط. إن غيّرتَ هاتفك أو حاسوبك فتواصل مع الأستاذ ليفرّغ الجهاز القديم.');
+    showNotes();
+  }
   if (!followDone()) return viewFollow();
   if (!S.topics && !S.loadingTopics) {
     S.loadingTopics = true;
@@ -269,10 +285,12 @@ function viewComplete() {
 }
 
 /* ---------- دورة الدوال الحصرية ---------- */
-const hasCourse = (p) => (p.courses || []).includes('functions');
+const hasCourse = (p) => (p.courses || []).length > 0;
 function courseBanner(p) {
-  if (hasCourse(p)) return `<div class="promo" style="border-color:var(--green)"><div><b>${ic('check')} ${COURSES.functions}</b><span>مفتوحة لحسابك — مواضيعها الحصرية تظهر في القائمة أدناه.</span></div></div>`;
-  return `<div class="promo"><div><b>${ic('lock')} ${COURSES.functions}</b><span>مواضيع حصرية لتلاميذ الدورة. اطلب الفتح، أو ادعُ الأستاذ ليُدخل رمزه السري وأنتما معًا.</span></div>
+  const own = (p.courses || []).filter((c) => COURSES[c]), rest = Object.keys(COURSES).filter((c) => !own.includes(c));
+  const ok = own.length ? `<div class="promo" style="border-color:var(--green)"><div><b>${ic('check')} دوراتك المفتوحة</b><span>${own.map((c) => esc(COURSES[c])).join(' · ')} — مواضيعها الحصرية تظهر في القائمة أدناه.</span></div></div>` : '';
+  if (!rest.length) return ok;
+  return ok + `<div class="promo"><div><b>${ic('lock')} دورات حصرية</b><span>${rest.map((c) => esc(COURSES[c])).join(' · ')}. اطلب الفتح من الأستاذ، أو ادعُه ليفتحها بحضورك.</span></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" style="width:auto;margin:0" data-act="reqcourse">اطلب الفتح</button><button class="btn pri" style="width:auto;margin:0" data-act="pin">${ic('key', 16)} الأستاذ حاضر</button></div></div>`;
 }
 const lockedVip = () => (S.topics || []).filter((t) => t.access === 'vip' && t.locked);
@@ -351,6 +369,7 @@ function pinDialog() {
   d.style.cssText = 'position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px';
   d.innerHTML = `<form class="panel" style="max-width:380px;width:100%"><h3 style="margin-top:0;color:var(--gold)">🔑 رمز الأستاذ السري</h3>
    <p style="font-size:.9em">يُدخله الأستاذ بنفسه لفتح ${COURSES.functions} لهذا التلميذ. لا يُحفظ الرمز في الجهاز.</p>
+   <label>الدورة</label><select name="c">${Object.entries(COURSES).filter(([k]) => !(S.profile.courses || []).includes(k)).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select>
    <label>بريد الأستاذ</label><input name="e" type="email" dir="ltr" value="${esc(em)}" required>
    <label>الرمز السري</label><input name="p" type="password" dir="ltr" autocomplete="off" required>
    <div style="display:flex;gap:8px;margin-top:14px"><button class="btn pri" type="submit">فتح الدورة</button><button class="btn" type="button" data-x>إلغاء</button></div></form>`;
@@ -360,9 +379,9 @@ function pinDialog() {
     ev.preventDefault();
     const f = new FormData(ev.target), btn = ev.target.querySelector('.pri'); btn.disabled = true;
     try {
-      await backend.grantCourse(S.user.uid, f.get('e').trim(), f.get('p'), true);
+      await backend.grantCourse(S.user.uid, f.get('e').trim(), f.get('p'), true, f.get('c'));
       localStorage.setItem('alo_adm_email', f.get('e').trim());
-      d.remove(); S.topics = null; S.profile = await backend.getProfile(S.user.uid); toast('تم فتح دورة الدوال 🎉'); render();
+      d.remove(); S.topics = null; S.profile = await backend.getProfile(S.user.uid); toast('تم فتح الدورة 🎉'); render();
     } catch (e) { btn.disabled = false; toast('الرمز أو البريد غير صحيح', 'err'); }
   });
 }
@@ -379,7 +398,7 @@ const sectionOf = (t) => {
   if (/المتتاليات/.test(s)) return 'المتتاليات';
   if (/دورة الفصل الأول/.test(s)) return 'دورة الفصل الأول وجميع أفكاره';
   if (/جميع أفكار الفصل الأول/.test(s)) return 'نماذج جميع أفكار الفصل الأول';
-  if (t.access === 'course') return 'دورة الدوال';
+  if (t.access === 'course') return COURSES[t.course || 'functions'] || 'دورة حصرية';
   const tm = TERMS[t.term || ''];
   return tm && tm !== 'غير محدد' ? 'مواضيع ' + tm : 'مواضيع أخرى';
 };
