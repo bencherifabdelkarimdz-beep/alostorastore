@@ -1,7 +1,7 @@
 import { backend, STREAMS, LEVELS, KINDS, TERMS, LINKS, REQ_TYPES, COURSES, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate } from './core.js';
 
 const root = document.getElementById('app');
-const S = { user: null, profile: null, topics: null, kind: 'all', q: '', tab: 'in', ready: false, vtab: 'st', shown: {}, busy: false, err: '', loadingTopics: false, zoom: 1 };
+const S = { user: null, profile: null, topics: null, kind: 'all', term: 'all', q: '', tab: 'in', ready: false, vtab: 'st', shown: {}, busy: false, err: '', loadingTopics: false, zoom: 1 };
 const demo = backend.mode === 'demo';
 
 const doneKey = () => 'alostora_done_' + (S.user ? S.user.uid : '');
@@ -311,7 +311,7 @@ function courseBanner(p) {
   const ok = own.length ? `<div class="promo" style="border-color:var(--green)"><div><b>${ic('check')} دوراتك المفتوحة</b><span>${own.map((c) => esc(COURSES[c])).join(' · ')} — مواضيعها الحصرية تظهر في القائمة أدناه.</span></div></div>` : '';
   if (!rest.length) return ok;
   return ok + `<div class="promo"><div><b>${ic('lock')} دورات حصرية</b><span>${rest.map((c) => esc(COURSES[c])).join(' · ')}. اطلب الفتح من الأستاذ، أو ادعُه ليفتحها بحضورك.</span></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" style="width:auto;margin:0" data-act="reqcourse">اطلب الفتح</button></div></div>`;
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" style="width:auto;margin:0" data-act="reqcourse">اطلب الفتح</button><button class="btn pri" style="width:auto;margin:0" data-act="pin">${ic('key', 16)} الأستاذ حاضر</button></div></div>`;
 }
 const lockedVip = () => (S.topics || []).filter((t) => t.access === 'vip' && t.locked);
 function vipBanner() {
@@ -353,8 +353,7 @@ function pdfDialog(t) {
   d.style.cssText = 'position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:16px';
   d.innerHTML = `<form class="panel" style="max-width:380px;width:100%"><h3 style="margin-top:0">${ic('dl', 20)} تحميل PDF محمي</h3>
    <p style="font-size:.9em">يُفتح الملف بعد التحميل بكلمة سر فقط. الأستاذ هو من يُدخلها بنفسه، وتصبح كلمة سر الملف ولا تُحفظ في الجهاز.</p>
-   <input name="p" type="password" dir="ltr" autocomplete="off" placeholder="رمز الأستاذ" required>
-   <input name="f" type="text" dir="ltr" autocomplete="off" placeholder="كلمة سر جديدة للملف (غير رمز الأستاذ)" minlength="6" required style="margin-top:8px">
+   <input name="p" type="password" dir="ltr" autocomplete="off" placeholder="كلمة السر" required>
    <div class="pgs" style="margin-top:10px;font-size:.9em;color:var(--mut)"></div>
    <div style="display:flex;gap:8px;margin-top:14px"><button class="btn pri" type="submit">إنشاء الملف</button><button class="btn" type="button" data-x>إلغاء</button></div></form>`;
   document.body.appendChild(d);
@@ -363,15 +362,13 @@ function pdfDialog(t) {
   d.querySelector('form').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const code = new FormData(ev.target).get('p'), btn = ev.target.querySelector('.pri'), pg = d.querySelector('.pgs');
-    const fpw = String(new FormData(ev.target).get('f'));
-    if (fpw === code) { toast('اختر كلمة سر للملف تختلف عن رمز الأستاذ', 'err'); return; }
     btn.disabled = true;
     try { await backend.checkVip(code); } catch (e) { btn.disabled = false; toast('كلمة السر غير صحيحة', 'err'); return; }
     try {
       pg.textContent = 'جارٍ تحميل أدوات الإنشاء…';
       await Promise.all([loadScript('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js'), loadScript('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js')]);
       const { jsPDF } = window.jspdf;
-      const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true, encryption: { userPassword: fpw, ownerPassword: Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2), userPermissions: ['print'] } });
+      const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true, encryption: { userPassword: code, ownerPassword: code + '·' + Math.random().toString(36).slice(2), userPermissions: ['print'] } });
       const sheets = [...document.querySelectorAll('#doc .sheet')];
       for (let i = 0; i < sheets.length; i++) {
         pg.textContent = `جارٍ إنشاء الصفحة ${i + 1} من ${sheets.length}…`;
@@ -386,6 +383,28 @@ function pdfDialog(t) {
     } catch (e) { btn.disabled = false; pg.textContent = ''; toast('تعذّر إنشاء الملف، أعد المحاولة', 'err'); }
   });
 }
+function pinDialog() {
+  const em = localStorage.getItem('alo_adm_email') || '';
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px';
+  d.innerHTML = `<form class="panel" style="max-width:380px;width:100%"><h3 style="margin-top:0;color:var(--gold)">🔑 رمز الأستاذ السري</h3>
+   <p style="font-size:.9em">يُدخله الأستاذ بنفسه لفتح ${COURSES.functions} لهذا التلميذ. لا يُحفظ الرمز في الجهاز.</p>
+   <label>الدورة</label><select name="c">${Object.entries(COURSES).filter(([k]) => !(S.profile.courses || []).includes(k)).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select>
+   <label>بريد الأستاذ</label><input name="e" type="email" dir="ltr" value="${esc(em)}" required>
+   <label>الرمز السري</label><input name="p" type="password" dir="ltr" autocomplete="off" required>
+   <div style="display:flex;gap:8px;margin-top:14px"><button class="btn pri" type="submit">فتح الدورة</button><button class="btn" type="button" data-x>إلغاء</button></div></form>`;
+  document.body.appendChild(d);
+  d.querySelector('[data-x]').onclick = () => d.remove();
+  d.querySelector('form').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const f = new FormData(ev.target), btn = ev.target.querySelector('.pri'); btn.disabled = true;
+    try {
+      await backend.grantCourse(S.user.uid, f.get('e').trim(), f.get('p'), true, f.get('c'));
+      localStorage.setItem('alo_adm_email', f.get('e').trim());
+      d.remove(); S.topics = null; S.profile = await backend.getProfile(S.user.uid); toast('تم فتح الدورة 🎉'); render();
+    } catch (e) { btn.disabled = false; toast('الرمز أو البريد غير صحيح', 'err'); }
+  });
+}
 async function reqCourse() {
   try { await backend.createRequest({ uid: S.user.uid, name: S.profile.name, email: S.user.email, phone: S.profile.phone || '', type: 'course', message: 'أرجو فتح دورة الدوال الحصرية لحسابي' }); toast('أُرسل طلبك للأستاذ'); }
   catch (e) { toast(arErr(e), 'err'); }
@@ -394,6 +413,7 @@ async function reqCourse() {
 
 const sectionOf = (t) => {
   if (t.section) return t.section;
+  if (t.stream === 'mt') return '🎯 خاص بشعبتي الرياضيات والتقني رياضي';
   const s = t.title || '';
   if (/السلسلة 0|دوال لا بدّ منها|الأسية واللوغاريتمية/.test(s)) return 'الدوال الأسية واللوغاريتمية';
   if (/المتتاليات/.test(s)) return 'المتتاليات';
@@ -406,7 +426,7 @@ const sectionOf = (t) => {
 const sections = (list) => { const m = new Map(); list.forEach((t) => { const k = sectionOf(t); if (!m.has(k)) m.set(k, []); m.get(k).push(t); }); return [...m.entries()]; };
 const card = (t, done, fav) => `<a class="card" href="#/topic/${encodeURIComponent(t.id)}">
         ${done.has(t.id) ? '<span class="done">✓</span>' : ''}${fav.has(t.id) ? '<span class="favmark">⭐</span>' : ''}
-        <span class="tag ${t.kind}">${KINDS[t.kind] || ''}</span>${t.access === 'vip' ? ' ' + STAMP : ''}${t.locked ? ' <span class="tag" style="background:#3a1216;color:#ffb4b4">' + ic('lock', 13) + ' مقفل</span>' : ''}
+        <span class="tag ${t.kind}">${KINDS[t.kind] || ''}</span>${t.stream === 'mt' ? ' <span class="tag" style="background:#10263f;color:#9fd0ff">رياضيات · تقني</span>' : ''}${t.access === 'vip' ? ' ' + STAMP : ''}${t.locked ? ' <span class="tag" style="background:#3a1216;color:#ffb4b4">' + ic('lock', 13) + ' مقفل</span>' : ''}
         <h3>${esc(t.title)}</h3>
         <div class="meta">${[t.year, TERMS[t.term || '']].filter((x) => x && x !== 'غير محدد').join(' · ')}</div></a>`;
 
@@ -450,7 +470,7 @@ function viewDash() {
   const p = S.profile, done = getDone();
   const all = S.topics || [];
   const q = S.q.trim().toLowerCase();
-  const list = all.filter((t) => (S.kind === 'all' || (S.kind === 'fav' ? getFav().has(t.id) : t.kind === S.kind)) && (!q || (t.title + ' ' + (t.year || '')).toLowerCase().includes(q)));
+  const list = all.filter((t) => (S.kind === 'all' || (S.kind === 'fav' ? getFav().has(t.id) : t.kind === S.kind)) && (S.term === 'all' || (t.term || '') === S.term) && (!q || (t.title + ' ' + (t.year || '')).toLowerCase().includes(q)));
   const pct = all.length ? Math.round((all.filter((t) => done.has(t.id)).length / all.length) * 100) : 0;
   const kinds = ['all', 'fav', ...Object.keys(KINDS)];
   const st = touchStreak(), xp = st.xp || 0, fav = getFav(), lastId = localStorage.getItem('alostora_last_' + S.user.uid);
@@ -473,6 +493,7 @@ function viewDash() {
    <div class="promo"><div><b>خدمات خاصة بتلاميذ الأستاذ</b><span>حصة خاصة عن بُعد · نسخة من المؤلفات · خطة عمل لوحدة الدوال</span></div><a class="btn pri" style="width:auto;margin:0" href="#/services">اطلب الآن</a></div>
    <div class="bar"><input id="q" type="search" placeholder="ابحث في المواضيع…" value="${esc(S.q)}">
      <div class="kinds">${kinds.map((k) => `<button class="${S.kind === k ? 'on' : ''}" data-act="kind" data-k="${k}">${k === 'all' ? 'الكل' : k === 'fav' ? '⭐ المفضلة' : KINDS[k]}</button>`).join('')}</div></div>
+   <div class="kinds terms"><span class="meta">الفصل:</span>${['all', 't1', 't2', 't3'].map((k) => `<button class="${S.term === k ? 'on' : ''}" data-act="term" data-k="${k}">${k === 'all' ? 'كل الفصول' : TERMS[k]}${k === 'all' ? '' : ' (' + all.filter((t) => (t.term || '') === k).length + ')'}</button>`).join('')}</div>
    <div id="grid">${
      !S.topics ? '<div class="grid"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>'
      : list.length ? sections(list).map(([name, items], si) => `<details class="secb c${si % 8}" open><summary><span class="sn">${si + 1}</span><b>${esc(name)}</b><span class="cnt">${items.length}</span></summary><div class="grid">${items.map((t) => card(t, done, fav)).join('')}</div></details>`).join('')
@@ -480,7 +501,7 @@ function viewDash() {
    }</div>
   </main>${footer()}`;
   armReminders();
-  acts({ remind: toggleRemind, vip: () => vipDialog(), reqcourse: reqCourse, logout: doLogout, install: () => installEv ? installEv.prompt() : (isIos() ? toast('اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية»') : toast('افتح قائمة Chrome ⋮ ثم اختر «تثبيت التطبيق»')), kind: (el) => { S.kind = el.dataset.k; viewDash(); } });
+  acts({ remind: toggleRemind, vip: () => vipDialog(), pin: pinDialog, reqcourse: reqCourse, logout: doLogout, install: () => installEv ? installEv.prompt() : (isIos() ? toast('اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية»') : toast('افتح قائمة Chrome ⋮ ثم اختر «تثبيت التطبيق»')), kind: (el) => { S.kind = el.dataset.k; viewDash(); }, term: (el) => { S.term = el.dataset.k; viewDash(); } });
   const qi = root.querySelector('#q');
   qi.addEventListener('input', () => { S.q = qi.value; const pos = qi.selectionStart; viewDash(); const n = root.querySelector('#q'); n.focus(); n.setSelectionRange(pos, pos); });
 }

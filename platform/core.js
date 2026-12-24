@@ -11,8 +11,13 @@ export const STREAMS = {
   lettres: 'آداب وفلسفة',
   st1: 'جذع مشترك علوم وتكنولوجيا',
   lt1: 'جذع مشترك آداب',
+  sci: 'كل الشعب العلمية',
+  mt: 'رياضيات وتقني رياضي فقط',
   all: 'كل الشعب'
 };
+// هل موضوع بشعبة ts يظهر لتلميذ شعبته ps؟ (sci = علوم تجريبية + رياضيات + تقني رياضي، mt = رياضيات + تقني رياضي فقط)
+export const fitsStream = (ts, ps) => ts === ps || ts === 'all' || (ts === 'sci' && ['sciences', 'maths', 'tech'].includes(ps)) || (ts === 'mt' && ['maths', 'tech'].includes(ps));
+export const streamsFor = (ps) => [ps, 'all', ...(['sciences', 'maths', 'tech'].includes(ps) ? ['sci'] : []), ...(['maths', 'tech'].includes(ps) ? ['mt'] : [])];
 export const LEVELS = { '3as': 'الثالثة ثانوي', '2as': 'الثانية ثانوي', '1as': 'الأولى ثانوي' };
 export const KINDS = {
   exclusive: 'موضوع حصري',
@@ -168,12 +173,15 @@ async function firebaseBackend() {
       const col = S.collection(db, 'topics');
       const mk = (st, ac) => S.getDocs(S.query(col, S.where('published', '==', true), S.where('level', '==', p.level), S.where('stream', '==', st), S.where('access', '==', ac)));
       const mkI = (st) => S.getDocs(S.query(S.collection(db, 'vipIndex'), S.where('published', '==', true), S.where('level', '==', p.level), S.where('stream', '==', st)));
-      const jobs = [mk(p.stream, 'free'), mk('all', 'free')];
+      const sts = streamsFor(p.stream);
+      // الشعب الإضافية (sci/mt) لا تُسقط القائمة كلها إن لم تُحدَّث قواعد Firestore بعد
+      const ok = (pr, st) => (st === p.stream || st === 'all' ? pr : pr.catch(() => ({ docs: [] })));
+      const jobs = sts.map((st) => ok(mk(st, 'free'), st));
       for (const c of (p.courses || [])) {
         const mc = (st) => S.getDocs(S.query(col, S.where('published', '==', true), S.where('level', '==', p.level), S.where('stream', '==', st), S.where('access', '==', 'course'), S.where('course', '==', c)));
-        jobs.push(mc(p.stream), mc('all'));
+        sts.forEach((st) => jobs.push(ok(mc(st), st)));
       }
-      const [rs, ix] = await Promise.all([Promise.all(jobs), Promise.all([mkI(p.stream), mkI('all')])]);
+      const [rs, ix] = await Promise.all([Promise.all(jobs), Promise.all(sts.map((st) => ok(mkI(st), st)))]);
       // الحصريات: القائمة تظهر للجميع (عناوين فقط)، والمحتوى لا يُقرأ إلا للمواضيع التي فتحها الأستاذ لهذا التلميذ
       const mine = new Set(p.vipTopics || []);
       const vips = await Promise.all(ix.flatMap((r) => r.docs).map(async (d) => {
@@ -305,7 +313,7 @@ function demoBackend() {
     async listTopicsForStudent(p) {
       await wait();
       const mine = new Set(p.vipTopics || []);
-      return sortT(data.topics.filter((t) => t.published && t.level === p.level && (t.stream === p.stream || t.stream === 'all') && (((t.access || 'free') === 'free') || (t.access === 'vip') || (t.access === 'course' && (p.courses || []).includes(t.course || 'functions'))))
+      return sortT(data.topics.filter((t) => t.published && t.level === p.level && fitsStream(t.stream, p.stream) && (((t.access || 'free') === 'free') || (t.access === 'vip') || (t.access === 'course' && (p.courses || []).includes(t.course || 'functions'))))
         .map((t) => (t.access === 'vip' && !mine.has(t.id) ? { ...t, locked: true, statement: '', solution: '' } : t)));
     },
     async setCourse(uid, course, on) { const pr = data.users[uid].profile; const st = new Set(pr.courses || []); on ? st.add(course) : st.delete(course); pr.courses = [...st]; save(); },

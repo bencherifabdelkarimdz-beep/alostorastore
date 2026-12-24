@@ -1,4 +1,4 @@
-import { backend, COURSES, STREAMS, LEVELS, KINDS, TERMS, STATUS, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate } from './core.js';
+import { backend, COURSES, STREAMS, fitsStream, LEVELS, KINDS, TERMS, STATUS, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate } from './core.js';
 
 const root = document.getElementById('app');
 const A = { reqs: null, user: null, isAdmin: false, ready: false, tab: 'req', users: null, topics: null, fStatus: 'pending', fq: '', edit: null, err: '', fl: 'all', fs: 'all' };
@@ -115,7 +115,7 @@ function paneReq(pane) {
 
 function paneTop(pane) {
   const rows = A.topics.filter((t) => (A.fl === 'all' || t.level === A.fl) && (A.fs === 'all' || t.stream === A.fs));
-  pane.innerHTML = `<div class="bar"><button class="btn pri" style="width:auto;margin:0" data-act="new">+ موضوع جديد</button><button class="btn" data-act="imp">استيراد ملف JSON</button><button class="btn" data-act="syncv">مزامنة قفل الحصريات</button><input type="file" id="impf" accept=".json" hidden>
+  pane.innerHTML = `<div class="bar"><button class="btn pri" style="width:auto;margin:0" data-act="new">+ موضوع جديد</button><button class="btn" data-act="imp">استيراد ملف JSON</button><button class="btn" data-act="syncv">مزامنة قفل الحصريات</button><button class="btn" data-act="tosci">تحويل المواضيع الحالية إلى كل الشعب العلمية</button><input type="file" id="impf" accept=".json" hidden>
    <select id="fl" style="max-width:180px"><option value="all">كل المستويات</option>${Object.entries(LEVELS).map(([k, v]) => `<option value="${k}" ${A.fl === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
    <select id="fs2" style="max-width:200px"><option value="all">كل الشعب</option>${Object.entries(STREAMS).filter(([k]) => k !== 'all').map(([k, v]) => `<option value="${k}" ${A.fs === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
    <div class="list">${rows.length ? rows.map((t) => `<div class="item"><div class="grow"><b>${esc(t.title)}</b>
@@ -124,6 +124,12 @@ function paneTop(pane) {
     <button class="btn sm" data-act="edit" data-id="${t.id}">تعديل</button></div>`).join('') : '<div class="empty">لا مواضيع بعد. اضغط «موضوع جديد».</div>'}</div>`;
   pane.querySelector('#fl').addEventListener('change', (e) => { A.fl = e.target.value; viewMain(); });
   pane.querySelector('#fs2').addEventListener('change', (e) => { A.fs = e.target.value; viewMain(); });
+  pane.querySelector('[data-act=tosci]').addEventListener('click', async () => {
+    const L = A.topics.filter((t) => t.level === '3as' && ['sciences', 'maths', 'tech'].includes(t.stream));
+    if (!L.length) { toast('لا مواضيع لتحويلها'); return; }
+    if (!confirm('سيُحوَّل ' + L.length + ' موضوعًا إلى «كل الشعب العلمية». تأكد أنك نشرت قواعد Firestore الجديدة أولًا. متابعة؟')) return;
+    try { let n = 0; for (const t of L) { await backend.saveTopic({ id: t.id, stream: 'sci' }); n++; } await loadTopics(); toast('تم تحويل ' + n + ' موضوعًا'); viewMain(); } catch (e) { toast(arErr(e), 'err'); }
+  });
   const impf = pane.querySelector('#impf');
   pane.querySelector('[data-act=imp]').addEventListener('click', () => impf.click());
   pane.querySelector('[data-act=syncv]').addEventListener('click', async () => { try { const n = await backend.syncVipIndex(); toast('تمت المزامنة: ' + n + ' موضوع حصري'); } catch (e) { toast(arErr(e), 'err'); } });
@@ -155,7 +161,7 @@ function paneSvc(pane) {
 
 function paneOv(pane) {
   const c = (s) => A.users.filter((u) => u.status === s).length;
-  const byStream = Object.keys(STREAMS).filter((k) => k !== 'all').map((k) => [k, A.users.filter((u) => u.stream === k && u.status === 'approved').length, A.topics.filter((t) => t.published && (t.stream === k || t.stream === 'all')).length]).filter((r) => r[1] || r[2]);
+  const byStream = Object.keys(STREAMS).filter((k) => !['all', 'sci', 'mt'].includes(k)).map((k) => [k, A.users.filter((u) => u.stream === k && u.status === 'approved').length, A.topics.filter((t) => t.published && fitsStream(t.stream, k)).length]).filter((r) => r[1] || r[2]);
   pane.innerHTML = `<div class="stats"><div class="stat"><b>${A.users.length}</b><span>كل المسجَّلين</span></div><div class="stat"><b style="color:var(--gold)">${c('pending')}</b><span>قيد المراجعة</span></div><div class="stat"><b style="color:var(--green)">${c('approved')}</b><span>مقبولون</span></div><div class="stat"><b>${A.topics.filter((t) => t.published).length}</b><span>موضوعًا منشورًا</span></div></div>
   <div class="list">${byStream.map(([k, u, t]) => `<div class="item"><div class="grow"><b>${STREAMS[k]}</b></div><span class="chip">${u} تلميذ مقبول</span><span class="chip">${t} موضوع متاح</span></div>`).join('') || '<div class="empty">لا بيانات بعد.</div>'}</div>`;
 }

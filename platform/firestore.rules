@@ -12,6 +12,12 @@ service cloud.firestore {
     function myProfile() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
+    // شعبة الموضوع مناسبة لشعبة التلميذ: نفسها، أو all، أو sci (علوم تجريبية/رياضيات/تقني)، أو mt (رياضيات/تقني)
+    function streamOk(ts) {
+      return ts == myProfile().stream || ts == 'all'
+        || (ts == 'sci' && myProfile().stream in ['sciences', 'maths', 'tech'])
+        || (ts == 'mt' && myProfile().stream in ['maths', 'tech']);
+    }
     function isApproved() {
       return signedIn() &&
         exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
@@ -31,10 +37,7 @@ service cloud.firestore {
       allow create: if signedIn() && request.auth.uid == uid
         && request.resource.data.status == 'pending'
         && request.resource.data.keys().hasOnly(
-             ['name', 'email', 'phone', 'stream', 'level', 'status', 'createdAt'])
-        && request.resource.data.email == request.auth.token.email
-        && request.resource.data.name is string && request.resource.data.name.size() <= 80
-        && request.resource.data.phone is string && request.resource.data.phone.size() <= 20;
+             ['name', 'email', 'phone', 'stream', 'level', 'status', 'createdAt']);
       allow update: if isAdmin() || (signedIn() && request.auth.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'phone']))
         // قفل الجهاز: التلميذ المقبول يربط حسابه بجهازه مرة واحدة فقط (والمشرف يفرّغه)
@@ -53,7 +56,7 @@ service cloud.firestore {
       allow read: if isAdmin() || (isApproved()
         && resource.data.published == true
         && resource.data.level == myProfile().level
-        && (resource.data.stream == myProfile().stream || resource.data.stream == 'all')
+        && streamOk(resource.data.stream)
         && (resource.data.get('access', 'free') == 'free'
             || (resource.data.access == 'course' && resource.data.get('course', 'functions') in myProfile().get('courses', []))
             || (resource.data.access == 'vip' && id in myProfile().get('vipTopics', []))));
@@ -65,7 +68,7 @@ service cloud.firestore {
       allow read: if isAdmin() || (isApproved()
         && resource.data.published == true
         && resource.data.level == myProfile().level
-        && (resource.data.stream == myProfile().stream || resource.data.stream == 'all'));
+        && streamOk(resource.data.stream));
       allow write: if isAdmin();
     }
 
@@ -82,9 +85,7 @@ service cloud.firestore {
     match /requests/{id} {
       allow create: if isApproved() && request.resource.data.uid == request.auth.uid
         && request.resource.data.status == 'new'
-        && request.resource.data.keys().hasOnly(['uid', 'name', 'email', 'phone', 'type', 'message', 'status', 'createdAt'])
-        && request.resource.data.type in ['course', 'zoom', 'books', 'plan']
-        && request.resource.data.message is string && request.resource.data.message.size() <= 1000;
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'email', 'phone', 'type', 'message', 'status', 'createdAt']);
       allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
       allow update, delete: if isAdmin();
     }
