@@ -72,7 +72,7 @@ function paneReq(pane) {
   const q = A.fq.trim().toLowerCase();
   const rows = A.users.filter((u) => (A.fStatus === 'all' || u.status === A.fStatus) && (!q || (u.name + u.email).toLowerCase().includes(q)));
   pane.innerHTML = `<div class="bar"><select id="fs" style="max-width:200px"><option value="pending" ${A.fStatus === 'pending' ? 'selected' : ''}>قيد المراجعة</option><option value="approved" ${A.fStatus === 'approved' ? 'selected' : ''}>المقبولون</option><option value="blocked" ${A.fStatus === 'blocked' ? 'selected' : ''}>المرفوضون</option><option value="all" ${A.fStatus === 'all' ? 'selected' : ''}>الكل</option></select>
-   <input id="fq" type="search" placeholder="بحث بالاسم أو البريد" value="${esc(A.fq)}"></div>
+   <button class="btn sm grn" data-act="vipeveryone" style="width:auto">🔓 فتح كل المواضيع لكل المقبولين</button><input id="fq" type="search" placeholder="بحث بالاسم أو البريد" value="${esc(A.fq)}"></div>
    <div class="list">${rows.length ? rows.map((u) => `<div class="item"><div class="grow"><b>${esc(u.name)} <span class="st ${u.status}">${STATUS[u.status]}</span></b>
      <small>${LEVELS[u.level] || ''} · ${STREAMS[u.stream] || ''} · <span dir="ltr">${esc(u.email)}</span>${u.phone ? ` · <span dir="ltr">${esc(u.phone)}</span>` : ''} · ${fmtDate(u.createdAt)}</small></div>
      ${u.status !== 'approved' ? `<button class="btn sm grn" data-act="st" data-u="${u.uid}" data-s="approved">قبول</button><button class="btn sm grn" data-act="stall" data-u="${u.uid}">قبول وفتح كل الدورات</button>` : ''}
@@ -80,6 +80,7 @@ function paneReq(pane) {
      ${u.status !== 'pending' ? `<button class="btn sm" data-act="st" data-u="${u.uid}" data-s="pending">إعادة للمراجعة</button>` : ''}
      ${u.status === 'approved' ? `<div class="crsrow">${Object.entries(COURSES).map(([k, v]) => { const on = (u.courses || []).includes(k); return `<button class="cchip ${on ? 'on' : ''}" data-act="crs" data-u="${u.uid}" data-c="${k}" data-on="${on ? 0 : 1}" title="${on ? 'اضغط لسحب' : 'اضغط لفتح'} ${esc(v)}">${on ? '✓' : '🔒'} ${esc(v.replace('دورة ', '').replace(' الحصرية', ''))}</button>`; }).join('')}${Object.keys(COURSES).every((k) => (u.courses || []).includes(k)) ? '' : `<button class="btn sm grn" data-act="all" data-u="${u.uid}">🔑 فتح كل الدورات</button>`}</div>` : ''}
      ${u.deviceId ? `<button class="btn sm" data-act="dev" data-u="${u.uid}">📱 مرتبط بجهاز — تفريغ الجهاز</button>` : (u.status === 'approved' ? '<small>📱 لم يدخل بعد</small>' : '')}
+     ${u.status === 'approved' ? `<button class="btn sm grn" data-act="vipall" data-u="${u.uid}">🔓 فتح كل المواضيع</button>` : ''}
      ${(u.vipTopics || []).length ? `<button class="btn sm red" data-act="vipg" data-u="${u.uid}">🔒 سحب كل الحصريات (${u.vipTopics.length})</button>` : ''}</div>`).join('') : '<div class="empty">لا يوجد تلاميذ في هذه القائمة.</div>'}</div>`;
   pane.querySelector('#fs').addEventListener('change', (e) => { A.fStatus = e.target.value; viewMain(); });
   const fq = pane.querySelector('#fq');
@@ -103,6 +104,22 @@ function paneReq(pane) {
   pane.querySelectorAll('[data-act=dev]').forEach((b) => b.addEventListener('click', async () => {
     if (!confirm('تفريغ الجهاز؟ سيُربط حساب التلميذ بأول جهاز يدخل منه بعد ذلك.')) return;
     try { await backend.resetDevice(b.dataset.u); await loadUsers(); toast('تم التفريغ'); viewMain(); } catch (e) { toast(arErr(e), 'err'); }
+  }));
+  const ve = pane.querySelector('[data-act=vipeveryone]');
+  if (ve) ve.addEventListener('click', async () => {
+    const ids = A.topics.filter((t) => t.access === 'vip').map((t) => t.id), us = A.users.filter((u) => u.status === 'approved');
+    if (!ids.length || !us.length) { toast('لا شيء لفتحه'); return; }
+    if (!confirm('فتح ' + ids.length + ' موضوعًا لكل المقبولين (' + us.length + ' تلميذًا)؟')) return;
+    try { for (const u of us) await backend.setVipTopics(u.uid, ids); await loadUsers(); toast('تم الفتح لـ ' + us.length + ' تلميذًا'); viewMain(); } catch (e) { toast(arErr(e), 'err'); }
+  });
+  pane.querySelectorAll('[data-act=vipall]').forEach((x) => x.addEventListener('click', async () => {
+    const ids = A.topics.filter((t) => t.access === 'vip').map((t) => t.id);
+    if (!ids.length) { toast('لا توجد مواضيع حصرية'); return; }
+    try {
+      await backend.setVipTopics(x.dataset.u, ids);
+      try { await backend.notify(x.dataset.u, 'فتح لك الأستاذ كل المواضيع الحصرية 🎉'); } catch (e) { /* الإشعارات */ }
+      await loadUsers(); toast('تم فتح ' + ids.length + ' موضوعًا'); viewMain();
+    } catch (e) { toast(arErr(e), 'err'); }
   }));
   pane.querySelectorAll('[data-act=vipg]').forEach((x) => x.addEventListener('click', async () => {
     if (!confirm('سحب كل المواضيع الحصرية المفتوحة لهذا التلميذ؟')) return;

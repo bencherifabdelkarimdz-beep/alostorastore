@@ -278,3 +278,6 @@ html,body{overflow-x:hidden;max-width:100%}.doc{overflow-wrap:anywhere}
 .cchip{border:1px solid var(--line);background:transparent;color:var(--mut);border-radius:999px;padding:4px 12px;font:inherit;font-size:.82rem;cursor:pointer}
 .cchip.on{background:rgba(79,209,161,.16);border-color:#4fd1a1;color:#4fd1a1;font-weight:700}
 .terms{margin:6px 0 12px;align-items:center}.terms button{padding:4px 12px;font-size:.88rem}
+.maintabs{display:flex;gap:10px;margin:16px 0 8px;flex-wrap:wrap}
+.maintabs button{flex:1;min-width:150px;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:14px;padding:12px 16px;font:inherit;font-weight:800;font-size:1rem;cursor:pointer}
+.maintabs button.on{background:var(--gold);color:#0b1612;border-color:transparent}

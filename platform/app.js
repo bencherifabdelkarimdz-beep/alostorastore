@@ -1,7 +1,7 @@
 import { backend, STREAMS, LEVELS, KINDS, TERMS, LINKS, REQ_TYPES, COURSES, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate } from './core.js';
 
 const root = document.getElementById('app');
-const S = { user: null, profile: null, topics: null, kind: 'all', term: 'all', q: '', tab: 'in', ready: false, vtab: 'st', shown: {}, busy: false, err: '', loadingTopics: false, zoom: 1 };
+const S = { user: null, profile: null, topics: null, kind: 'all', term: 'all', sec: 'topics', q: '', tab: 'in', ready: false, vtab: 'st', shown: {}, busy: false, err: '', loadingTopics: false, zoom: 1 };
 const demo = backend.mode === 'demo';
 
 const doneKey = () => 'alostora_done_' + (S.user ? S.user.uid : '');
@@ -327,10 +327,12 @@ function vipDialog(pre) {
   d.style.cssText = 'position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:16px';
   d.innerHTML = `<form class="panel" style="max-width:420px;width:100%;max-height:92vh;overflow:auto"><h3 style="margin-top:0">${STAMP}</h3>
    <p style="font-size:.9em">الأستاذ يختار المواضيع التي حضرها التلميذ ويُدخل الرمز بنفسه. لا يُحفظ الرمز في الجهاز.</p>
+   <label style="display:flex;gap:8px;align-items:center;font-weight:800;margin-top:8px"><input type="checkbox" id="vall" style="width:auto;margin:0"> <span>تحديد كل المواضيع المقفلة (${L.length})</span></label>
    <div style="display:grid;gap:6px;margin:10px 0">${L.map((t) => `<label style="display:flex;gap:8px;align-items:center;font-size:.92em"><input type="checkbox" name="t" value="${esc(t.id)}" ${t.id === pick ? 'checked' : ''} style="width:auto;margin:0"> <span>${esc(t.title)}</span></label>`).join('')}</div>
    <input name="p" type="password" dir="ltr" autocomplete="off" placeholder="كلمة السر" required>
    <div style="display:flex;gap:8px;margin-top:14px"><button class="btn pri" type="submit">فتح المحدد</button><button class="btn" type="button" data-x>إلغاء</button></div></form>`;
   document.body.appendChild(d);
+  d.querySelector('#vall').addEventListener('change', (e) => d.querySelectorAll('input[name=t]').forEach((x) => { x.checked = e.target.checked; }));
   d.querySelector('input[name=p]').focus();
   d.querySelector('[data-x]').onclick = () => d.remove();
   d.querySelector('form').addEventListener('submit', async (ev) => {
@@ -470,9 +472,12 @@ function viewDash() {
   const p = S.profile, done = getDone();
   const all = S.topics || [];
   const q = S.q.trim().toLowerCase();
-  const list = all.filter((t) => (S.kind === 'all' || (S.kind === 'fav' ? getFav().has(t.id) : t.kind === S.kind)) && (S.term === 'all' || (t.term || '') === S.term) && (!q || (t.title + ' ' + (t.year || '')).toLowerCase().includes(q)));
+  const isEx = (t) => t.kind === 'devoir' || t.kind === 'test';
+  const exMode = S.sec === 'exams';
+  const exCount = all.filter(isEx).length;
+  const list = all.filter((t) => (exMode ? isEx(t) : !isEx(t)) && (S.kind === 'all' || (S.kind === 'fav' ? getFav().has(t.id) : t.kind === S.kind)) && (S.term === 'all' || (t.term || '') === S.term) && (!q || (t.title + ' ' + (t.year || '')).toLowerCase().includes(q)));
   const pct = all.length ? Math.round((all.filter((t) => done.has(t.id)).length / all.length) * 100) : 0;
-  const kinds = ['all', 'fav', ...Object.keys(KINDS)];
+  const kinds = exMode ? ['all', 'devoir', 'test'] : ['all', 'fav', ...Object.keys(KINDS).filter((k) => k !== 'devoir' && k !== 'test')];
   const st = touchStreak(), xp = st.xp || 0, fav = getFav(), lastId = localStorage.getItem('alostora_last_' + S.user.uid);
   const lastT = all.find((t) => t.id === lastId);
   root.innerHTML = `${demoBar()}${header(`${topNav()}<span class="chip">${esc(p.name)}</span>${logoutBtn}`)}
@@ -491,17 +496,19 @@ function viewDash() {
    ${vipBanner()}
    ${courseBanner(p)}
    <div class="promo"><div><b>خدمات خاصة بتلاميذ الأستاذ</b><span>حصة خاصة عن بُعد · نسخة من المؤلفات · خطة عمل لوحدة الدوال</span></div><a class="btn pri" style="width:auto;margin:0" href="#/services">اطلب الآن</a></div>
+   <div class="maintabs"><button class="${exMode ? '' : 'on'}" data-act="sec" data-k="topics">📚 المواضيع والسلاسل</button><button class="${exMode ? 'on' : ''}" data-act="sec" data-k="exams">📝 الفروض والاختبارات${exCount ? ' (' + exCount + ')' : ''}</button></div>
    <div class="bar"><input id="q" type="search" placeholder="ابحث في المواضيع…" value="${esc(S.q)}">
      <div class="kinds">${kinds.map((k) => `<button class="${S.kind === k ? 'on' : ''}" data-act="kind" data-k="${k}">${k === 'all' ? 'الكل' : k === 'fav' ? '⭐ المفضلة' : KINDS[k]}</button>`).join('')}</div></div>
-   <div class="kinds terms"><span class="meta">الفصل:</span>${['all', 't1', 't2', 't3'].map((k) => `<button class="${S.term === k ? 'on' : ''}" data-act="term" data-k="${k}">${k === 'all' ? 'كل الفصول' : TERMS[k]}${k === 'all' ? '' : ' (' + all.filter((t) => (t.term || '') === k).length + ')'}</button>`).join('')}</div>
+   ${exMode ? '' : `<div class="kinds terms"><span class="meta">الفصل:</span>${['all', 't1', 't2', 't3'].map((k) => `<button class="${S.term === k ? 'on' : ''}" data-act="term" data-k="${k}">${k === 'all' ? 'كل الفصول' : TERMS[k]}${k === 'all' ? '' : ' (' + all.filter((t) => (t.term || '') === k).length + ')'}</button>`).join('')}</div>`}
    <div id="grid">${
      !S.topics ? '<div class="grid"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>'
+     : exMode ? ['t1', 't2', 't3', ''].map((tk, si) => { const items = list.filter((t) => (t.term || '') === tk); if (!items.length && tk === '') return ''; return `<details class="secb c${si % 8}" open><summary><span class="sn">${si + 1}</span><b>${tk ? 'فروض واختبارات ' + TERMS[tk] : 'فروض واختبارات أخرى'}</b><span class="cnt">${items.length}</span></summary>${items.length ? `<div class="grid">${items.map((t) => card(t, done, fav)).join('')}</div>` : '<div class="empty">ستُضاف قريبًا.</div>'}</details>`; }).join('')
      : list.length ? sections(list).map(([name, items], si) => `<details class="secb c${si % 8}" open><summary><span class="sn">${si + 1}</span><b>${esc(name)}</b><span class="cnt">${items.length}</span></summary><div class="grid">${items.map((t) => card(t, done, fav)).join('')}</div></details>`).join('')
      : `<div class="empty">${all.length ? 'لا نتائج مطابقة.' : 'لم تُضف مواضيع لشعبتك بعد، سيعلمك الأستاذ عند نشرها.'}</div>`
    }</div>
   </main>${footer()}`;
   armReminders();
-  acts({ remind: toggleRemind, vip: () => vipDialog(), pin: pinDialog, reqcourse: reqCourse, logout: doLogout, install: () => installEv ? installEv.prompt() : (isIos() ? toast('اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية»') : toast('افتح قائمة Chrome ⋮ ثم اختر «تثبيت التطبيق»')), kind: (el) => { S.kind = el.dataset.k; viewDash(); }, term: (el) => { S.term = el.dataset.k; viewDash(); } });
+  acts({ remind: toggleRemind, vip: () => vipDialog(), pin: pinDialog, reqcourse: reqCourse, logout: doLogout, install: () => installEv ? installEv.prompt() : (isIos() ? toast('اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية»') : toast('افتح قائمة Chrome ⋮ ثم اختر «تثبيت التطبيق»')), kind: (el) => { S.kind = el.dataset.k; viewDash(); }, term: (el) => { S.term = el.dataset.k; viewDash(); }, sec: (el) => { S.sec = el.dataset.k; S.kind = 'all'; viewDash(); } });
   const qi = root.querySelector('#q');
   qi.addEventListener('input', () => { S.q = qi.value; const pos = qi.selectionStart; viewDash(); const n = root.querySelector('#q'); n.focus(); n.setSelectionRange(pos, pos); });
 }

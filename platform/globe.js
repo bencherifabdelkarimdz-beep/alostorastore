@@ -288,7 +288,7 @@
     ctx.lineWidth = 3; ctx.strokeStyle = '#ffd77a'; ctx.beginPath(); ctx.arc(CX, CY, r + 1.5, 0, 6.2832); ctx.stroke();
     ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.arc(CX, CY, r + 7, 0, 6.2832); ctx.stroke();
     var fs = Math.max(13, Math.round(r * .2)); ctx.font = '800 ' + fs + 'px Cairo,system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,70,.85)'; ctx.fillStyle = '#ffe08a';
+    ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,29,43,.85)'; ctx.fillStyle = '#ffe08a';
     ctx.strokeText('الأستاذ بن شريف عبد الكريم', CX, CY + r + fs * 1.5); ctx.fillText('الأستاذ بن شريف عبد الكريم', CX, CY + r + fs * 1.5);
     ctx.textAlign = 'left';
   }
@@ -300,7 +300,7 @@
     var unit = R * rr * cp, gap = fs0 * .75 / unit, tot = 0; for (k = 0; k < n; k++) tot += wv[k] / unit + gap;
     var pitch = Math.max(tot + .35, 6.2832 / Math.max(1, Math.floor(6.2832 / (tot + .35)))), copies = Math.max(1, Math.round(6.2832 / pitch));
     pitch = 6.2832 / copies; var tl = .3;
-    ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,70,.7)';
+    ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,29,43,.7)';
     for (c = 0; c < copies; c++) {
       var th = c * pitch + off, cum = 0;
       for (k = 0; k < n; k++) {

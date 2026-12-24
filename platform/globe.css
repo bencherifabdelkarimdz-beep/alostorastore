@@ -1,29 +1,29 @@
 /* العالم الموازي — كرة ثلاثية الأبعاد خلف المنصة */
 #g-layer{position:fixed;inset:0;z-index:-2;overflow:hidden;pointer-events:none;
-  background:radial-gradient(ellipse 70% 62% at 50% 50%,#1a2cff 0%,#1120e6 38%,#0a12b0 68%,#050a6a 100%)}
+  background:radial-gradient(ellipse 70% 62% at 50% 50%,#0b4a6e 0%,#093d5c 38%,#034a6d 68%,#022d42 100%)}
 #g-layer canvas{position:absolute;inset:0;display:block}
 .g-slogan{position:absolute;left:0;right:0;bottom:14px;text-align:center;line-height:1.5;padding:0 12px;transition:.5s}
-.g-slogan b{display:block;font-size:clamp(.95rem,2.4vw,1.25rem);font-weight:800;color:#fff;letter-spacing:.3px;text-shadow:0 2px 18px rgba(0,0,40,.7)}
-.g-slogan span{display:block;font-size:clamp(.8rem,1.8vw,.98rem);color:#9dffd0;font-weight:700;text-shadow:0 2px 14px rgba(0,0,40,.7)}
+.g-slogan b{display:block;font-size:clamp(.95rem,2.4vw,1.25rem);font-weight:800;color:#fff;letter-spacing:.3px;text-shadow:0 2px 18px rgba(0,8,20,.9)}
+.g-slogan span{display:block;font-size:clamp(.8rem,1.8vw,.98rem);color:#9dffd0;font-weight:700;text-shadow:0 2px 14px rgba(0,8,20,.9)}
 body.g-on .scene{display:none}
 body.g-on .math-bg{color:rgba(190,205,255,.16)}
-body.g-on{background:#050a6a;
-  --bg:#070d78;--bg2:rgba(10,18,130,.75);--card:rgba(8,14,110,.78);--card2:rgba(14,26,150,.8);
+body.g-on{background:#022d42;
+  --bg:#02324a;--bg2:rgba(3,55,81,.75);--card:rgba(2,46,68,.78);--card2:rgba(4,63,93,.8);
   --line:rgba(150,170,255,.3);--mut:#b9c4ff;--text:#f3f6ff;--green:#6ff0b4;--gold:#ffd77a}
-body.g-on .top{background:rgba(6,10,96,.55);border-bottom:1px solid rgba(255,255,255,.18)}
-body.g-on .feat div{background:rgba(7,12,110,.5);border-color:rgba(255,255,255,.16)}
-body.g-on .panel{background:linear-gradient(180deg,rgba(16,28,160,.74),rgba(7,12,104,.82));border-color:rgba(255,255,255,.24);box-shadow:0 30px 90px rgba(0,0,50,.6)}
-body.g-on .greet{background:linear-gradient(120deg,rgba(16,28,160,.72),rgba(7,12,104,.8));border-color:rgba(255,255,255,.2)}
-body.g-on .card{background:linear-gradient(180deg,rgba(16,28,160,.72),rgba(7,12,104,.82))}
-body.g-on .doc{background:rgba(6,10,92,.92)}
-body.g-on .item,body.g-on .stat{background:rgba(7,12,104,.8)}
+body.g-on .top{background:rgba(2,40,60,.55);border-bottom:1px solid rgba(255,255,255,.18)}
+body.g-on .feat div{background:rgba(2,46,68,.5);border-color:rgba(255,255,255,.16)}
+body.g-on .panel{background:linear-gradient(180deg,rgba(5,67,99,.74),rgba(2,44,64,.82));border-color:rgba(255,255,255,.24);box-shadow:0 30px 90px rgba(0,8,20,.7)}
+body.g-on .greet{background:linear-gradient(120deg,rgba(5,67,99,.72),rgba(2,44,64,.8));border-color:rgba(255,255,255,.2)}
+body.g-on .card{background:linear-gradient(180deg,rgba(5,67,99,.72),rgba(2,44,64,.82))}
+body.g-on .doc{background:rgba(2,39,57,.92)}
+body.g-on .item,body.g-on .stat{background:rgba(2,44,64,.8)}
 body.g-on .hero p{color:#cdd6ff}
-body.g-on .hero .slogan{background:rgba(6,10,96,.55);border-color:rgba(255,255,255,.4);color:#fff}
-body.g-on .social a{background:rgba(6,10,96,.5);border-color:rgba(255,255,255,.3);color:#fff}
-body.g-on .social a:hover{background:#fff;color:#0a12b0}
+body.g-on .hero .slogan{background:rgba(2,40,60,.55);border-color:rgba(255,255,255,.4);color:#fff}
+body.g-on .social a{background:rgba(2,40,60,.5);border-color:rgba(255,255,255,.3);color:#fff}
+body.g-on .social a:hover{background:#fff;color:#034a6d}
 body.g-on .banner,body.g-on .promo{background:linear-gradient(120deg,rgba(255,255,255,.1),rgba(111,240,180,.12));border-color:rgba(255,255,255,.28)}
 body.g-on .banner b{color:#fff}
-body.g-on .foot{position:relative;z-index:1;text-shadow:0 1px 10px rgba(0,0,60,.7)}
+body.g-on .foot{position:relative;z-index:1;text-shadow:0 1px 10px rgba(0,25,37,.7)}
 
 /* وضع الاستكشاف: تختفي المنصة وتبقى الكرة */
 #app,.foot,.math-bg,.demo-bar{transition:opacity .45s}
@@ -33,31 +33,31 @@ body.g-explore #g-layer canvas{cursor:grab;touch-action:none}
 body.g-explore #g-layer canvas:active{cursor:grabbing}
 body.g-explore .g-slogan{bottom:28px;pointer-events:none}
 body.g-explore .g-slogan b{font-size:clamp(1.2rem,3.4vw,2rem);animation:gGlow 3.2s ease-in-out infinite alternate}
-@keyframes gGlow{from{text-shadow:0 0 10px rgba(255,255,255,.2),0 2px 18px rgba(0,0,40,.7)}to{text-shadow:0 0 26px rgba(255,255,255,.75),0 2px 18px rgba(0,0,40,.7)}}
+@keyframes gGlow{from{text-shadow:0 0 10px rgba(255,255,255,.2),0 2px 18px rgba(0,8,20,.9)}to{text-shadow:0 0 26px rgba(255,255,255,.75),0 2px 18px rgba(0,8,20,.9)}}
 
 /* لوحة التحكم */
 #g-fab{position:fixed;left:16px;bottom:16px;z-index:60;width:50px;height:50px;border-radius:50%;border:1px solid rgba(255,255,255,.5);
-  background:rgba(8,14,120,.85);color:#fff;font-size:1.5rem;cursor:pointer;box-shadow:0 8px 28px rgba(0,0,60,.55);backdrop-filter:blur(8px);transition:.2s}
-#g-fab:hover{transform:scale(1.08);background:rgba(20,34,200,.95)}
+  background:rgba(2,50,74,.85);color:#fff;font-size:1.5rem;cursor:pointer;box-shadow:0 8px 28px rgba(0,25,37,.55);backdrop-filter:blur(8px);transition:.2s}
+#g-fab:hover{transform:scale(1.08);background:rgba(6,84,124,.95)}
 #g-panel{position:fixed;left:16px;bottom:78px;z-index:60;width:min(92vw,352px);max-height:74vh;overflow:auto;padding:16px 16px 12px;border-radius:20px;
-  background:rgba(7,12,104,.92);border:1px solid rgba(255,255,255,.28);color:#f3f6ff;box-shadow:0 24px 70px rgba(0,0,50,.65);backdrop-filter:blur(14px);direction:rtl;text-align:right}
+  background:rgba(2,44,64,.92);border:1px solid rgba(255,255,255,.28);color:#f3f6ff;box-shadow:0 24px 70px rgba(0,0,50,.65);backdrop-filter:blur(14px);direction:rtl;text-align:right}
 #g-panel[hidden]{display:none}
 #g-panel h4{margin:0 0 10px;font-size:1.02rem;color:#fff}
 #g-panel h5{margin:14px 0 8px;font-size:.92rem;color:#9dffd0}
 #g-panel h5 small{color:#b9c4ff;font-weight:400}
 #g-panel button{font:inherit;font-size:.86rem;font-weight:700;color:#e6ebff;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:5px 13px;cursor:pointer;transition:.15s}
 #g-panel button:hover{border-color:#9dffd0}
-#g-panel button.on{background:#6ff0b4;color:#05106a;border-color:transparent}
+#g-panel button.on{background:#6ff0b4;color:#022d42;border-color:transparent}
 .g-tg,.g-hubs{display:flex;flex-wrap:wrap;gap:7px}
 .g-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .g-rg{display:flex;align-items:center;gap:10px;margin:12px 0 0;font-size:.88rem;color:#cdd6ff}
 .g-rg input{flex:1;padding:0;accent-color:#6ff0b4;background:none;border:0}
-#g-panel .g-main{background:#fff;color:#0a12b0;border-color:transparent}
+#g-panel .g-main{background:#fff;color:#034a6d;border-color:transparent}
 .g-hint{margin:10px 0 0;font-size:.78rem;line-height:1.6;color:#b9c4ff}
 #g-back{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:70;font:inherit;font-weight:800;font-size:.95rem;padding:9px 22px;border-radius:999px;
-  border:1px solid rgba(255,255,255,.6);background:rgba(8,14,120,.88);color:#fff;cursor:pointer;backdrop-filter:blur(8px)}
+  border:1px solid rgba(255,255,255,.6);background:rgba(2,50,74,.88);color:#fff;cursor:pointer;backdrop-filter:blur(8px)}
 #g-back[hidden]{display:none}
-#g-back:hover{background:#fff;color:#0a12b0}
+#g-back:hover{background:#fff;color:#034a6d}
 @media(max-width:600px){#g-fab{left:12px;bottom:12px}#g-panel{left:8px;bottom:70px}}
 @media print{#g-layer,#g-fab,#g-panel,#g-back{display:none!important}}
 .greet-pw{margin:-6px 0 14px;color:#9dffd0;font-weight:700;font-size:.95rem}
@@ -65,11 +65,11 @@ body.g-explore .g-slogan b{font-size:clamp(1.2rem,3.4vw,2rem);animation:gGlow 3.
 body.g-on:not(.g-explore) #g-layer canvas{opacity:.66}
 #g-layer canvas{transition:opacity .45s}
 #g-cta{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);z-index:70;font:inherit;font-weight:800;font-size:1rem;padding:12px 26px;border-radius:999px;border:0;cursor:pointer;
-  background:linear-gradient(135deg,#ffe08a,#e8b84a);color:#0a1060;box-shadow:0 10px 34px rgba(255,200,80,.45);animation:gPulse 2s ease-in-out infinite}
+  background:linear-gradient(135deg,#ffe08a,#e8b84a);color:#03283c;box-shadow:0 10px 34px rgba(255,200,80,.45);animation:gPulse 2s ease-in-out infinite}
 #g-cta[hidden]{display:none}
 @keyframes gPulse{50%{box-shadow:0 10px 50px rgba(255,200,80,.85)}}
 #g-panel .g-hubs button:last-child{border-color:#ffd77a;color:#ffe08a}
-#g-panel .g-hubs button:last-child.on{background:#ffd77a;color:#05106a}
+#g-panel .g-hubs button:last-child.on{background:#ffd77a;color:#022d42}
 body.g-explore.g-ring .g-slogan{opacity:0}
 
 /* ===== داخل المنصة بعد الدخول: لون هادئ احترافي للتركيز والتنظيم ===== */
@@ -80,13 +80,13 @@ body.g-in{background:#09111f;
   --bg:#0a1224;--bg2:#0e1a33;--card:#121f3a;--card2:#16264a;--line:#243759;--mut:#9fb1d3;--text:#eef3ff;--green:#4fd1a1;--gold:#e8b84a}
 body.g-in .math-bg{display:none}
 body.g-in .top{background:rgba(10,18,36,.94);border-bottom:1px solid #243759}
-body.g-in .greet{background:linear-gradient(120deg,#16264a,#112042);border-color:#2a4070}
+body.g-in .greet{background:linear-gradient(120deg,#16264a,#112042);border-color:#0d2f45}
 body.g-in .card{background:#121f3a;border-color:#243759}
 body.g-in .card:hover{border-color:#e8b84a;box-shadow:0 14px 34px rgba(0,0,0,.45)}
 body.g-in .doc{background:#0e1a33;border-color:#243759}
 body.g-in .item,body.g-in .stat{background:#121f3a;border-color:#243759}
 body.g-in .promo,body.g-in .banner{background:linear-gradient(120deg,rgba(232,184,74,.12),rgba(79,209,161,.08));border-color:rgba(232,184,74,.35)}
-body.g-in .chip{background:#16264a;border-color:#2a4070}
+body.g-in .chip{background:#16264a;border-color:#0d2f45}
 body.g-in .tabs button.on,body.g-in .btn.grn{background:#4fd1a1}
 body.g-in .kinds button.on{background:#e8b84a}
 body.g-in input,body.g-in select,body.g-in textarea{background:#0b152b;border-color:#243759}

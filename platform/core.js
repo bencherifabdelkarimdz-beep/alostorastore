@@ -223,6 +223,8 @@ async function firebaseBackend() {
       } finally { await deleteApp(a2); }
     },
     revokeVip: (uid) => S.updateDoc(S.doc(db, 'users', uid), { vipTopics: [] }),
+    // فتح مجموعة مواضيع حصرية لتلميذ عن بعد من لوحة المشرف
+    setVipTopics: (uid, ids) => S.updateDoc(S.doc(db, 'users', uid), { vipTopics: S.arrayUnion(...ids) }),
     async syncVipIndex() {
       const all = (await S.getDocs(S.collection(db, 'topics'))).docs.map(topic);
       let n = 0;
@@ -333,6 +335,7 @@ function demoBackend() {
       const pr = data.users[uid].profile; pr.vipTopics = [...new Set([...(pr.vipTopics || []), ...ids])]; save();
     },
     async revokeVip(uid) { data.users[uid].profile.vipTopics = []; save(); },
+    async setVipTopics(uid, ids) { const p = data.users[uid].profile; p.vipTopics = [...new Set([...(p.vipTopics || []), ...ids])]; save(); },
     async syncVipIndex() { return 0; },
     async checkVip(code) { await wait(); if (code !== 'demo123') throw new Error('x'); },
     async listAllTopics() { await wait(); return sortT([...data.topics]); },
