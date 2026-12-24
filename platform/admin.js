@@ -75,15 +75,23 @@ function paneReq(pane) {
    <input id="fq" type="search" placeholder="بحث بالاسم أو البريد" value="${esc(A.fq)}"></div>
    <div class="list">${rows.length ? rows.map((u) => `<div class="item"><div class="grow"><b>${esc(u.name)} <span class="st ${u.status}">${STATUS[u.status]}</span></b>
      <small>${LEVELS[u.level] || ''} · ${STREAMS[u.stream] || ''} · <span dir="ltr">${esc(u.email)}</span>${u.phone ? ` · <span dir="ltr">${esc(u.phone)}</span>` : ''} · ${fmtDate(u.createdAt)}</small></div>
-     ${u.status !== 'approved' ? `<button class="btn sm grn" data-act="st" data-u="${u.uid}" data-s="approved">قبول</button>` : ''}
+     ${u.status !== 'approved' ? `<button class="btn sm grn" data-act="st" data-u="${u.uid}" data-s="approved">قبول</button><button class="btn sm grn" data-act="stall" data-u="${u.uid}">قبول وفتح كل الدورات</button>` : ''}
      ${u.status !== 'blocked' ? `<button class="btn sm red" data-act="st" data-u="${u.uid}" data-s="blocked">رفض</button>` : ''}
      ${u.status !== 'pending' ? `<button class="btn sm" data-act="st" data-u="${u.uid}" data-s="pending">إعادة للمراجعة</button>` : ''}
-     ${u.status === 'approved' ? Object.entries(COURSES).map(([k, v]) => ((u.courses || []).includes(k) ? `<button class="btn sm red" data-act="crs" data-u="${u.uid}" data-c="${k}" data-on="0">🔒 سحب ${esc(v)}</button>` : `<button class="btn sm grn" data-act="crs" data-u="${u.uid}" data-c="${k}" data-on="1">🔑 فتح ${esc(v)}</button>`)).join('') : ''}
+     ${u.status === 'approved' ? `<div class="crsrow">${Object.entries(COURSES).map(([k, v]) => { const on = (u.courses || []).includes(k); return `<button class="cchip ${on ? 'on' : ''}" data-act="crs" data-u="${u.uid}" data-c="${k}" data-on="${on ? 0 : 1}" title="${on ? 'اضغط لسحب' : 'اضغط لفتح'} ${esc(v)}">${on ? '✓' : '🔒'} ${esc(v.replace('دورة ', '').replace(' الحصرية', ''))}</button>`; }).join('')}${Object.keys(COURSES).every((k) => (u.courses || []).includes(k)) ? '' : `<button class="btn sm grn" data-act="all" data-u="${u.uid}">🔑 فتح كل الدورات</button>`}</div>` : ''}
      ${u.deviceId ? `<button class="btn sm" data-act="dev" data-u="${u.uid}">📱 مرتبط بجهاز — تفريغ الجهاز</button>` : (u.status === 'approved' ? '<small>📱 لم يدخل بعد</small>' : '')}
      ${(u.vipTopics || []).length ? `<button class="btn sm red" data-act="vipg" data-u="${u.uid}">🔒 سحب كل الحصريات (${u.vipTopics.length})</button>` : ''}</div>`).join('') : '<div class="empty">لا يوجد تلاميذ في هذه القائمة.</div>'}</div>`;
   pane.querySelector('#fs').addEventListener('change', (e) => { A.fStatus = e.target.value; viewMain(); });
   const fq = pane.querySelector('#fq');
   fq.addEventListener('input', () => { A.fq = fq.value; const p = fq.selectionStart; paneReq(pane); const n = pane.querySelector('#fq'); n.focus(); n.setSelectionRange(p, p); });
+  pane.querySelectorAll('[data-act=all],[data-act=stall]').forEach((b) => b.addEventListener('click', async () => {
+    try {
+      if (b.dataset.act === 'stall') await backend.setStatus(b.dataset.u, 'approved');
+      for (const c of Object.keys(COURSES)) await backend.setCourse(b.dataset.u, c, true);
+      try { await backend.notify(b.dataset.u, 'فتح لك الأستاذ كل الدورات الحصرية 🎉'); } catch (e) { /* الإشعارات */ }
+      await loadUsers(); toast('تم: قبول وفتح كل الدورات'); viewMain();
+    } catch (e) { toast(arErr(e), 'err'); }
+  }));
   pane.querySelectorAll('[data-act=crs]').forEach((b) => b.addEventListener('click', async () => {
     const on = b.dataset.on === '1', c = b.dataset.c;
     try {
@@ -139,7 +147,7 @@ function paneTop(pane) {
 function paneSvc(pane) {
   const T = { zoom: 'حصة زوم', books: 'نسخة من المؤلفات', plan: 'خطة عمل' };
   const rs = A.reqs || [];
-  pane.innerHTML = `<div class="list">${rs.length ? rs.map((r) => `<div class="item"><div class="grow"><b>${esc(r.name)} · ${esc(T[r.type] || r.type)}</b><small>${esc(r.message)}</small><small dir="ltr" style="text-align:right">${esc(r.phone || '')} · ${esc(r.email || '')}</small></div>
+  pane.innerHTML = `<div class="list">${rs.length ? rs.map((r) => `<div class="item"><div class="grow"><b>${esc(r.name)} · ${T[r.type] || r.type}</b><small>${esc(r.message)}</small><small dir="ltr" style="text-align:right">${esc(r.phone || '')} · ${esc(r.email || '')}</small></div>
     <span class="st ${r.status === 'done' ? 'approved' : 'pending'}">${r.status === 'done' ? 'تمت' : 'جديد'}</span>
     ${r.status === 'done' ? '' : `<button class="btn sm grn" data-id="${r.id}">تمّت المعالجة</button>`}</div>`).join('') : '<div class="empty">لا طلبات خدمات بعد.</div>'}</div>`;
   pane.querySelectorAll('button[data-id]').forEach((b) => b.addEventListener('click', async () => { await backend.setRequestStatus(b.dataset.id, 'done'); await loadReqs(); viewMain(); }));

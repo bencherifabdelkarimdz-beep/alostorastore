@@ -274,3 +274,6 @@ html,body{overflow-x:hidden;max-width:100%}.doc{overflow-wrap:anywhere}
 .disc>div{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
 .disc h3{margin:0 0 6px}.disc .remind{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
 @media(max-width:700px){.disc{grid-template-columns:1fr}}
+.crsrow{display:flex;gap:6px;flex-wrap:wrap;width:100%;align-items:center}
+.cchip{border:1px solid var(--line);background:transparent;color:var(--mut);border-radius:999px;padding:4px 12px;font:inherit;font-size:.82rem;cursor:pointer}
+.cchip.on{background:rgba(79,209,161,.16);border-color:#4fd1a1;color:#4fd1a1;font-weight:700}
