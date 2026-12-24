@@ -110,8 +110,9 @@ export function toast(msg, kind) {
   d.className = 'toast ' + (kind || '');
   d.textContent = msg;
   box.appendChild(d);
-  setTimeout(() => d.classList.add('out'), 3200);
-  setTimeout(() => d.remove(), 3700);
+  const life = kind === 'ok' ? 5200 : 3200;
+  setTimeout(() => d.classList.add('out'), life);
+  setTimeout(() => d.remove(), life + 500);
 }
 
 const AUTH_ERRORS = {
@@ -139,7 +140,7 @@ async function firebaseBackend() {
   const ms = (v) => (v && v.toMillis ? v.toMillis() : v || 0);
   const prof = (d) => (d.exists() ? { uid: d.id, ...d.data(), createdAt: ms(d.data().createdAt) } : null);
   const topic = (d) => ({ id: d.id, ...d.data(), createdAt: ms(d.data().createdAt), updatedAt: ms(d.data().updatedAt) });
-  const sortT = (a) => a.sort((x, y) => (y.order || 0) - (x.order || 0) || y.createdAt - x.createdAt);
+  const sortT = (a) => a.sort((x, y) => ((y.stampAt || y.createdAt || 0) - (x.stampAt || x.createdAt || 0)) || ((y.order || 0) - (x.order || 0)));
   // فهرس خفيف (عنوان فقط) للمواضيع الحصرية ليرى التلميذ أنّها موجودة ومقفلة دون محتواها
   const mirror = async (id, t) => {
     const ref = S.doc(db, 'vipIndex', id);
@@ -273,7 +274,7 @@ function demoBackend() {
   const emit = () => listeners.forEach((cb) => cb(data.session ? { uid: data.session, email: data.users[data.session].email } : null));
   const wait = () => new Promise((r) => setTimeout(r, 120));
   const prof = (uid) => (data.users[uid] ? { uid, email: data.users[uid].email, ...data.users[uid].profile } : null);
-  const sortT = (a) => a.sort((x, y) => (y.order || 0) - (x.order || 0) || y.createdAt - x.createdAt);
+  const sortT = (a) => a.sort((x, y) => ((y.stampAt || y.createdAt || 0) - (x.stampAt || x.createdAt || 0)) || ((y.order || 0) - (x.order || 0)));
   return {
     mode: 'demo',
     onAuth(cb) { listeners.push(cb); setTimeout(() => cb(data.session ? { uid: data.session, email: data.users[data.session].email } : null), 0); },

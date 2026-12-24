@@ -64,6 +64,15 @@ const IC = {
 };
 const ic = (n, s = 18) => `<svg class="ic" viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
 const STAMP = '<span class="stamp">حصريات الأسطورة</span>';
+/* ختم تاريخ النشر بالأحمر: يُؤخذ من createdAt (لا يتغيّر عند تعديل الموضوع) فيبقى تاريخ الختم الأصلي */
+function fmtPub(t) {
+  const v = (t && (t.stampAt || t.createdAt)) || 0;
+  if (!v) return '';
+  const d = new Date(v), p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}/${p(d.getMonth() + 1)}/${p(d.getDate())} · ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+const dateStamp = (t) => { const s = fmtPub(t); return s ? `<span class="dstamp"><i>نُشر</i><bdi dir="ltr">${s}</bdi></span>` : ''; };
+const dateStampWm = (t) => { const s = fmtPub(t); return s ? `<div class="dstamp-wm" aria-hidden="true"><span class="dstamp"><i>نُشر</i><bdi dir="ltr">${s}</bdi></span></div>` : ''; };
 /* ترتيب الرياضيات بالتدريج: أول صفحتين فورًا والبقية قبل وصولها للشاشة */
 function lazyTypeset(doc) {
   if (!doc) return;
@@ -94,8 +103,9 @@ function paperHtml(html, t) {
   if (!idx.length) parts = [html];
   else { parts = []; idx.forEach((s, i) => parts.push(html.slice(i ? s : 0, idx[i + 1] ?? html.length))); }
   const n = parts.length;
+  const ds = dateStamp(t), dsWm = dateStampWm(t);
   const head = `<div class="sh-head"><img src="logo-h.png" alt="الأسطورة" decoding="async">${vip ? STAMP : ''}</div>`;
-  return parts.map((p, i) => `<section class="sheet">${head}${i === 0 ? `<h2 class="sh-title">${esc(t.title)}</h2>` : ''}<div class="sh-body">${p.replace(/<h[345]>\s*(التمرين\s*\d+)\s*(?:—|-)?\s*([\s\S]*?)<\/h[345]>/, (x, a, b) => '<div class="exh"><span class="exn">' + a + '</span><span class="exs">' + b + '</span></div>')}</div>${vip ? `<div class="sh-sign">${STAMP}<img src="logo-h.png" alt="الأسطورة" decoding="async"><span>الأسطورة مر من هنا</span></div>` : ''}
+  return parts.map((p, i) => `<section class="sheet">${head}${dsWm}${i === 0 ? `<h2 class="sh-title">${esc(t.title)}</h2>${ds ? `<div class="sh-stampline">${ds}</div>` : ''}` : ''}<div class="sh-body">${p.replace(/<h[345]>\s*(التمرين\s*\d+)\s*(?:—|-)?\s*([\s\S]*?)<\/h[345]>/, (x, a, b) => '<div class="exh"><span class="exn">' + a + '</span><span class="exs">' + b + '</span></div>')}</div>${vip ? `<div class="sh-sign">${STAMP}<img src="logo-h.png" alt="الأسطورة" decoding="async"><span>الأسطورة مر من هنا</span></div>` : ''}
     <div class="sh-foot"><span>الأستاذ بن شريف عبد الكريم · Alostoramath</span><span>صفحة <bdi dir="ltr">${i + 1} / ${n}</bdi></span></div></section>`).join('');
 }
 function withLogos(html, vip) {
@@ -360,11 +370,11 @@ function pdfDialog(t) {
 }
 // الفتح لا يتم على جهاز التلميذ. التلميذ يرسل طلبًا، والأستاذ يفتح من لوحته بحسابه.
 async function reqCourse() {
-  try { await backend.createRequest({ uid: S.user.uid, name: S.profile.name, email: S.user.email, phone: S.profile.phone || '', type: 'course', message: 'أرجو فتح دورة الدوال الحصرية لحسابي' }); toast('أُرسل طلبك للأستاذ'); }
+  try { await backend.createRequest({ uid: S.user.uid, name: S.profile.name, email: S.user.email, phone: S.profile.phone || '', type: 'course', message: 'أرجو فتح دورة الدوال الحصرية لحسابي' }); toast('✅ تم إرسال طلبك بنجاح — بعد قبوله من الأستاذ سيصلك إشعار ويُفتح لك الموضوع', 'ok'); }
   catch (e) { toast(arErr(e), 'err'); }
 }
 async function reqVip() {
-  try { await backend.createRequest({ uid: S.user.uid, name: S.profile.name, email: S.user.email, phone: S.profile.phone || '', type: 'vip', message: 'أرجو فتح المواضيع الحصرية لحسابي' }); toast('أُرسل طلبك للأستاذ'); }
+  try { await backend.createRequest({ uid: S.user.uid, name: S.profile.name, email: S.user.email, phone: S.profile.phone || '', type: 'vip', message: 'أرجو فتح المواضيع الحصرية لحسابي' }); toast('✅ تم إرسال طلبك بنجاح — بعد قبوله من الأستاذ سيصلك إشعار ويُفتح لك الموضوع', 'ok'); }
   catch (e) { toast(arErr(e), 'err'); }
 }
 
@@ -497,7 +507,7 @@ function viewTopic(id) {
   <main class="wrap">
    <div class="vh"><a class="btn sm noprint" href="#/">${ic('back', 16)} كل المواضيع</a>
      <div style="margin-top:14px"><span class="tag ${t.kind}">${KINDS[t.kind] || ''}</span> <span class="meta chip">${[t.year, TERMS[t.term || '']].filter((x) => x && x !== 'غير محدد').join(' · ') || LEVELS[t.level]}</span></div>
-     <h1>${esc(t.title)}</h1>${t.access === 'vip' ? STAMP : ''}</div>
+     <h1>${esc(t.title)}</h1><div class="titlestamp">${t.access === 'vip' ? STAMP : ''}${dateStamp(t)}</div></div>
    <div class="vtabs"><button class="btn ${showSol ? '' : 'on'}" data-act="tab" data-t="st">${ic('file')} نص الموضوع</button>
      <button class="btn ${showSol ? 'on' : ''}" data-act="tab" data-t="sol">${ic('book')} الحل المفصّل ${unlocked ? '' : ic('lock', 15)}</button>
      <span class="sp"></span>
@@ -582,7 +592,7 @@ async function viewServices() {
   root.querySelectorAll('form[data-type]').forEach((f) => f.addEventListener('submit', async (e) => {
     e.preventDefault();
     const d = Object.fromEntries(new FormData(f)); const btn = f.querySelector('button'); btn.disabled = true;
-    try { await backend.createRequest({ uid: S.user.uid, name: p.name, email: S.user.email, phone: (d.phone || '').trim(), type: f.dataset.type, message: d.message.trim() }); toast('وصل طلبك للأستاذ ✓'); viewServices(); }
+    try { await backend.createRequest({ uid: S.user.uid, name: p.name, email: S.user.email, phone: (d.phone || '').trim(), type: f.dataset.type, message: d.message.trim() }); toast('✅ تم إرسال طلبك بنجاح — بعد قبوله من الأستاذ سيصلك إشعار ويُفتح لك الموضوع', 'ok'); viewServices(); }
     catch (er) { toast(arErr(er), 'err'); btn.disabled = false; }
   }));
   try {
