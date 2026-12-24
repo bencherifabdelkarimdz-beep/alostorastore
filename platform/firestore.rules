@@ -43,11 +43,9 @@ service cloud.firestore {
         // قفل الجهاز: التلميذ المقبول يربط حسابه بجهازه مرة واحدة فقط (والمشرف يفرّغه)
         || (signedIn() && request.auth.uid == uid && resource.data.status == 'approved'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deviceId'])
-        && resource.data.get('deviceId', '') == '')
-        // حساب المنح (كلمة سره هي رمز الحصريات): يضيف معرّفات مواضيع إلى vipTopics فقط ولا يحذف منها
-        || (signedIn() && request.auth.token.email == 'vip@alostora.dz'
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['vipTopics'])
-        && request.resource.data.vipTopics.hasAll(resource.data.get('vipTopics', [])));
+        && resource.data.get('deviceId', '') == '');
+      // فتح الدورات والحصريات (courses / vipTopics) لا يتم إلا من حساب المشرف عبر لوحة المشرف.
+      // أُزيل مسار حساب المنح المشترك لأنّ رمزه كان يُتداول بين التلاميذ ويسمح بفتح كل الحصريات ذاتيًّا.
       allow delete: if isAdmin();
     }
 

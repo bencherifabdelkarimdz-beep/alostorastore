@@ -203,25 +203,10 @@ async function firebaseBackend() {
     },
     markRead: (id) => S.updateDoc(S.doc(db, 'notifications', id), { read: true }),
     // الأستاذ يدخل رمزه السري على جهاز التلميذ: يُفتح حسابه مؤقتًا في تطبيق ثانوي ويُمنح التلميذ الدورة، ولا يُحفظ الرمز
-    async grantCourse(uid, adminEmail, pin, on = true, course = 'functions') {
-      const a2 = initializeApp(CONFIG, 'grant' + Date.now());
-      try {
-        const au = A.getAuth(a2);
-        await A.signInWithEmailAndPassword(au, adminEmail, pin);
-        await S.updateDoc(S.doc(S.getFirestore(a2), 'users', uid), { courses: on ? S.arrayUnion(course) : S.arrayRemove(course) });
-        await A.signOut(au);
-      } finally { await deleteApp(a2); }
-    },
+    // المنح (الدورات) يتم من لوحة المشرف فقط عبر setCourse بحساب المشرف المسجَّل.
     // الأستاذ يكتب الرمز فقط على جهاز التلميذ؛ الرمز هو كلمة سر حساب المنح في Firebase ولا يُخزَّن في الموقع
-    async grantTopics(uid, code, ids) {
-      const a2 = initializeApp(CONFIG, 'vip' + Date.now());
-      try {
-        const au = A.getAuth(a2);
-        await A.signInWithEmailAndPassword(au, VIP_EMAIL, code);
-        await S.updateDoc(S.doc(S.getFirestore(a2), 'users', uid), { vipTopics: S.arrayUnion(...ids) });
-        await A.signOut(au);
-      } finally { await deleteApp(a2); }
-    },
+    // المنح (الحصريات) يتم من لوحة المشرف فقط عبر setVipTopics بحساب المشرف المسجَّل.
+    // أُزيلت grantCourse و grantTopics: كانتا تسجّلان الدخول بكلمة سر تُكتب على جهاز التلميذ.
     revokeVip: (uid) => S.updateDoc(S.doc(db, 'users', uid), { vipTopics: [] }),
     // فتح مجموعة مواضيع حصرية لتلميذ عن بعد من لوحة المشرف
     setVipTopics: (uid, ids) => S.updateDoc(S.doc(db, 'users', uid), { vipTopics: S.arrayUnion(...ids) }),
@@ -324,16 +309,6 @@ function demoBackend() {
     async notify(uid, text) { const a = JSON.parse(localStorage.getItem('alo_nt') || '[]'); a.push({ id: 'n' + Date.now(), uid, text, read: false, createdAt: Date.now() }); localStorage.setItem('alo_nt', JSON.stringify(a)); },
     async myNotifications(uid) { return JSON.parse(localStorage.getItem('alo_nt') || '[]').filter((n) => n.uid === uid).sort((a, b) => b.createdAt - a.createdAt); },
     async markRead(id) { const a = JSON.parse(localStorage.getItem('alo_nt') || '[]'); a.forEach((n) => { if (n.id === id) n.read = true; }); localStorage.setItem('alo_nt', JSON.stringify(a)); },
-    async grantCourse(uid, email, pin, on = true, course = 'functions') {
-      await wait();
-      if (pin !== 'demo123') throw new Error('الرمز السري غير صحيح');
-      const pr = data.users[uid].profile; const s = new Set(pr.courses || []); on ? s.add(course) : s.delete(course); pr.courses = [...s]; save();
-    },
-    async grantTopics(uid, code, ids) {
-      await wait();
-      if (code !== 'demo123') throw new Error('الرمز غير صحيح');
-      const pr = data.users[uid].profile; pr.vipTopics = [...new Set([...(pr.vipTopics || []), ...ids])]; save();
-    },
     async revokeVip(uid) { data.users[uid].profile.vipTopics = []; save(); },
     async setVipTopics(uid, ids) { const p = data.users[uid].profile; p.vipTopics = [...new Set([...(p.vipTopics || []), ...ids])]; save(); },
     async syncVipIndex() { return 0; },

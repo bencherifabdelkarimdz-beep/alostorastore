@@ -311,41 +311,14 @@ function courseBanner(p) {
   const ok = own.length ? `<div class="promo" style="border-color:var(--green)"><div><b>${ic('check')} دوراتك المفتوحة</b><span>${own.map((c) => esc(COURSES[c])).join(' · ')} — مواضيعها الحصرية تظهر في القائمة أدناه.</span></div></div>` : '';
   if (!rest.length) return ok;
   return ok + `<div class="promo"><div><b>${ic('lock')} دورات حصرية</b><span>${rest.map((c) => esc(COURSES[c])).join(' · ')}. اطلب الفتح من الأستاذ، أو ادعُه ليفتحها بحضورك.</span></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" style="width:auto;margin:0" data-act="reqcourse">اطلب الفتح</button><button class="btn pri" style="width:auto;margin:0" data-act="pin">${ic('key', 16)} الأستاذ حاضر</button></div></div>`;
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" style="width:auto;margin:0" data-act="reqcourse">اطلب الفتح من الأستاذ</button></div></div>`;
 }
 const lockedVip = () => (S.topics || []).filter((t) => t.access === 'vip' && t.locked);
 function vipBanner() {
   const L = lockedVip(), tot = (S.topics || []).filter((t) => t.access === 'vip').length;
   if (!tot) return '';
-  return `<div class="promo vipb"><div>${STAMP}<span>${tot - L.length ? `مفتوح لك ${tot - L.length} من ${tot}. ` : ''}${L.length ? 'الباقي مقفل: يفتحه الأستاذ حضوريًّا بإدخال الرمز على هاتفك.' : 'كل الحصريات مفتوحة لحسابك.'}</span></div>
-    ${L.length ? `<button class="btn pri" style="width:auto;margin:0" data-act="vip">${ic('lock', 16)} الأستاذ يفتح المواضيع</button>` : ''}</div>`;
-}
-function vipDialog(pre) {
-  const L = lockedVip(); if (!L.length) { toast('لا توجد مواضيع مقفلة', 'ok'); return; }
-  const pick = typeof pre === 'string' ? pre : '';
-  const d = document.createElement('div');
-  d.style.cssText = 'position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:16px';
-  d.innerHTML = `<form class="panel" style="max-width:420px;width:100%;max-height:92vh;overflow:auto"><h3 style="margin-top:0">${STAMP}</h3>
-   <p style="font-size:.9em">الأستاذ يختار المواضيع التي حضرها التلميذ ويُدخل الرمز بنفسه. لا يُحفظ الرمز في الجهاز.</p>
-   <label style="display:flex;gap:8px;align-items:center;font-weight:800;margin-top:8px"><input type="checkbox" id="vall" style="width:auto;margin:0"> <span>تحديد كل المواضيع المقفلة (${L.length})</span></label>
-   <div style="display:grid;gap:6px;margin:10px 0">${L.map((t) => `<label style="display:flex;gap:8px;align-items:center;font-size:.92em"><input type="checkbox" name="t" value="${esc(t.id)}" ${t.id === pick ? 'checked' : ''} style="width:auto;margin:0"> <span>${esc(t.title)}</span></label>`).join('')}</div>
-   <input name="p" type="password" dir="ltr" autocomplete="off" placeholder="كلمة السر" required>
-   <div style="display:flex;gap:8px;margin-top:14px"><button class="btn pri" type="submit">فتح المحدد</button><button class="btn" type="button" data-x>إلغاء</button></div></form>`;
-  document.body.appendChild(d);
-  d.querySelector('#vall').addEventListener('change', (e) => d.querySelectorAll('input[name=t]').forEach((x) => { x.checked = e.target.checked; }));
-  d.querySelector('input[name=p]').focus();
-  d.querySelector('[data-x]').onclick = () => d.remove();
-  d.querySelector('form').addEventListener('submit', async (ev) => {
-    ev.preventDefault();
-    const fd = new FormData(ev.target), ids = fd.getAll('t');
-    if (!ids.length) { toast('اختر موضوعًا واحدًا على الأقل', 'err'); return; }
-    const btn = ev.target.querySelector('.pri'); btn.disabled = true;
-    try {
-      if (S.profile.preview) { await backend.checkVip(fd.get('p')); S.profile.vipTopics = [...new Set([...(S.profile.vipTopics || []), ...ids])]; d.remove(); S.topics = null; toast('معاينة: فُتح ' + ids.length + ' موضوع'); render(); return; }
-      await backend.grantTopics(S.user.uid, fd.get('p'), ids);
-      d.remove(); S.topics = null; S.profile = await backend.getProfile(S.user.uid); toast('تم فتح ' + ids.length + ' موضوع 🎉'); render();
-    } catch (e) { btn.disabled = false; toast('كلمة السر غير صحيحة', 'err'); }
-  });
+  return `<div class="promo vipb"><div>${STAMP}<span>${tot - L.length ? `مفتوح لك ${tot - L.length} من ${tot}. ` : ''}${L.length ? 'الباقي مقفل: يفتحه لك الأستاذ من لوحته بعد حضورك الحصة.' : 'كل الحصريات مفتوحة لحسابك.'}</span></div>
+    ${L.length ? `<button class="btn pri" style="width:auto;margin:0" data-act="reqvip">${ic('lock', 16)} اطلب فتح الحصريات</button>` : ''}</div>`;
 }
 function loadScript(src) {
   return new Promise((ok, no) => { if (document.querySelector(`script[src="${src}"]`)) return ok(); const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
@@ -385,30 +358,13 @@ function pdfDialog(t) {
     } catch (e) { btn.disabled = false; pg.textContent = ''; toast('تعذّر إنشاء الملف، أعد المحاولة', 'err'); }
   });
 }
-function pinDialog() {
-  const em = localStorage.getItem('alo_adm_email') || '';
-  const d = document.createElement('div');
-  d.style.cssText = 'position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px';
-  d.innerHTML = `<form class="panel" style="max-width:380px;width:100%"><h3 style="margin-top:0;color:var(--gold)">🔑 رمز الأستاذ السري</h3>
-   <p style="font-size:.9em">يُدخله الأستاذ بنفسه لفتح ${COURSES.functions} لهذا التلميذ. لا يُحفظ الرمز في الجهاز.</p>
-   <label>الدورة</label><select name="c">${Object.entries(COURSES).filter(([k]) => !(S.profile.courses || []).includes(k)).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select>
-   <label>بريد الأستاذ</label><input name="e" type="email" dir="ltr" value="${esc(em)}" required>
-   <label>الرمز السري</label><input name="p" type="password" dir="ltr" autocomplete="off" required>
-   <div style="display:flex;gap:8px;margin-top:14px"><button class="btn pri" type="submit">فتح الدورة</button><button class="btn" type="button" data-x>إلغاء</button></div></form>`;
-  document.body.appendChild(d);
-  d.querySelector('[data-x]').onclick = () => d.remove();
-  d.querySelector('form').addEventListener('submit', async (ev) => {
-    ev.preventDefault();
-    const f = new FormData(ev.target), btn = ev.target.querySelector('.pri'); btn.disabled = true;
-    try {
-      await backend.grantCourse(S.user.uid, f.get('e').trim(), f.get('p'), true, f.get('c'));
-      localStorage.setItem('alo_adm_email', f.get('e').trim());
-      d.remove(); S.topics = null; S.profile = await backend.getProfile(S.user.uid); toast('تم فتح الدورة 🎉'); render();
-    } catch (e) { btn.disabled = false; toast('الرمز أو البريد غير صحيح', 'err'); }
-  });
-}
+// الفتح لا يتم على جهاز التلميذ. التلميذ يرسل طلبًا، والأستاذ يفتح من لوحته بحسابه.
 async function reqCourse() {
   try { await backend.createRequest({ uid: S.user.uid, name: S.profile.name, email: S.user.email, phone: S.profile.phone || '', type: 'course', message: 'أرجو فتح دورة الدوال الحصرية لحسابي' }); toast('أُرسل طلبك للأستاذ'); }
+  catch (e) { toast(arErr(e), 'err'); }
+}
+async function reqVip() {
+  try { await backend.createRequest({ uid: S.user.uid, name: S.profile.name, email: S.user.email, phone: S.profile.phone || '', type: 'vip', message: 'أرجو فتح المواضيع الحصرية لحسابي' }); toast('أُرسل طلبك للأستاذ'); }
   catch (e) { toast(arErr(e), 'err'); }
 }
 
@@ -508,7 +464,7 @@ function viewDash() {
    }</div>
   </main>${footer()}`;
   armReminders();
-  acts({ remind: toggleRemind, vip: () => vipDialog(), pin: pinDialog, reqcourse: reqCourse, logout: doLogout, install: () => installEv ? installEv.prompt() : (isIos() ? toast('اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية»') : toast('افتح قائمة Chrome ⋮ ثم اختر «تثبيت التطبيق»')), kind: (el) => { S.kind = el.dataset.k; viewDash(); }, term: (el) => { S.term = el.dataset.k; viewDash(); }, sec: (el) => { S.sec = el.dataset.k; S.kind = 'all'; viewDash(); } });
+  acts({ remind: toggleRemind, reqvip: reqVip, reqcourse: reqCourse, logout: doLogout, install: () => installEv ? installEv.prompt() : (isIos() ? toast('اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية»') : toast('افتح قائمة Chrome ⋮ ثم اختر «تثبيت التطبيق»')), kind: (el) => { S.kind = el.dataset.k; viewDash(); }, term: (el) => { S.term = el.dataset.k; viewDash(); }, sec: (el) => { S.sec = el.dataset.k; S.kind = 'all'; viewDash(); } });
   const qi = root.querySelector('#q');
   qi.addEventListener('input', () => { S.q = qi.value; const pos = qi.selectionStart; viewDash(); const n = root.querySelector('#q'); n.focus(); n.setSelectionRange(pos, pos); });
 }
@@ -526,10 +482,10 @@ function viewTopic(id) {
      <div class="panel" style="max-width:520px;margin:24px auto;text-align:center">
       <div style="font-size:2.4em;line-height:1">${ic('lock', 44)}</div>
       <h3>هذا الموضوع مقفل</h3>
-      <p>يُفتح لك بعد حضورك الحصة مع الأستاذ. هو من يُدخل الرمز بنفسه على هاتفك.</p>
-      <button class="btn pri" style="width:auto" data-act="vipone" data-id="${esc(t.id)}">${ic('key', 16)} الأستاذ يُدخل الرمز</button>
+      <p>يُفتح لك من الأستاذ بعد حضورك الحصة. يفتحه من لوحته مباشرةً.</p>
+      <button class="btn pri" style="width:auto" data-act="reqvip">${ic('key', 16)} اطلب الفتح من الأستاذ</button>
      </div></main>${footer()}`;
-    acts({ vipone: (el) => vipDialog(el.dataset.id), logout: doLogout });
+    acts({ reqvip: reqVip, logout: doLogout });
     return;
   }
   const showSol = S.vtab === 'sol';
