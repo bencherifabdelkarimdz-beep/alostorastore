@@ -455,7 +455,7 @@ function viewDash() {
    <div class="toplogo"><img class="logo-badge" src="logo-h.png" alt="Alostoramath — الأستاذ بن شريف عبد الكريم"></div>
    <section class="greet">
      <div class="ring" style="--p:${pct}"><span>${pct}%</span></div>
-     <div><h2>أهلًا ${esc(p.name.split(' ')[0])} 👋</h2>
+     <div><h2>السلام عليكم، هنيئًا لك أول خطوات النجاح</h2><p class="bism">بسم الله بدأنا ....</p>
        <p><span class="chip gold">${LEVELS[p.level] || ''}</span> <span class="chip gold">${STREAMS[p.stream] || ''}</span></p>
        <div class="gstats"><span class="chip">🔥 ${st.streak || 1} يوم متتالٍ</span><span class="chip">⭐ ${xp} نقطة</span><span class="chip">🏅 المستوى ${Math.floor(xp / 100) + 1}</span></div>
        <p>${S.topics ? `أنجزتَ ${all.filter((t) => done.has(t.id)).length} من ${all.length} موضوعًا` : 'جارٍ تحميل مواضيعك…'}</p></div>
