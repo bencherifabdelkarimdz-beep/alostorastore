@@ -54,8 +54,8 @@ async function render() {
 function viewLogin() {
   root.innerHTML = `${demoBar()}${header('')}<main class="wrap"><div class="state" style="margin-top:8vh"><div class="big">🛡️</div><h2>دخول المشرف</h2>
   <form id="f" class="panel" style="text-align:right">
-   <label>البريد الإلكتروني</label><input name="email" type="email" required dir="ltr" style="text-align:right" value="${demo ? 'admin@demo.dz' : ''}">
-   <label>كلمة السر</label><input name="password" type="password" required dir="ltr" style="text-align:right" value="${demo ? 'demo123' : ''}">
+   <label>البريد الإلكتروني</label><input name="email" type="email" autocomplete="username" required dir="ltr" style="text-align:right" value="${demo ? 'admin@demo.dz' : ''}">
+   <label>كلمة السر</label><input name="password" type="password" autocomplete="current-password" required dir="ltr" style="text-align:right" value="${demo ? 'demo123' : ''}">
    ${A.err ? `<div class="err">${esc(A.err)}</div>` : ''}<button class="btn pri">ادخل</button></form></div></main>`;
   root.querySelector('#f').addEventListener('submit', async (e) => {
     e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); A.err = '';
