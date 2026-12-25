@@ -306,3 +306,4 @@ html,body{overflow-x:hidden;max-width:100%}.doc{overflow-wrap:anywhere}
 .gold,.card .meta.gold,.item small .gold{color:var(--gold);font-weight:800}.item small .gold{display:inline}
 .chip.gold{border-color:rgba(232,184,74,.45)}
 @media print{.gold,.chip.gold{color:#000}}
+.greet h2{line-height:1.6}.greet .bism{color:var(--gold);font-weight:800;font-size:1.15rem;margin:0 0 10px}
