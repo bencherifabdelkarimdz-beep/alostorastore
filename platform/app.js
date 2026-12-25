@@ -1,4 +1,4 @@
-import { backend, STREAMS, LEVELS, KINDS, TERMS, LINKS, REQ_TYPES, COURSES, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate } from './core.js';
+import { backend, STREAMS, LEVELS, KINDS, TERMS, LINKS, REQ_TYPES, COURSES, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, TRIAL_DAYS } from './core.js';
 
 const root = document.getElementById('app');
 const S = { user: null, profile: null, topics: null, kind: 'all', term: 'all', sec: 'topics', q: '', tab: 'in', ready: false, vtab: 'st', shown: {}, busy: false, err: '', loadingTopics: false, zoom: 1 };
@@ -186,6 +186,7 @@ async function render() {
     S.loadingTopics = false;
   }
   if (h === '#/services') return viewServices();
+  if (h === '#/subscribe') return viewSubscribe();
   const m = h.match(/^#\/topic\/(.+)$/);
   if (m && S.topics) return viewTopic(decodeURIComponent(m[1]));
   viewDash();
@@ -460,6 +461,7 @@ function viewDash() {
        <div class="gstats"><span class="chip">🔥 ${st.streak || 1} يوم متتالٍ</span><span class="chip">⭐ ${xp} نقطة</span><span class="chip">🏅 المستوى ${Math.floor(xp / 100) + 1}</span></div>
        <p>${S.topics ? `أنجزتَ ${all.filter((t) => done.has(t.id)).length} من ${all.length} موضوعًا` : 'جارٍ تحميل مواضيعك…'}</p></div>
    </section>
+   ${subBanner(p)}
    ${honorBoard()}${disciplineBlock()}
    ${installCard()}
    ${lastT ? `<a class="continue" href="#/topic/${encodeURIComponent(lastT.id)}"><span>تابع من حيث توقفت</span><b>${esc(lastT.title)}</b></a>` : ''}
@@ -483,6 +485,59 @@ function viewDash() {
   qi.addEventListener('input', () => { S.q = qi.value; const pos = qi.selectionStart; viewDash(); const n = root.querySelector('#q'); n.focus(); n.setSelectionRange(pos, pos); });
 }
 
+/* ---------- الاشتراك ---------- */
+function subBanner(p) {
+  if (!p || p.preview) return '';
+  const s = subInfo(p);
+  if (s.paid) return `<a class="subbar ok" href="#/subscribe"><span>✅ اشتراكك مفعّل — حتى ${fmtDate(s.until)}</span><b>${s.daysLeft} يومًا متبقية</b></a>`;
+  if (s.trial) return `<a class="subbar trial" href="#/subscribe"><span>🎁 فترة تجريبية مجانية — متبقٍّ ${s.daysLeft} يومًا</span><b>فعّل اشتراكك</b></a>`;
+  return `<a class="subbar exp" href="#/subscribe"><span>⛔ انتهت فترتك التجريبية — المحتوى مقفل</span><b>فعّل الآن</b></a>`;
+}
+function subWall(ctx) {
+  const s = subInfo(S.profile);
+  const head = s.expired ? 'انتهت فترتك التجريبية' : 'فعّل اشتراكك';
+  return `<div class="panel subwall" style="max-width:560px;margin:24px auto">
+    <div style="font-size:2.4em;line-height:1;text-align:center">${ic('lock', 44)}</div>
+    <h3 style="text-align:center;margin:6px 0">${head}</h3>
+    <p style="text-align:center">اشترك ${ctx} — <b>${SUB_PRICE}</b> لكل فصل دراسي (${TERM_DAYS} يومًا).</p>
+    <ol class="help" style="padding-right:22px;line-height:2.1;margin:14px 0">
+      <li>ادفع <b>${SUB_PRICE}</b> عبر <b>BaridiMob</b> أو <b>CCP</b> إلى حساب الأستاذ.</li>
+      <li>أرسل إشعار الدفع للأستاذ عبر <a href="${LINKS.fb}" target="_blank" rel="noopener">صفحتنا</a> أو تيليغرام.</li>
+      <li>يصلك <b>رمز تفعيل</b>، أدخله هنا فيُفعَّل اشتراكك فورًا.</li>
+    </ol>
+    <form id="rdm" class="row2" style="grid-template-columns:1fr auto;gap:10px;align-items:end">
+      <div><label>رمز التفعيل</label><input name="code" placeholder="ALO-XXXX-XXXX" dir="ltr" autocomplete="off" style="text-align:center;text-transform:uppercase" required></div>
+      <button class="btn pri" style="width:auto">تفعيل</button>
+    </form>
+    <p class="help" style="text-align:center;margin-top:12px">ليس لديك رمز؟ <a href="#/services">اطلب حصة أو تواصل مع الأستاذ</a></p>
+  </div>`;
+}
+function wireRedeem() {
+  acts({ logout: doLogout, reqvip: reqVip });
+  const f = root.querySelector('#rdm');
+  if (!f) return;
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const code = f.code.value.trim();
+    if (!code) return;
+    const btn = f.querySelector('button'); btn.disabled = true; btn.textContent = '…';
+    try {
+      const until = await backend.redeemCode(S.user.uid, code);
+      S.profile.subUntil = until;
+      toast('🎉 تم تفعيل اشتراكك — مفعّل حتى ' + fmtDate(until), 'ok');
+      location.hash = '#/'; render();
+    } catch (err) { toast(arErr(err), 'err'); btn.disabled = false; btn.textContent = 'تفعيل'; }
+  });
+}
+function viewSubscribe() {
+  const p = S.profile;
+  root.innerHTML = `${demoBar()}${header(`${topNav()}<span class="chip">${esc(p.name)}</span>${logoutBtn}`)}
+   <main class="wrap"><div class="vh"><a class="btn sm" href="#/">${ic('back', 16)} الرئيسية</a><h1 style="margin-top:14px">الاشتراك</h1></div>
+   ${subBanner(p)}
+   ${subWall('في منصة الأسطورة')}</main>${footer()}`;
+  wireRedeem();
+}
+
 /* ---------- عارض الموضوع ---------- */
 function viewTopic(id) {
   const all = S.topics, i = all.findIndex((t) => t.id === id);
@@ -500,6 +555,15 @@ function viewTopic(id) {
       <button class="btn pri" style="width:auto" data-act="reqvip">${ic('key', 16)} اطلب الفتح من الأستاذ</button>
      </div></main>${footer()}`;
     acts({ reqvip: reqVip, logout: doLogout });
+    return;
+  }
+  const sb = subInfo(S.profile);
+  if (!sb.active && !S.profile.preview) {
+    root.innerHTML = `${demoBar()}${header(`${topNav()}<span class="chip">${esc(S.profile.name)}</span>${logoutBtn}`)}
+    <main class="wrap"><div class="vh"><a class="btn sm noprint" href="#/">${ic('back', 16)} كل المواضيع</a>
+     <h1 style="margin-top:14px">${esc(t.title)}</h1></div>
+     ${subWall('لفتح هذا الموضوع وكامل المنصة')}</main>${footer()}`;
+    wireRedeem();
     return;
   }
   const showSol = S.vtab === 'sol';

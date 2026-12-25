@@ -1,7 +1,7 @@
-import { backend, COURSES, STREAMS, fitsStream, LEVELS, KINDS, TERMS, STATUS, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate } from './core.js';
+import { backend, COURSES, STREAMS, fitsStream, LEVELS, KINDS, TERMS, STATUS, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE } from './core.js';
 
 const root = document.getElementById('app');
-const A = { reqs: null, user: null, isAdmin: false, ready: false, tab: 'req', users: null, topics: null, fStatus: 'pending', fq: '', edit: null, err: '', fl: 'all', fs: 'all' };
+const A = { reqs: null, user: null, isAdmin: false, ready: false, tab: 'req', users: null, topics: null, codes: null, fStatus: 'pending', fq: '', edit: null, err: '', fl: 'all', fs: 'all' };
 const demo = backend.mode === 'demo';
 
 const header = (right) => `<header class="top"><div class="wrap">
@@ -60,12 +60,62 @@ function viewDenied() {
 function viewMain() {
   const pend = A.users.filter((u) => u.status === 'pending').length;
   const nreq = (A.reqs || []).filter((r) => r.status === 'new').length;
-  const tabs = [['req', 'طلبات التسجيل'], ['top', 'المواضيع'], ['svc', 'طلبات الخدمات'], ['ov', 'نظرة عامة']];
+  const tabs = [['req', 'طلبات التسجيل'], ['top', 'المواضيع'], ['subs', 'الاشتراكات والأكواد'], ['svc', 'طلبات الخدمات'], ['ov', 'نظرة عامة']];
   root.innerHTML = `${demoBar()}${header('<a class="btn sm" href="./" target="_blank">صفحة التلاميذ</a><button class="btn sm" data-act="out">خروج</button>')}
   <main class="wrap"><div class="atabs">${tabs.map(([k, v]) => `<button class="${A.tab === k ? 'on' : ''}" data-act="tab" data-t="${k}">${v}${k === 'req' && pend ? `<b>${pend}</b>` : ''}${k === 'svc' && nreq ? `<b>${nreq}</b>` : ''}</button>`).join('')}</div>
   <div id="pane"></div></main>`;
   bind({ out: () => backend.signOut(), tab: (el) => { A.tab = el.dataset.t; viewMain(); } });
-  ({ req: paneReq, top: paneTop, svc: paneSvc, ov: paneOv })[A.tab](root.querySelector('#pane'));
+  ({ req: paneReq, top: paneTop, subs: paneSubs, svc: paneSvc, ov: paneOv })[A.tab](root.querySelector('#pane'));
+}
+
+function subRow(u) {
+  const s = subInfo(u);
+  const badge = s.paid ? `<span class="st approved">مشترك حتى ${fmtDate(s.until)}</span>`
+    : s.trial ? `<span class="st pending">تجريبي · ${s.daysLeft} يومًا</span>`
+    : '<span class="st blocked">اشتراك منتهٍ</span>';
+  return `<div class="crsrow">${badge}
+    <button class="btn sm grn" data-act="gsub" data-u="${u.uid}" data-d="${TERM_DAYS}">+ فصل (${SUB_PRICE})</button>
+    <button class="btn sm grn" data-act="gsub" data-u="${u.uid}" data-d="365">+ سنة كاملة</button>
+    ${s.until ? `<button class="btn sm red" data-act="unsub" data-u="${u.uid}">سحب الاشتراك</button>` : ''}</div>`;
+}
+
+async function loadCodes() { try { A.codes = await backend.listCodes(); } catch (e) { A.codes = []; } }
+
+function paneSubs(pane) {
+  if (!A.codes) { loadCodes().then(() => { if (A.tab === 'subs') viewMain(); }); pane.innerHTML = '<div class="empty">جارٍ التحميل…</div>'; return; }
+  const codes = A.codes, unused = codes.filter((c) => !c.used), used = codes.filter((c) => c.used);
+  const nameOf = (uid) => { const u = (A.users || []).find((x) => x.uid === uid); return u ? esc(u.name) : esc(uid || ''); };
+  pane.innerHTML = `<div class="panel" style="text-align:right;max-width:none">
+     <h3 style="margin-top:0">توليد أكواد تفعيل</h3>
+     <p class="help">الكود يفعّل اشتراك التلميذ تلقائيًّا عند إدخاله. ادفع التلميذ عبر BaridiMob/CCP ثم أرسل له كودًا.</p>
+     <div class="bar" style="align-items:end">
+       <div><label>العدد</label><input id="cn" type="number" min="1" max="50" value="5" style="max-width:90px"></div>
+       <div><label>المدة</label><select id="cd" style="max-width:200px"><option value="${TERM_DAYS}">فصل دراسي (${TERM_DAYS} يومًا)</option><option value="365">سنة كاملة (365 يومًا)</option><option value="30">شهر (30 يومًا)</option></select></div>
+       <button class="btn pri" style="width:auto;margin:0" data-act="gen">توليد الأكواد</button>
+     </div>
+   </div>
+   <div class="panel" style="text-align:right;max-width:none;margin-top:14px">
+     <h3 style="margin-top:0">إجراءات جماعية</h3>
+     <p class="help">عند إطلاق نظام الاشتراك، امنح كل التلاميذ المقبولين فترة مجانية حتى لا يُقفل المحتوى عنهم فجأة.</p>
+     <div class="bar"><button class="btn grn" data-act="bulk30" style="width:auto;margin:0">🎁 منح 30 يومًا مجانية لكل المقبولين</button><button class="btn" data-act="bulkterm" style="width:auto">منح فصل كامل لكل المقبولين</button></div>
+   </div>
+   <div class="stats" style="margin-top:14px"><div class="stat"><b style="color:var(--green)">${unused.length}</b><span>أكواد متاحة</span></div><div class="stat"><b>${used.length}</b><span>مستعملة</span></div><div class="stat"><b>${codes.length}</b><span>الإجمالي</span></div></div>
+   <h3 style="margin:18px 0 8px">الأكواد المتاحة</h3>
+   <div class="list">${unused.length ? unused.map((c) => `<div class="item"><div class="grow"><b dir="ltr" style="letter-spacing:1px">${esc(c.code)}</b><small>${Math.round((c.days || 0))} يومًا · أُنشئ ${fmtDate(c.createdAt)}</small></div><button class="btn sm" data-act="cp" data-c="${esc(c.code)}">نسخ</button></div>`).join('') : '<div class="empty">لا أكواد متاحة. ولّد بعضها بالأعلى.</div>'}</div>
+   ${used.length ? `<h3 style="margin:18px 0 8px">أكواد مستعملة</h3><div class="list">${used.map((c) => `<div class="item"><div class="grow"><b dir="ltr" style="letter-spacing:1px;opacity:.7">${esc(c.code)}</b><small>استعمله: ${nameOf(c.usedBy)} · ${c.usedAt ? fmtDate(c.usedAt) : ''}</small></div><span class="st approved">مستعمل</span></div>`).join('')}</div>` : ''}`;
+  pane.querySelector('[data-act=gen]').addEventListener('click', async () => {
+    const n = Math.max(1, Math.min(50, +pane.querySelector('#cn').value || 1)), d = +pane.querySelector('#cd').value;
+    try { const out = await backend.genCodes(n, d); await loadCodes(); toast('تم توليد ' + out.length + ' كودًا'); viewMain(); } catch (e) { toast(arErr(e), 'err'); }
+  });
+  pane.querySelectorAll('[data-act=cp]').forEach((b) => b.addEventListener('click', () => { try { navigator.clipboard.writeText(b.dataset.c); toast('نُسخ الكود ' + b.dataset.c); } catch (e) { toast(b.dataset.c); } }));
+  const bulk = async (days, label) => {
+    const us = (A.users || []).filter((u) => u.status === 'approved');
+    if (!us.length) { toast('لا مقبولين'); return; }
+    if (!confirm('منح ' + label + ' لكل المقبولين (' + us.length + ' تلميذًا)؟')) return;
+    try { for (const u of us) await backend.grantSub(u.uid, days); await loadUsers(); toast('تم المنح لـ ' + us.length + ' تلميذًا'); viewMain(); } catch (e) { toast(arErr(e), 'err'); }
+  };
+  const b30 = pane.querySelector('[data-act=bulk30]'); if (b30) b30.addEventListener('click', () => bulk(30, '30 يومًا'));
+  const bt = pane.querySelector('[data-act=bulkterm]'); if (bt) bt.addEventListener('click', () => bulk(TERM_DAYS, 'فصل كامل'));
 }
 
 function paneReq(pane) {
@@ -81,13 +131,14 @@ function paneReq(pane) {
      ${u.status === 'approved' ? `<div class="crsrow">${Object.entries(COURSES).map(([k, v]) => { const on = (u.courses || []).includes(k); return `<button class="cchip ${on ? 'on' : ''}" data-act="crs" data-u="${u.uid}" data-c="${k}" data-on="${on ? 0 : 1}" title="${on ? 'اضغط لسحب' : 'اضغط لفتح'} ${esc(v)}">${on ? '✓' : '🔒'} ${esc(v.replace('دورة ', '').replace(' الحصرية', ''))}</button>`; }).join('')}${Object.keys(COURSES).every((k) => (u.courses || []).includes(k)) ? '' : `<button class="btn sm grn" data-act="all" data-u="${u.uid}">🔑 فتح كل الدورات</button>`}</div>` : ''}
      ${u.deviceId ? `<button class="btn sm" data-act="dev" data-u="${u.uid}">📱 مرتبط بجهاز — تفريغ الجهاز</button>` : (u.status === 'approved' ? '<small>📱 لم يدخل بعد</small>' : '')}
      ${u.status === 'approved' ? `<button class="btn sm grn" data-act="vipall" data-u="${u.uid}">🔓 فتح كل المواضيع</button>` : ''}
-     ${(u.vipTopics || []).length ? `<button class="btn sm red" data-act="vipg" data-u="${u.uid}">🔒 سحب كل الحصريات (${u.vipTopics.length})</button>` : ''}</div>`).join('') : '<div class="empty">لا يوجد تلاميذ في هذه القائمة.</div>'}</div>`;
+     ${(u.vipTopics || []).length ? `<button class="btn sm red" data-act="vipg" data-u="${u.uid}">🔒 سحب كل الحصريات (${u.vipTopics.length})</button>` : ''}
+     ${u.status === 'approved' ? subRow(u) : ''}</div>`).join('') : '<div class="empty">لا يوجد تلاميذ في هذه القائمة.</div>'}</div>`;
   pane.querySelector('#fs').addEventListener('change', (e) => { A.fStatus = e.target.value; viewMain(); });
   const fq = pane.querySelector('#fq');
   fq.addEventListener('input', () => { A.fq = fq.value; const p = fq.selectionStart; paneReq(pane); const n = pane.querySelector('#fq'); n.focus(); n.setSelectionRange(p, p); });
   pane.querySelectorAll('[data-act=all],[data-act=stall]').forEach((b) => b.addEventListener('click', async () => {
     try {
-      if (b.dataset.act === 'stall') await backend.setStatus(b.dataset.u, 'approved');
+      if (b.dataset.act === 'stall') { await backend.setStatus(b.dataset.u, 'approved'); try { await backend.startTrial(b.dataset.u); } catch (e) { /* التجربة */ } }
       for (const c of Object.keys(COURSES)) await backend.setCourse(b.dataset.u, c, true);
       try { await backend.notify(b.dataset.u, 'فتح لك الأستاذ كل الدورات الحصرية 🎉'); } catch (e) { /* الإشعارات */ }
       await loadUsers(); toast('تم: قبول وفتح كل الدورات'); viewMain();
@@ -125,8 +176,20 @@ function paneReq(pane) {
     if (!confirm('سحب كل المواضيع الحصرية المفتوحة لهذا التلميذ؟')) return;
     try { await backend.revokeVip(x.dataset.u); await loadUsers(); toast('تم السحب'); viewMain(); } catch (e) { toast(arErr(e), 'err'); }
   }));
+  pane.querySelectorAll('[data-act=gsub]').forEach((b) => b.addEventListener('click', async () => {
+    const days = +b.dataset.d;
+    try {
+      const until = await backend.grantSub(b.dataset.u, days);
+      try { await backend.notify(b.dataset.u, 'فعّل لك الأستاذ اشتراكك في منصة الأسطورة ✅ مفعّل حتى ' + fmtDate(until)); } catch (e) { /* الإشعارات */ }
+      await loadUsers(); toast('تم تفعيل الاشتراك حتى ' + fmtDate(until)); viewMain();
+    } catch (e) { toast(arErr(e), 'err'); }
+  }));
+  pane.querySelectorAll('[data-act=unsub]').forEach((b) => b.addEventListener('click', async () => {
+    if (!confirm('سحب اشتراك هذا التلميذ؟ سيعود المحتوى مقفلًا له.')) return;
+    try { await backend.setSubUntil(b.dataset.u, 0); await loadUsers(); toast('تم سحب الاشتراك'); viewMain(); } catch (e) { toast(arErr(e), 'err'); }
+  }));
   pane.querySelectorAll('[data-act=st]').forEach((b) => b.addEventListener('click', async () => {
-    try { await backend.setStatus(b.dataset.u, b.dataset.s); if (b.dataset.s === 'approved') { try { await backend.notify(b.dataset.u, 'تم قبول طلبك في منصة الأسطورة ✅ مرحبًا بك.'); } catch (e) { /* قواعد الإشعارات غير منشورة بعد */ } } await loadUsers(); toast('تم التحديث'); viewMain(); } catch (e) { toast(arErr(e), 'err'); }
+    try { await backend.setStatus(b.dataset.u, b.dataset.s); if (b.dataset.s === 'approved') { try { await backend.startTrial(b.dataset.u); } catch (e) { /* التجربة */ } try { await backend.notify(b.dataset.u, 'تم قبول طلبك في منصة الأسطورة ✅ بدأت فترتك التجريبية المجانية (30 يومًا).'); } catch (e) { /* قواعد الإشعارات غير منشورة بعد */ } } await loadUsers(); toast('تم التحديث'); viewMain(); } catch (e) { toast(arErr(e), 'err'); }
   }));
 }
 

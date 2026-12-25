@@ -50,6 +50,24 @@ export const streamsForLevel = (l) => {
   return ['sciences', 'maths', 'tech', 'gestion', 'lettres']; // 2as / 3as
 };
 
+/* ---------- الاشتراك: تجربة مجانية ثم اشتراك فصلي ---------- */
+export const TRIAL_DAYS = 30;        // فترة تجريبية مجانية
+export const TERM_DAYS = 120;        // فصل دراسي ≈ 4 أشهر
+export const SUB_PRICE = '2000 دج';  // ثمن الفصل
+// حالة اشتراك التلميذ من ملفه (trialStart و subUntil بالميلي ثانية)
+export const subInfo = (p) => {
+  if (!p) return { active: false, trial: false, paid: false, expired: false, until: 0, trialEnd: 0, daysLeft: 0 };
+  const now = Date.now();
+  const trialEnd = (p.trialStart || p.createdAt || now) + TRIAL_DAYS * 86400e3;
+  const until = p.subUntil || 0;
+  const paid = now < until;
+  const trial = !paid && now < trialEnd;
+  const active = paid || trial;
+  const daysLeft = Math.max(0, Math.ceil(((paid ? until : trialEnd) - now) / 86400e3));
+  return { active, paid, trial, expired: !active, until, trialEnd, daysLeft };
+};
+const randCode = () => 'ALO-' + Math.random().toString(36).slice(2, 6).toUpperCase() + '-' + Math.random().toString(36).slice(2, 6).toUpperCase();
+
 export const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -147,7 +165,7 @@ async function firebaseBackend() {
   const auth = A.getAuth(app);
   const db = S.getFirestore(app);
   const ms = (v) => (v && v.toMillis ? v.toMillis() : v || 0);
-  const prof = (d) => (d.exists() ? { uid: d.id, ...d.data(), createdAt: ms(d.data().createdAt) } : null);
+  const prof = (d) => (d.exists() ? { uid: d.id, ...d.data(), createdAt: ms(d.data().createdAt), trialStart: ms(d.data().trialStart), subUntil: ms(d.data().subUntil) } : null);
   const topic = (d) => ({ id: d.id, ...d.data(), createdAt: ms(d.data().createdAt), updatedAt: ms(d.data().updatedAt) });
   const sortT = (a) => a.sort((x, y) => ((y.stampAt || y.createdAt || 0) - (x.stampAt || x.createdAt || 0)) || ((y.order || 0) - (x.order || 0)));
   // فهرس خفيف (عنوان فقط) للمواضيع الحصرية ليرى التلميذ أنّها موجودة ومقفلة دون محتواها
@@ -244,23 +262,66 @@ async function firebaseBackend() {
     async createRequest(r) { return (await S.addDoc(S.collection(db, 'requests'), { ...r, status: 'new', createdAt: S.serverTimestamp() })).id; },
     async myRequests(uid) { const s = await S.getDocs(S.query(S.collection(db, 'requests'), S.where('uid', '==', uid))); return s.docs.map((d) => ({ id: d.id, ...d.data(), createdAt: ms(d.data().createdAt) })).sort((a, b) => b.createdAt - a.createdAt); },
     async listRequests() { const s = await S.getDocs(S.collection(db, 'requests')); return s.docs.map((d) => ({ id: d.id, ...d.data(), createdAt: ms(d.data().createdAt) })).sort((a, b) => b.createdAt - a.createdAt); },
-    setRequestStatus: (id, status) => S.updateDoc(S.doc(db, 'requests', id), { status })
+    setRequestStatus: (id, status) => S.updateDoc(S.doc(db, 'requests', id), { status }),
+    // ---- الاشتراك وأكواد التفعيل ----
+    startTrial: (uid) => S.updateDoc(S.doc(db, 'users', uid), { trialStart: S.serverTimestamp() }),
+    async grantSub(uid, days) {
+      const r = S.doc(db, 'users', uid);
+      const cur = ms((await S.getDoc(r)).data().subUntil);
+      const until = Math.max(cur, Date.now()) + days * 86400e3;
+      await S.updateDoc(r, { subUntil: until });
+      return until;
+    },
+    setSubUntil: (uid, until) => S.updateDoc(S.doc(db, 'users', uid), { subUntil: until || 0 }),
+    async genCodes(n, days) {
+      const out = [];
+      for (let i = 0; i < n; i++) {
+        const code = randCode();
+        await S.setDoc(S.doc(db, 'codes', code), { code, days, used: false, usedBy: '', createdAt: S.serverTimestamp() });
+        out.push(code);
+      }
+      return out;
+    },
+    async listCodes() {
+      const s = await S.getDocs(S.collection(db, 'codes'));
+      return s.docs.map((d) => ({ id: d.id, ...d.data(), createdAt: ms(d.data().createdAt), usedAt: ms(d.data().usedAt) }))
+        .sort((a, b) => (a.used === b.used ? b.createdAt - a.createdAt : (a.used ? 1 : -1)));
+    },
+    async redeemCode(uid, raw) {
+      const code = (raw || '').trim().toUpperCase();
+      if (!code) throw new Error('أدخل رمز التفعيل');
+      const cref = S.doc(db, 'codes', code);
+      const cs = await S.getDoc(cref);
+      if (!cs.exists()) throw new Error('رمز غير صحيح');
+      const c = cs.data();
+      if (c.used) throw new Error('هذا الرمز مُستعمَل من قبل');
+      const uref = S.doc(db, 'users', uid);
+      const cur = ms((await S.getDoc(uref)).data().subUntil);
+      const until = Math.max(cur, Date.now()) + (c.days || TERM_DAYS) * 86400e3;
+      const batch = S.writeBatch(db);
+      batch.update(cref, { used: true, usedBy: uid, usedAt: S.serverTimestamp() });
+      batch.update(uref, { subUntil: until, lastCode: code });
+      await batch.commit();
+      return until;
+    }
   };
 }
 
 /* ---------- خلفية تجريبية (localStorage) ---------- */
 function demoBackend() {
-  const KEY = 'alostora_platform_demo_v1';
+  const KEY = 'alostora_platform_demo_v2';
   const now = Date.now();
   const sample = (id, o) => ({ id, published: true, order: 0, createdAt: now - o.age * 3600e3, updatedAt: now, statementUrl: '', solutionUrl: '', ...o });
   const seed = () => ({
     session: null,
     users: {
       u_admin: { email: 'admin@demo.dz', pw: 'demo123', admin: true, profile: { name: 'المشرف (تجريبي)', phone: '', stream: 'maths', level: '3as', status: 'approved', createdAt: now - 99 * 3600e3 } },
-      u_sci: { email: 'tilmidh@demo.dz', pw: 'demo123', profile: { name: 'تلميذ تجريبي', phone: '0550000000', stream: 'sciences', level: '3as', status: 'approved', createdAt: now - 50 * 3600e3 } },
+      u_sci: { email: 'tilmidh@demo.dz', pw: 'demo123', profile: { name: 'تلميذ تجريبي', phone: '0550000000', stream: 'sciences', level: '3as', status: 'approved', createdAt: now - 50 * 3600e3, trialStart: now - 10 * 86400e3 } },
+      u_exp: { email: 'muntahi@demo.dz', pw: 'demo123', profile: { name: 'تلميذ منتهٍ اشتراكه', phone: '', stream: 'sciences', level: '3as', status: 'approved', createdAt: now - 60 * 86400e3, trialStart: now - 45 * 86400e3, subUntil: 0 } },
       u_new: { email: 'jadid@demo.dz', pw: 'demo123', profile: { name: 'تلميذة جديدة', phone: '0660000000', stream: 'sciences', level: '3as', status: 'pending', createdAt: now - 2 * 3600e3 } },
       u_mt: { email: 'riyadiyat@demo.dz', pw: 'demo123', profile: { name: 'تلميذ رياضيات', phone: '', stream: 'maths', level: '3as', status: 'pending', createdAt: now - 5 * 3600e3 } }
     },
+    codes: {},
     topics: [
       sample('t1', { age: 3, title: 'موضوع حصري: دراسة دالة أسية ومتتالية', stream: 'sciences', level: '3as', kind: 'exclusive', year: '2027', term: 't1', order: 3,
         statement: '## التمرين الأول\n\nنعتبر الدالة $f$ المعرّفة على $\\mathbb{R}$ بـ $f(x)=(x-1)e^{x}$.\n\n1. احسب $\\lim_{x\\to -\\infty} f(x)$ و $\\lim_{x\\to +\\infty} f(x)$.\n2. ادرس اتجاه تغيّر الدالة $f$ ثم شكّل جدول تغيراتها.\n3. اكتب معادلة المماس عند النقطة ذات الفاصلة $0$.\n\n## التمرين الثاني\n\nالمتتالية $(u_n)$ معرّفة بـ $u_0=2$ و $u_{n+1}=\\dfrac{1}{2}u_n+3$.\n\n- بيّن أنّ $u_n<6$ من أجل كل عدد طبيعي $n$.\n- استنتج اتجاه تغيّر المتتالية ثم تقاربها.',
@@ -277,6 +338,7 @@ function demoBackend() {
   });
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || seed(); } catch (e) { return seed(); } };
   let data = load();
+  if (!data.codes) data.codes = {};
   const save = () => localStorage.setItem(KEY, JSON.stringify(data));
   save();
   const listeners = [];
@@ -335,7 +397,24 @@ function demoBackend() {
     async myRequests(uid) { return JSON.parse(localStorage.getItem('alo_req') || '[]').filter((x) => x.uid === uid); },
     async listRequests() { return JSON.parse(localStorage.getItem('alo_req') || '[]'); },
     async setRequestStatus() {},
-    resetDemo() { data = seed(); save(); emit(); }
+    // ---- الاشتراك وأكواد التفعيل (تجريبي) ----
+    async startTrial(uid) { const pr = data.users[uid].profile; if (!pr.trialStart) { pr.trialStart = Date.now(); save(); } },
+    async grantSub(uid, days) { const pr = data.users[uid].profile; const until = Math.max(pr.subUntil || 0, Date.now()) + days * 86400e3; pr.subUntil = until; save(); return until; },
+    async setSubUntil(uid, until) { data.users[uid].profile.subUntil = until || 0; save(); },
+    async genCodes(n, days) { const out = []; for (let i = 0; i < n; i++) { const code = randCode(); data.codes[code] = { code, days, used: false, usedBy: '', createdAt: Date.now() }; out.push(code); } save(); return out; },
+    async listCodes() { await wait(); return Object.values(data.codes).sort((a, b) => (a.used === b.used ? b.createdAt - a.createdAt : (a.used ? 1 : -1))); },
+    async redeemCode(uid, raw) {
+      await wait();
+      const code = (raw || '').trim().toUpperCase();
+      const c = data.codes[code];
+      if (!c) throw new Error('رمز غير صحيح');
+      if (c.used) throw new Error('هذا الرمز مُستعمَل من قبل');
+      const pr = data.users[uid].profile;
+      const until = Math.max(pr.subUntil || 0, Date.now()) + (c.days || TERM_DAYS) * 86400e3;
+      c.used = true; c.usedBy = uid; c.usedAt = Date.now(); pr.subUntil = until; pr.lastCode = code; save();
+      return until;
+    },
+    resetDemo() { data = seed(); data.codes = data.codes || {}; save(); emit(); }
   };
 }
 

@@ -23,6 +23,27 @@ service cloud.firestore {
         exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
         myProfile().status == 'approved';
     }
+    // تفعيل اشتراك التلميذ برمز: يسمح للتلميذ بتمديد اشتراكه فقط إذا استهلك رمزًا صحيحًا غير مستعمَل
+    // في نفس العملية، وبمقدار مدة الرمز لا أكثر (لا يستطيع تعيين مدة اعتباطية).
+    function codeNow(code) {
+      return get(/databases/$(database)/documents/codes/$(code)).data;
+    }
+    function codeAfter(code) {
+      return getAfter(/databases/$(database)/documents/codes/$(code)).data;
+    }
+    function redeemOk() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['subUntil', 'lastCode'])
+        && request.resource.data.lastCode is string
+        && exists(/databases/$(database)/documents/codes/$(request.resource.data.lastCode))
+        && codeNow(request.resource.data.lastCode).used == false
+        && codeAfter(request.resource.data.lastCode).used == true
+        && codeAfter(request.resource.data.lastCode).usedBy == request.auth.uid
+        && request.resource.data.subUntil is number
+        && request.resource.data.subUntil <=
+             (resource.data.get('subUntil', 0) > request.time.toMillis()
+                ? resource.data.get('subUntil', 0) : request.time.toMillis())
+             + codeNow(request.resource.data.lastCode).days * 86400000 + 600000;
+    }
 
     // قائمة المشرفين: لا تُكتب إلا من لوحة Firebase، ويقرأ كل مشرف وثيقته فقط
     match /admins/{uid} {
@@ -43,7 +64,9 @@ service cloud.firestore {
         // قفل الجهاز: التلميذ المقبول يربط حسابه بجهازه مرة واحدة فقط (والمشرف يفرّغه)
         || (signedIn() && request.auth.uid == uid && resource.data.status == 'approved'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deviceId'])
-        && resource.data.get('deviceId', '') == '');
+        && resource.data.get('deviceId', '') == '')
+        // تفعيل الاشتراك برمز صحيح (المشرف وحده يمنح الاشتراك يدويًّا عبر subUntil)
+        || (signedIn() && request.auth.uid == uid && resource.data.status == 'approved' && redeemOk());
       // فتح الدورات والحصريات (courses / vipTopics) لا يتم إلا من حساب المشرف عبر لوحة المشرف.
       // أُزيل مسار حساب المنح المشترك لأنّ رمزه كان يُتداول بين التلاميذ ويسمح بفتح كل الحصريات ذاتيًّا.
       allow delete: if isAdmin();
@@ -86,6 +109,19 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['uid', 'name', 'email', 'phone', 'type', 'message', 'status', 'createdAt']);
       allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
       allow update, delete: if isAdmin();
+    }
+
+    // أكواد التفعيل: المشرف يولّدها ويسردها؛ التلميذ يقرأ رمزًا واحدًا (لا يَسرد الكل) ويستهلكه مرة واحدة
+    match /codes/{code} {
+      allow get: if signedIn();
+      allow list: if isAdmin();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin()
+        || (signedIn() && resource.data.used == false
+            && request.resource.data.used == true
+            && request.resource.data.usedBy == request.auth.uid
+            && request.resource.data.days == resource.data.days
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used', 'usedBy', 'usedAt']));
     }
   }
 }
