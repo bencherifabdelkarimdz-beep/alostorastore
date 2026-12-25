@@ -254,8 +254,8 @@ function paneSvc(pane) {
   const rs = A.reqs || [];
   pane.innerHTML = `<div class="list">${rs.length ? rs.map((r) => `<div class="item"><div class="grow"><b>${esc(r.name)} · ${esc(REQ_LABEL(r.type))}</b><small>${esc(r.message)}</small><small dir="ltr" style="text-align:right">${esc(r.phone || '')} · ${esc(r.email || '')}</small></div>
     <span class="st ${r.status === 'done' ? 'approved' : 'pending'}">${r.status === 'done' ? 'تمت' : 'جديد'}</span>
-    ${r.status === 'done' ? '' : `<button class="btn sm grn" data-id="${r.id}">تمّت المعالجة</button>`}</div>`).join('') : '<div class="empty">لا طلبات خدمات بعد.</div>'}</div>`;
-  pane.querySelectorAll('button[data-id]').forEach((b) => b.addEventListener('click', async () => { await backend.setRequestStatus(b.dataset.id, 'done'); await loadReqs(); viewMain(); }));
+    ${r.status === 'done' ? '' : `<button class="btn sm grn" data-id="${r.id}" data-u="${esc(r.uid || '')}" data-t="${esc(r.type)}">تمّت المعالجة</button>`}</div>`).join('') : '<div class="empty">لا طلبات خدمات بعد.</div>'}</div>`;
+  pane.querySelectorAll('button[data-id]').forEach((b) => b.addEventListener('click', async () => { await backend.setRequestStatus(b.dataset.id, 'done'); if (b.dataset.u) { try { await backend.notify(b.dataset.u, 'تمّت معالجة طلبك: ' + (T[b.dataset.t] || b.dataset.t) + ' ✅ سيتواصل معك الأستاذ قريبًا.'); } catch (e) { /* قواعد الإشعارات غير منشورة بعد */ } } await loadReqs(); viewMain(); }));
 }
 
 function paneOv(pane) {
