@@ -325,3 +325,24 @@ html,body{overflow-x:hidden;max-width:100%}.doc{overflow-wrap:anywhere}
 .subwall ol{color:var(--mut)}
 .subwall ol b{color:var(--text)}
 .subwall input{text-transform:uppercase;letter-spacing:1px;font-weight:800}
+
+/* ---- الواجبات المنزلية ودون إنترنت ---- */
+.offbar{background:#3a2a0a;color:#ffe2a0;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap}
+.nb{background:var(--red);color:#fff;border-radius:999px;padding:0 7px;font-size:.78rem}
+.hwb{text-decoration:none;color:var(--text);border-color:var(--gold);border-width:2px}.hwb>div{flex:1;min-width:200px}.hwb .btn.pri{width:auto;margin:0}
+.hwb span,.hwi small{overflow-wrap:anywhere}
+.hwi{text-decoration:none;color:var(--text)}
+.hwp{max-width:760px;margin:0 0 16px;overflow-wrap:anywhere}.hwp h3{margin:0 0 8px;color:var(--gold)}.hwp p{margin:0 0 6px}.hwp textarea{min-height:170px}
+.hws{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:8px 0;overflow-wrap:anywhere}.hws small{display:block}
+.hwbox{border:1.5px solid var(--gold);border-radius:16px;padding:14px 16px;margin-top:18px}
+.chk{display:flex;gap:10px;align-items:center;color:var(--text);margin:0}
+.hwbox .chk.big{font-weight:800}
+.pick{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:6px;margin-top:8px}
+.pick .chk{padding:7px 8px;border-radius:8px}.pick .chk:hover{background:var(--bg2)}
+.pick small{color:var(--mut)}
+.hwg{display:block}.hwg summary{cursor:pointer}.hwg summary small{display:block;overflow-wrap:anywhere}.hwc{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.hwr{border-top:1px solid var(--line);padding:10px 0}.hwr>b{display:inline-block;margin-inline-end:8px}.hwg>.btn{margin-top:10px}
+#hwb[hidden]{display:none}
+.hwbox textarea{font-family:inherit}
+/* على الهاتف: أزرار الرأس في سطر ثان كي لا يخرج «خروج» عن الشاشة */
+@media(max-width:640px){.top .wrap{flex-wrap:wrap;height:auto;min-height:68px;padding-block:8px;gap:8px}.top .sp{flex-basis:0}.top .btn.sm,.top .chip{padding-inline:10px;white-space:nowrap}}

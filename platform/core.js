@@ -42,6 +42,11 @@ export const LINKS = {
 // أضف هنا أي دورة جديدة: المفتاح بالإنجليزية بلا مسافات، والقيمة اسمها. تظهر تلقائيًّا في لوحة المشرف وفي نموذج المواضيع
 export const COURSES = { functions: 'دورة الدوال الحصرية', parametric: 'دورة الدوال الوسيطية', sequences: 'دورة المتتاليات', complex: 'دورة الأعداد المركبة', probability: 'دورة الاحتمالات' };
 export const VIP_EMAIL = 'vip@alostora.dz';
+// تسميات طلبات لا تظهر كبطاقات في صفحة الخدمات
+export const REQ_LABEL = (t) => REQ_TYPES[t] || { vip: 'فتح المواضيع الحصرية' }[t] || t;
+// حل واجب منزلي: يُحفظ في requests بنوع hw:<معرّف الواجب>، فلا يحتاج إلى تغيير قواعد Firestore
+export const HW = 'hw:';
+export const isHwReq = (r) => String(r.type || '').startsWith(HW);
 export const REQ_TYPES = { course: 'فتح دورة الدوال الحصرية', zoom: 'حصة خاصة عن بُعد (Zoom)', books: 'نسخة من مؤلفات الأستاذ', plan: 'خطة عمل ودراسة لوحدة من المنهج' };
 export const streamsForLevel = (l) => {
   if (l === 'univ') return ['all'];           // جامعي: عام
@@ -55,9 +60,8 @@ export const TRIAL_DAYS = 30;        // فترة تجريبية مجانية
 export const TERM_DAYS = 120;        // فصل دراسي ≈ 4 أشهر
 export const SUB_PRICE = '2000 دج';  // ثمن الفصل
 // حالة اشتراك التلميذ من ملفه (trialStart و subUntil بالميلي ثانية)
-export const subInfo = (p) => {
+export const subInfo = (p, now = Date.now()) => {
   if (!p) return { active: false, trial: false, paid: false, expired: false, until: 0, trialEnd: 0, daysLeft: 0 };
-  const now = Date.now();
   const trialEnd = (p.trialStart || p.createdAt || now) + TRIAL_DAYS * 86400e3;
   const until = p.subUntil || 0;
   const paid = now < until;
@@ -66,6 +70,7 @@ export const subInfo = (p) => {
   const daysLeft = Math.max(0, Math.ceil(((paid ? until : trialEnd) - now) / 86400e3));
   return { active, paid, trial, expired: !active, until, trialEnd, daysLeft };
 };
+const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const randCode = () => 'ALO-' + Math.random().toString(36).slice(2, 6).toUpperCase() + '-' + Math.random().toString(36).slice(2, 6).toUpperCase();
 
 export const esc = (s) =>
@@ -151,6 +156,7 @@ const AUTH_ERRORS = {
   'auth/invalid-email': 'صيغة البريد الإلكتروني غير صحيحة.',
   'auth/too-many-requests': 'محاولات كثيرة، انتظر قليلًا ثم أعد المحاولة.',
   'auth/network-request-failed': 'لا يوجد اتصال بالإنترنت.',
+  'unavailable': 'لا يوجد اتصال بالإنترنت.',
   'permission-denied': 'ليست لديك صلاحية لهذا الإجراء.'
 };
 export const arErr = (e) => AUTH_ERRORS[e && (e.code || e.message)] || (e && e.message) || 'حدث خطأ غير متوقع.';
@@ -171,7 +177,7 @@ async function firebaseBackend() {
   // فهرس خفيف (عنوان فقط) للمواضيع الحصرية ليرى التلميذ أنّها موجودة ومقفلة دون محتواها
   const mirror = async (id, t) => {
     const ref = S.doc(db, 'vipIndex', id);
-    if (t.access === 'vip') await S.setDoc(ref, { title: t.title || '', stream: t.stream, level: t.level, kind: t.kind || 'serie', year: t.year || '', term: t.term || '', order: t.order || 0, published: t.published === true, access: 'vip' });
+    if (t.access === 'vip' && !t.private) await S.setDoc(ref, { title: t.title || '', stream: t.stream, level: t.level, kind: t.kind || 'serie', year: t.year || '', term: t.term || '', order: t.order || 0, published: t.published === true, access: 'vip' });
     else { try { await S.deleteDoc(ref); } catch (e) { /* لا شيء */ } }
   };
   return {
@@ -199,24 +205,29 @@ async function firebaseBackend() {
     setStatus: (uid, status) => S.updateDoc(S.doc(db, 'users', uid), { status }),
     async listTopicsForStudent(p) {
       const col = S.collection(db, 'topics');
-      const mk = (st, ac) => S.getDocs(S.query(col, S.where('published', '==', true), S.where('level', '==', p.level), S.where('stream', '==', st), S.where('access', '==', ac)));
-      const mkI = (st) => S.getDocs(S.query(S.collection(db, 'vipIndex'), S.where('published', '==', true), S.where('level', '==', p.level), S.where('stream', '==', st)));
+      const mk = (st, ac) => S.getDocsFromServer(S.query(col, S.where('published', '==', true), S.where('level', '==', p.level), S.where('stream', '==', st), S.where('access', '==', ac)));
+      const mkI = (st) => S.getDocsFromServer(S.query(S.collection(db, 'vipIndex'), S.where('published', '==', true), S.where('level', '==', p.level), S.where('stream', '==', st)));
       const sts = streamsFor(p.stream);
       // الشعب الإضافية (sci/mt) لا تُسقط القائمة كلها إن لم تُحدَّث قواعد Firestore بعد
-      const ok = (pr, st) => (st === p.stream || st === 'all' ? pr : pr.catch(() => ({ docs: [] })));
+      const ok = (pr, st) => (st === p.stream || st === 'all' ? pr : pr.catch((e) => { if (e.code === 'unavailable') throw e; return { docs: [] }; }));
       const jobs = sts.map((st) => ok(mk(st, 'free'), st));
       for (const c of (p.courses || [])) {
-        const mc = (st) => S.getDocs(S.query(col, S.where('published', '==', true), S.where('level', '==', p.level), S.where('stream', '==', st), S.where('access', '==', 'course'), S.where('course', '==', c)));
+        const mc = (st) => S.getDocsFromServer(S.query(col, S.where('published', '==', true), S.where('level', '==', p.level), S.where('stream', '==', st), S.where('access', '==', 'course'), S.where('course', '==', c)));
         sts.forEach((st) => jobs.push(ok(mc(st), st)));
       }
       const [rs, ix] = await Promise.all([Promise.all(jobs), Promise.all(sts.map((st) => ok(mkI(st), st)))]);
       // الحصريات: القائمة تظهر للجميع (عناوين فقط)، والمحتوى لا يُقرأ إلا للمواضيع التي فتحها الأستاذ لهذا التلميذ
       const mine = new Set(p.vipTopics || []);
       const vips = await Promise.all(ix.flatMap((r) => r.docs).map(async (d) => {
-        if (mine.has(d.id)) { try { const g = await S.getDoc(S.doc(db, 'topics', d.id)); if (g.exists()) return topic(g); } catch (e) { /* يبقى مقفلًا */ } }
+        if (mine.has(d.id)) { try { const g = await S.getDocFromServer(S.doc(db, 'topics', d.id)); if (g.exists()) return topic(g); } catch (e) { if (e.code === 'unavailable') throw e; /* وإلا يبقى مقفلًا */ } }
         return { id: d.id, ...d.data(), access: 'vip', locked: true, statement: '', solution: '', createdAt: 0, updatedAt: 0 };
       }));
-      return sortT([...rs.flatMap((r) => r.docs).map(topic), ...vips]);
+      // الواجبات الخاصة لا تظهر في الفهرس: تُقرأ مباشرة لمن أُرسلت إليه
+      const seen = new Set(vips.map((t) => t.id));
+      const priv = await Promise.all([...mine].filter((id) => !seen.has(id)).map(async (id) => {
+        try { const t = topic(await S.getDocFromServer(S.doc(db, 'topics', id))); return t.access === 'vip' ? t : null; } catch (e) { if (e.code === 'unavailable') throw e; return null; }
+      }));
+      return sortT([...rs.flatMap((r) => r.docs).map(topic), ...vips, ...priv.filter(Boolean)]);
     },
     // فتح/سحب دورة عن بعد من لوحة المشرف (المشرف مسجَّل دخوله، فلا حاجة لكلمة سر)
     setCourse: (uid, course, on) => S.updateDoc(S.doc(db, 'users', uid), { courses: on ? S.arrayUnion(course) : S.arrayRemove(course) }),
@@ -229,13 +240,41 @@ async function firebaseBackend() {
       const s = await S.getDocs(S.query(S.collection(db, 'notifications'), S.where('uid', '==', uid)));
       return s.docs.map((d) => ({ id: d.id, ...d.data(), createdAt: ms(d.data().createdAt) })).sort((a, b) => b.createdAt - a.createdAt);
     },
+    // تنبيه فوري ما دامت المنصة مفتوحة
+    watchNotifications: (uid, cb) => S.onSnapshot(S.query(S.collection(db, 'notifications'), S.where('uid', '==', uid)),
+      (s) => { if (!s.metadata.fromCache) cb(s.docs.map((d) => ({ id: d.id, ...d.data(), createdAt: ms(d.data().createdAt) })).sort((a, b) => b.createdAt - a.createdAt)); }, () => {}),
+    // ---- الواجبات المنزلية: وثيقة إشعار لكل تلميذ، ومعها فتح الموضوع له إن كان مقفلًا ----
+    async sendHomework(items, message) {
+      const batch = rid();
+      for (let i = 0; i < items.length; i += 200) {
+        const b = S.writeBatch(db);
+        for (const x of items.slice(i, i + 200)) {
+          b.set(S.doc(S.collection(db, 'notifications')), { uid: x.uid, kind: 'hw', batch, topicId: x.topicId, title: x.title, message, text: '📬 واجب منزلي جديد: ' + x.title, read: false, createdAt: S.serverTimestamp() });
+          if (x.grant) b.update(S.doc(db, 'users', x.uid), { vipTopics: S.arrayUnion(x.topicId) });
+        }
+        await b.commit();
+      }
+    },
+    async listHomework() {
+      const s = await S.getDocs(S.query(S.collection(db, 'notifications'), S.where('kind', '==', 'hw')));
+      return s.docs.map((d) => ({ id: d.id, ...d.data(), createdAt: ms(d.data().createdAt) })).sort((a, b) => b.createdAt - a.createdAt);
+    },
+    async deleteHomework(rows) {
+      for (let i = 0; i < rows.length; i += 200) {
+        const b = S.writeBatch(db);
+        for (const x of rows.slice(i, i + 200)) { b.delete(S.doc(db, 'notifications', x.id)); if (x.revoke) b.update(S.doc(db, 'users', x.uid), { vipTopics: S.arrayRemove(x.topicId) }); }
+        await b.commit();
+      }
+    },
+    watchSubmissions: (cb) => S.onSnapshot(S.query(S.collection(db, 'requests'), S.where('type', '>=', HW), S.where('type', '<', 'hw;')),
+      (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data(), createdAt: ms(d.data().createdAt) })).sort((a, b) => b.createdAt - a.createdAt)), () => {}),
     markRead: (id) => S.updateDoc(S.doc(db, 'notifications', id), { read: true }),
     // الأستاذ يدخل رمزه السري على جهاز التلميذ: يُفتح حسابه مؤقتًا في تطبيق ثانوي ويُمنح التلميذ الدورة، ولا يُحفظ الرمز
     // المنح (الدورات) يتم من لوحة المشرف فقط عبر setCourse بحساب المشرف المسجَّل.
     // الأستاذ يكتب الرمز فقط على جهاز التلميذ؛ الرمز هو كلمة سر حساب المنح في Firebase ولا يُخزَّن في الموقع
     // المنح (الحصريات) يتم من لوحة المشرف فقط عبر setVipTopics بحساب المشرف المسجَّل.
     // أُزيلت grantCourse و grantTopics: كانتا تسجّلان الدخول بكلمة سر تُكتب على جهاز التلميذ.
-    revokeVip: (uid) => S.updateDoc(S.doc(db, 'users', uid), { vipTopics: [] }),
+    revokeVip: (uid, keep = []) => S.updateDoc(S.doc(db, 'users', uid), { vipTopics: keep }),
     // فتح مجموعة مواضيع حصرية لتلميذ عن بعد من لوحة المشرف
     setVipTopics: (uid, ids) => S.updateDoc(S.doc(db, 'users', uid), { vipTopics: S.arrayUnion(...ids) }),
     async syncVipIndex() {
@@ -343,6 +382,9 @@ function demoBackend() {
   save();
   const listeners = [];
   const emit = () => listeners.forEach((cb) => cb(data.session ? { uid: data.session, email: data.users[data.session].email } : null));
+  window.addEventListener('storage', (e) => { if (e.key === KEY) data = load(); });
+  const jget = (k) => JSON.parse(localStorage.getItem(k) || '[]'), jset = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+  const watch = (get, cb) => { let last = ''; const f = () => { const v = JSON.stringify(get()); if (v !== last) { last = v; cb(JSON.parse(v)); } }; setTimeout(f, 50); const t = setInterval(f, 700); return () => clearInterval(t); };
   const wait = () => new Promise((r) => setTimeout(r, 120));
   const prof = (uid) => (data.users[uid] ? { uid, email: data.users[uid].email, ...data.users[uid].profile } : null);
   const sortT = (a) => a.sort((x, y) => ((y.stampAt || y.createdAt || 0) - (x.stampAt || x.createdAt || 0)) || ((y.order || 0) - (x.order || 0)));
@@ -372,16 +414,31 @@ function demoBackend() {
     async listTopicsForStudent(p) {
       await wait();
       const mine = new Set(p.vipTopics || []);
-      return sortT(data.topics.filter((t) => t.published && t.level === p.level && fitsStream(t.stream, p.stream) && (((t.access || 'free') === 'free') || (t.access === 'vip') || (t.access === 'course' && (p.courses || []).includes(t.course || 'functions'))))
+      return sortT(data.topics.filter((t) => t.published && t.level === p.level && fitsStream(t.stream, p.stream) && (((t.access || 'free') === 'free') || (t.access === 'vip' && (!t.private || mine.has(t.id))) || (t.access === 'course' && (p.courses || []).includes(t.course || 'functions'))))
         .map((t) => (t.access === 'vip' && !mine.has(t.id) ? { ...t, locked: true, statement: '', solution: '' } : t)));
     },
     async setCourse(uid, course, on) { const pr = data.users[uid].profile; const st = new Set(pr.courses || []); on ? st.add(course) : st.delete(course); pr.courses = [...st]; save(); },
     async bindDevice(uid, deviceId) { data.users[uid].profile.deviceId = deviceId; save(); },
     async resetDevice(uid) { data.users[uid].profile.deviceId = ''; save(); },
-    async notify(uid, text) { const a = JSON.parse(localStorage.getItem('alo_nt') || '[]'); a.push({ id: 'n' + Date.now(), uid, text, read: false, createdAt: Date.now() }); localStorage.setItem('alo_nt', JSON.stringify(a)); },
+    async notify(uid, text) { const a = JSON.parse(localStorage.getItem('alo_nt') || '[]'); a.push({ id: 'n' + rid(), uid, text, read: false, createdAt: Date.now() }); localStorage.setItem('alo_nt', JSON.stringify(a)); },
     async myNotifications(uid) { return JSON.parse(localStorage.getItem('alo_nt') || '[]').filter((n) => n.uid === uid).sort((a, b) => b.createdAt - a.createdAt); },
     async markRead(id) { const a = JSON.parse(localStorage.getItem('alo_nt') || '[]'); a.forEach((n) => { if (n.id === id) n.read = true; }); localStorage.setItem('alo_nt', JSON.stringify(a)); },
-    async revokeVip(uid) { data.users[uid].profile.vipTopics = []; save(); },
+    watchNotifications: (uid, cb) => watch(() => jget('alo_nt').filter((n) => n.uid === uid).sort((a, b) => b.createdAt - a.createdAt), cb),
+    async sendHomework(items, message) {
+      await wait(); const batch = rid(), a = jget('alo_nt');
+      for (const x of items) {
+        a.push({ id: 'n' + rid(), uid: x.uid, kind: 'hw', batch, topicId: x.topicId, title: x.title, message, text: '📬 واجب منزلي جديد: ' + x.title, read: false, createdAt: Date.now() });
+        if (x.grant) { const p = data.users[x.uid].profile; p.vipTopics = [...new Set([...(p.vipTopics || []), x.topicId])]; }
+      }
+      jset('alo_nt', a); save();
+    },
+    async listHomework() { return jget('alo_nt').filter((n) => n.kind === 'hw').sort((a, b) => b.createdAt - a.createdAt); },
+    async deleteHomework(rows) {
+      const ids = rows.map((x) => x.id); jset('alo_nt', jget('alo_nt').filter((n) => !ids.includes(n.id)));
+      for (const x of rows) if (x.revoke) { const p = data.users[x.uid].profile; p.vipTopics = (p.vipTopics || []).filter((t) => t !== x.topicId); } save();
+    },
+    watchSubmissions: (cb) => watch(() => jget('alo_req').filter(isHwReq).sort((a, b) => b.createdAt - a.createdAt), cb),
+    async revokeVip(uid, keep = []) { data.users[uid].profile.vipTopics = keep; save(); },
     async setVipTopics(uid, ids) { const p = data.users[uid].profile; p.vipTopics = [...new Set([...(p.vipTopics || []), ...ids])]; save(); },
     async syncVipIndex() { return 0; },
     async checkVip(code) { await wait(); if (code !== 'demo123') throw new Error('x'); },
@@ -393,10 +450,10 @@ function demoBackend() {
       data.topics.push({ id: nid, ...rest, createdAt: Date.now(), updatedAt: Date.now() }); save(); return nid;
     },
     async deleteTopic(id) { data.topics = data.topics.filter((x) => x.id !== id); save(); },
-    async createRequest(r) { const a = JSON.parse(localStorage.getItem('alo_req') || '[]'); a.push({ id: 'r' + Date.now(), ...r, status: 'new', createdAt: Date.now() }); localStorage.setItem('alo_req', JSON.stringify(a)); },
+    async createRequest(r) { const a = JSON.parse(localStorage.getItem('alo_req') || '[]'); a.push({ id: 'r' + rid(), ...r, status: 'new', createdAt: Date.now() }); localStorage.setItem('alo_req', JSON.stringify(a)); },
     async myRequests(uid) { return JSON.parse(localStorage.getItem('alo_req') || '[]').filter((x) => x.uid === uid); },
     async listRequests() { return JSON.parse(localStorage.getItem('alo_req') || '[]'); },
-    async setRequestStatus() {},
+    async setRequestStatus(id, status) { const a = jget('alo_req'); a.forEach((x) => { if (x.id === id) x.status = status; }); jset('alo_req', a); },
     // ---- الاشتراك وأكواد التفعيل (تجريبي) ----
     async startTrial(uid) { const pr = data.users[uid].profile; if (!pr.trialStart) { pr.trialStart = Date.now(); save(); } },
     async grantSub(uid, days) { const pr = data.users[uid].profile; const until = Math.max(pr.subUntil || 0, Date.now()) + days * 86400e3; pr.subUntil = until; save(); return until; },
@@ -414,7 +471,7 @@ function demoBackend() {
       c.used = true; c.usedBy = uid; c.usedAt = Date.now(); pr.subUntil = until; pr.lastCode = code; save();
       return until;
     },
-    resetDemo() { data = seed(); data.codes = data.codes || {}; save(); emit(); }
+    resetDemo() { localStorage.removeItem('alo_nt'); localStorage.removeItem('alo_req'); data = seed(); data.codes = data.codes || {}; save(); emit(); }
   };
 }
 

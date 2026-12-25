@@ -1,8 +1,12 @@
-import { backend, STREAMS, LEVELS, KINDS, TERMS, LINKS, REQ_TYPES, COURSES, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, TRIAL_DAYS } from './core.js';
+import { backend, STREAMS, LEVELS, KINDS, TERMS, LINKS, REQ_TYPES, REQ_LABEL, HW, isHwReq, COURSES, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, TRIAL_DAYS } from './core.js';
+import { saveOffline, loadOffline, clearOffline } from './offline.js';
 
 const root = document.getElementById('app');
-const S = { user: null, profile: null, topics: null, kind: 'all', term: 'all', sec: 'topics', q: '', tab: 'in', ready: false, vtab: 'st', shown: {}, busy: false, err: '', loadingTopics: false, zoom: 1 };
+const S = { user: null, profile: null, topics: null, kind: 'all', term: 'all', sec: 'topics', q: '', tab: 'in', ready: false, vtab: 'st', shown: {}, busy: false, err: '', loadingTopics: false, zoom: 1, notes: [], reqs: [], offline: false, offNow: 0 };
 const demo = backend.mode === 'demo';
+const sub = (p) => subInfo(p, S.offline ? S.offNow : Date.now());
+const OFF_MSG = 'لا يوجد اتصال بالإنترنت. اتصل ثم أعد المحاولة.';
+const sendReq = (r) => (S.offline || navigator.onLine === false ? Promise.reject(new Error(OFF_MSG)) : backend.createRequest(r));
 
 const doneKey = () => 'alostora_done_' + (S.user ? S.user.uid : '');
 const getDone = () => { try { return new Set(JSON.parse(localStorage.getItem(doneKey()) || '[]')); } catch (e) { return new Set(); } };
@@ -128,14 +132,18 @@ function installCard() {
   <div style="font-size:.85em;opacity:.8;margin-top:6px">${isIos() ? 'على الآيفون: اضغط زر المشاركة في Safari ثم «إضافة إلى الشاشة الرئيسية».' : 'على أندرويد: اضغط «ثبّت التطبيق»، أو من قائمة Chrome ⋮ اختر «تثبيت التطبيق».'}</div></div></div>`;
 }
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEv = e; document.querySelectorAll('#inst,#inst2').forEach((b) => { b.hidden = false; }); });
-if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+if ('serviceWorker' in navigator) { // قد ينتهي تحميل الصفحة قبل أن تجهز خلفية البيانات، فلا ننتظر حدث load بعد وقوعه
+  const reg = () => navigator.serviceWorker.register('sw.js').catch(() => {});
+  if (document.readyState === 'complete') reg(); else window.addEventListener('load', reg);
+}
 { let n = 0; const tk = setInterval(() => { if (window.renderMathInElement || ++n > 40) { clearInterval(tk); typeset(document.querySelector('.math-bg')); } }, 250); }
 
 const header = (right) => `<header class="top"><div class="wrap">
   <a class="brand" href="#/"><img class="logo-badge logo-wide" src="logo-h.png" alt="Alostoramath — الأستاذ بن شريف عبد الكريم" height="58"><span class="brandtxt"><b>منصة الأسطورة</b></span></a>
   <span class="sp"></span>${right || ''}</div></header>`;
-const topNav = () => `<a class="btn sm" href="#/services">الخدمات</a><button class="btn sm" id="inst" data-act="install" hidden>ثبّت التطبيق</button>`;
-const demoBar = () => (S.profile && S.profile.preview
+const topNav = () => `${S.notes.some(isHw) ? `<a class="btn sm" href="#/homework">واجباتي${hwTodo().length ? ` <b class="nb">${hwTodo().length}</b>` : ''}</a>` : ''}<a class="btn sm" href="#/services">الخدمات</a><button class="btn sm" id="inst" data-act="install" hidden>ثبّت التطبيق</button>`;
+const offBar = () => (S.offline ? `<div class="demo offbar">📴 أنت دون إنترنت: تقرأ مواضيعك المحفوظة على هذا الجهاز حتى ${fmtDate(S.offUntil)} <button class="btn sm" onclick="window.__on()">أعد الاتصال</button></div>` : '');
+const demoBar = () => offBar() + (S.profile && S.profile.preview
   ? `<div class="demo" style="background:#14325a;color:#cfe6ff;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap">معاينة المشرف: ترى المنصة كما يراها التلميذ. شعبة التلميذ:
      <select onchange="window.__pv(this.value)" style="width:auto;padding:4px 8px">${['sciences', 'maths', 'tech'].map((k) => `<option value="${k}" ${S.profile.stream === k ? 'selected' : ''}>${STREAMS[k]}</option>`).join('')}</select>
      <a class="btn sm" href="admin.html" style="margin:0">العودة للوحة المشرف</a></div>`
@@ -147,20 +155,53 @@ const logoutBtn = '<button class="btn sm" data-act="logout">خروج</button>';
 function deviceId() {
   try { let d = localStorage.getItem('alo-device'); if (!d) { d = (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2)); localStorage.setItem('alo-device', d); } return d; } catch (e) { return 'nolocalstorage'; }
 }
-let notesBusy = false;
-async function showNotes() {
-  if (notesBusy || !S.user) return; notesBusy = true;
-  try { const ns = (await backend.myNotifications(S.user.uid)).filter((n) => !n.read); for (const n of ns) { toast(n.text); await backend.markRead(n.id); } } catch (e) { /* لا شيء */ }
-  notesBusy = false;
+/* ---------- الواجبات المنزلية والإشعارات ---------- */
+const isHw = (n) => n.kind === 'hw';
+const hwReqs = (n) => S.reqs.filter((r) => r.type === HW + n.id);
+const hwTodo = () => S.notes.filter((n) => isHw(n) && !hwReqs(n).length);
+const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
+const told = new Set();
+let stopNotes = null;
+function watchNotes() {
+  const uid = S.user.uid;
+  stopNotes = backend.watchNotifications(uid, async (ns) => {
+    if (!S.user || S.user.uid !== uid) return;
+    const before = new Set(S.notes.map((n) => n.id));
+    S.notes = ns;
+    const fresh = ns.filter((n) => !n.read && !told.has(n.id));
+    fresh.forEach((n) => { told.add(n.id); toast(n.text, isHw(n) ? 'ok' : ''); if (!isHw(n)) backend.markRead(n.id).catch(() => {}); });
+    if (S.topics) saveOffline(uid, S);
+    // وصل واجب والمنصة مفتوحة: نعيد قراءة المواضيع لأن الواجب قد يفتح موضوعًا جديدًا
+    if (S.topics && ns.some((n) => isHw(n) && !before.has(n.id) && !S.topics.some((t) => t.id === n.topicId && !t.locked))) {
+      try { const pr = await backend.getProfile(uid), tp = await backend.listTopicsForStudent(pr); S.profile = pr; S.topics = tp; saveOffline(uid, S); } catch (e) { /* عند الزيارة التالية */ }
+    }
+    if (/^#\/(homework)?$/.test(location.hash || '#/') && !typing()) render();
+  });
 }
-backend.onAuth(async (u) => {
-  S.user = u; S.profile = null; S.topics = null;
+const quick = (p, t = 9000) => Promise.race([p, new Promise((_, no) => setTimeout(() => no({ code: 'unavailable' }), t))]);
+const isNet = (e) => navigator.onLine === false || ['unavailable', 'auth/network-request-failed'].includes(e && e.code);
+async function goOffline() {
+  const v = await loadOffline(S.user.uid);
+  if (!v || v.stale) { S.noNet = v ? 'stale' : 'none'; return false; }
+  Object.assign(S, { offline: true, offNow: v.now, offUntil: v.until, profile: v.profile, topics: v.topics, notes: v.notes || [], reqs: v.reqs || [] });
+  return true;
+}
+async function boot(u) {
+  if (stopNotes) { stopNotes(); stopNotes = null; }
+  Object.assign(S, { user: u, profile: null, topics: null, notes: [], reqs: [], offline: false, noNet: '' });
   if (u) {
-    try { S.profile = await backend.getProfile(u.uid); } catch (e) { S.profile = null; }
-    if (!S.profile) { try { if (await backend.isAdmin(u.uid)) S.profile = { uid: u.uid, name: 'معاينة المشرف', level: '3as', stream: 'sciences', status: 'approved', courses: [], vipTopics: [], preview: true }; } catch (e) { /* ليس مشرفًا */ } }
+    try {
+      if (navigator.onLine === false && !demo) throw { code: 'unavailable' };
+      S.profile = await quick(backend.getProfile(u.uid));
+    } catch (e) { if (isNet(e)) await goOffline(); }
+    if (!S.profile && !S.noNet) { try { if (await backend.isAdmin(u.uid)) S.profile = { uid: u.uid, name: 'معاينة المشرف', level: '3as', stream: 'sciences', status: 'approved', courses: [], vipTopics: [], preview: true }; } catch (e) { /* ليس مشرفًا */ } }
+    if (S.profile && !S.offline && S.profile.status !== 'approved') clearOffline(u.uid);
   }
   S.ready = true; render();
-});
+}
+window.__on = () => { if (S.user) boot(S.user); };
+window.addEventListener('online', () => { if (S.offline || S.noNet) window.__on(); });
+backend.onAuth(boot);
 window.addEventListener('hashchange', render);
 
 async function render() {
@@ -168,6 +209,7 @@ async function render() {
   const h = location.hash || '#/';
   if (h === '#/install') return viewInstall();
   if (!S.user) return viewAuth();
+  if (!S.profile && S.noNet) return viewState('📴', 'لا يوجد اتصال بالإنترنت', S.noNet === 'stale' ? 'مرّت مدة طويلة دون اتصال. اتصل بالإنترنت مرة واحدة لتُجدَّد مواضيعك المحفوظة.' : 'اتصل بالإنترنت لفتح المنصة. بعد أول دخول تبقى مواضيعك المفتوحة محفوظة على جهازك.');
   if (!S.profile) return viewComplete();
   if (S.profile.status === 'pending') return viewState('⏳', 'طلبك قيد المراجعة', 'سجّلتَ بنجاح يا ' + esc(S.profile.name) + '. سيراجع الأستاذ طلبك ويقبله قريبًا، وبعدها تفتح لك مواضيع شعبتك. أعد زيارة هذه الصفحة لاحقًا.');
   if (S.profile.status === 'blocked') return viewState('🚫', 'لم يُقبل طلبك', 'تواصل مع الأستاذ إن كنتَ ترى أنّ في الأمر خطأ.');
@@ -176,17 +218,26 @@ async function render() {
     const did = deviceId();
     if (!S.profile.deviceId) { try { await backend.bindDevice(S.user.uid, did); S.profile.deviceId = did; } catch (e) { /* يُعاد عند الدخول التالي */ } }
     else if (S.profile.deviceId !== did) return viewState('📱', 'هذا الحساب مرتبط بجهاز آخر', 'حسابك مفتوح على جهاز واحد فقط. إن غيّرتَ هاتفك أو حاسوبك فتواصل مع الأستاذ ليفرّغ الجهاز القديم.');
-    showNotes();
+    if (!S.offline && !stopNotes) watchNotes();
   }
   if (!followDone()) return viewFollow();
   if (!S.topics && !S.loadingTopics) {
     S.loadingTopics = true;
     viewDash();
-    try { S.topics = await backend.listTopicsForStudent(S.profile); } catch (e) { S.topics = []; toast(arErr(e), 'err'); }
+    const uid = S.user.uid;
+    try {
+      const [topics, reqs] = await quick(Promise.all([backend.listTopicsForStudent(S.profile), S.profile.preview ? [] : backend.myRequests(uid).catch(() => S.reqs)]), 25000);
+      S.topics = topics; S.reqs = reqs;
+      if (!S.profile.preview) saveOffline(uid, S);
+    } catch (e) { if (!(isNet(e) && await goOffline())) { S.topics = []; toast(arErr(e), 'err'); } }
     S.loadingTopics = false;
+    return render();
   }
   if (h === '#/services') return viewServices();
   if (h === '#/subscribe') return viewSubscribe();
+  if (h === '#/homework') return viewHomework();
+  const hm = h.match(/^#\/hw\/(.+)$/);
+  if (hm) return viewHw(decodeURIComponent(hm[1]));
   const m = h.match(/^#\/topic\/(.+)$/);
   if (m && S.topics) return viewTopic(decodeURIComponent(m[1]));
   viewDash();
@@ -231,7 +282,7 @@ function bind(sel, ev, fn) { root.querySelectorAll(sel).forEach((el) => el.addEv
 function acts(map) {
   root.querySelectorAll('[data-act]').forEach((el) => el.addEventListener('click', (e) => { const f = map[el.dataset.act]; if (f) f(el, e); }));
 }
-const doLogout = () => { S.topics = null; location.hash = '#/'; backend.signOut(); };
+const doLogout = () => { if (S.user) clearOffline(S.user.uid); S.topics = null; location.hash = '#/'; backend.signOut(); };
 
 /* ---------- الدخول والتسجيل ---------- */
 function viewAuth() {
@@ -295,7 +346,7 @@ function viewState(icon, title, text) {
   <button class="btn" data-act="refresh">تحديث الحالة</button></div></main>${footer()}`;
   acts({
     logout: doLogout,
-    refresh: async () => { S.profile = await backend.getProfile(S.user.uid); render(); }
+    refresh: window.__on
   });
 }
 
@@ -326,8 +377,9 @@ function courseBanner(p) {
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" style="width:auto;margin:0" data-act="reqcourse">اطلب الفتح من الأستاذ</button></div></div>`;
 }
 const lockedVip = () => (S.topics || []).filter((t) => t.access === 'vip' && t.locked);
+const pubVip = (t) => t.access === 'vip' && !t.private;
 function vipBanner() {
-  const L = lockedVip(), tot = (S.topics || []).filter((t) => t.access === 'vip').length;
+  const L = lockedVip(), tot = (S.topics || []).filter(pubVip).length;
   if (!tot) return '';
   return `<div class="promo vipb"><div>${STAMP}<span>${tot - L.length ? `مفتوح لك ${tot - L.length} من ${tot}. ` : ''}${L.length ? 'الباقي مقفل: يفتحه لك الأستاذ من لوحته بعد حضورك الحصة.' : 'كل الحصريات مفتوحة لحسابك.'}</span></div>
     ${L.length ? `<button class="btn pri" style="width:auto;margin:0" data-act="reqvip">${ic('lock', 16)} اطلب فتح الحصريات</button>` : ''}</div>`;
@@ -372,16 +424,17 @@ function pdfDialog(t) {
 }
 // الفتح لا يتم على جهاز التلميذ. التلميذ يرسل طلبًا، والأستاذ يفتح من لوحته بحسابه.
 async function reqCourse() {
-  try { await backend.createRequest({ uid: S.user.uid, name: S.profile.name, email: S.user.email, phone: S.profile.phone || '', type: 'course', message: 'أرجو فتح دورة الدوال الحصرية لحسابي' }); toast('✅ تم إرسال طلبك بنجاح — بعد قبوله من الأستاذ سيصلك إشعار ويُفتح لك الموضوع', 'ok'); }
+  try { await sendReq({ uid: S.user.uid, name: S.profile.name, email: S.user.email, phone: S.profile.phone || '', type: 'course', message: 'أرجو فتح دورة الدوال الحصرية لحسابي' }); toast('✅ تم إرسال طلبك بنجاح — بعد قبوله من الأستاذ سيصلك إشعار ويُفتح لك الموضوع', 'ok'); }
   catch (e) { toast(arErr(e), 'err'); }
 }
 async function reqVip() {
-  try { await backend.createRequest({ uid: S.user.uid, name: S.profile.name, email: S.user.email, phone: S.profile.phone || '', type: 'vip', message: 'أرجو فتح المواضيع الحصرية لحسابي' }); toast('✅ تم إرسال طلبك بنجاح — بعد قبوله من الأستاذ سيصلك إشعار ويُفتح لك الموضوع', 'ok'); }
+  try { await sendReq({ uid: S.user.uid, name: S.profile.name, email: S.user.email, phone: S.profile.phone || '', type: 'vip', message: 'أرجو فتح المواضيع الحصرية لحسابي' }); toast('✅ تم إرسال طلبك بنجاح — بعد قبوله من الأستاذ سيصلك إشعار ويُفتح لك الموضوع', 'ok'); }
   catch (e) { toast(arErr(e), 'err'); }
 }
 
 
 const sectionOf = (t) => {
+  if (t.private) return '📬 واجباتي المنزلية';
   if (t.section) return t.section;
   if (t.stream === 'mt') return '🎯 خاص بشعبتي الرياضيات والتقني رياضي';
   const s = t.title || '';
@@ -399,7 +452,7 @@ const sections = (list) => { const m = new Map(); list.forEach((t) => { const k 
 const goldText = (t) => [STREAMS[t.stream], LEVELS[t.level], t.year].filter(Boolean).map((x) => esc(String(x))).join(' · ');
 const card = (t, done, fav) => `<a class="card" href="#/topic/${encodeURIComponent(t.id)}">
         ${done.has(t.id) ? '<span class="done">✓</span>' : ''}${fav.has(t.id) ? '<span class="favmark">⭐</span>' : ''}
-        <span class="tag ${t.kind}">${KINDS[t.kind] || ''}</span>${t.stream === 'mt' ? ' <span class="tag" style="background:#10263f;color:#9fd0ff">رياضيات · تقني</span>' : ''}${t.access === 'vip' ? ' ' + STAMP : ''}${t.locked ? ' <span class="tag" style="background:#3a1216;color:#ffb4b4">' + ic('lock', 13) + ' مقفل</span>' : ''}
+        <span class="tag ${t.kind}">${KINDS[t.kind] || ''}</span>${t.stream === 'mt' ? ' <span class="tag" style="background:#10263f;color:#9fd0ff">رياضيات · تقني</span>' : ''}${pubVip(t) ? ' ' + STAMP : ''}${t.locked ? ' <span class="tag" style="background:#3a1216;color:#ffb4b4">' + ic('lock', 13) + ' مقفل</span>' : ''}
         <h3>${esc(t.title)}</h3>
         <div class="meta gold">${goldText(t)}</div>${t.term ? `<div class="meta">${TERMS[t.term] || ''}</div>` : ''}</a>`;
 
@@ -461,6 +514,7 @@ function viewDash() {
        <div class="gstats"><span class="chip">🔥 ${st.streak || 1} يوم متتالٍ</span><span class="chip">⭐ ${xp} نقطة</span><span class="chip">🏅 المستوى ${Math.floor(xp / 100) + 1}</span></div>
        <p>${S.topics ? `أنجزتَ ${all.filter((t) => done.has(t.id)).length} من ${all.length} موضوعًا` : 'جارٍ تحميل مواضيعك…'}</p></div>
    </section>
+   ${hwBanner()}
    ${subBanner(p)}
    ${honorBoard()}${disciplineBlock()}
    ${installCard()}
@@ -485,16 +539,70 @@ function viewDash() {
   qi.addEventListener('input', () => { S.q = qi.value; const pos = qi.selectionStart; viewDash(); const n = root.querySelector('#q'); n.focus(); n.setSelectionRange(pos, pos); });
 }
 
+/* ---------- واجباتي المنزلية ---------- */
+const hwState = (n) => { const rs = hwReqs(n); return !rs.length ? ['pending', 'لم ترسل حلك بعد'] : rs.every((r) => r.status === 'done') ? ['approved', 'راجعه الأستاذ'] : ['approved', 'وصل حلك إلى الأستاذ']; };
+function hwBanner() {
+  const L = hwTodo(); if (!L.length) return '';
+  const n = L[0];
+  return `<a class="promo hwb" href="#/hw/${encodeURIComponent(n.id)}"><div><b>📬 ${n.read ? 'واجب منزلي ينتظر حلك' : 'وصلك واجب منزلي جديد'}: ${esc(n.title)}</b><span>${esc(n.message)}</span></div><span class="btn pri">افتح الواجب</span></a>${L.length > 1 ? `<p class="meta" style="margin:-6px 6px 14px"><a href="#/homework">لديك ${L.length} واجبات لم ترسل حلها</a></p>` : ''}`;
+}
+const pageHead = (back, title) => `${demoBar()}${header(`${topNav()}<span class="chip">${esc(S.profile.name)}</span>${logoutBtn}`)}<main class="wrap"><div class="vh"><a class="btn sm" href="${back}">${ic('back', 16)} ${back === '#/' ? 'الرئيسية' : 'واجباتي'}</a><h1 style="margin-top:14px">${title}</h1>`;
+function viewHomework() {
+  const L = S.notes.filter(isHw);
+  root.innerHTML = `${pageHead('#/', 'واجباتي المنزلية')}</div>
+   <div class="list">${L.map((n) => { const [c, t] = hwState(n); return `<a class="item hwi" href="#/hw/${encodeURIComponent(n.id)}"><div class="grow"><b>${n.read ? '' : '🔴 '}${esc(n.title)}</b><small>${esc(n.message)}</small></div><span class="st ${c}">${t}</span><small>${fmtDate(n.createdAt)}</small></a>`; }).join('') || '<div class="empty">لا واجبات بعد. يظهر هنا كل واجب يرسله إليك الأستاذ.</div>'}</div></main>${footer()}`;
+  acts({ logout: doLogout });
+}
+const linkify = (s) => esc(s).replace(/https:\/\/[^\s<]+/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`).replace(/\n/g, '<br>');
+function viewHw(id) {
+  const n = S.notes.find((x) => x.id === id && isHw(x));
+  if (!n) { // قد لا تكون الإشعارات وصلت بعد
+    root.innerHTML = `${pageHead('#/homework', 'الواجب المنزلي')}</div><div class="empty">جارٍ فتح الواجب…</div></main>`; acts({ logout: doLogout });
+    setTimeout(() => { if (location.hash === '#/hw/' + encodeURIComponent(id)) { if (S.notes.some((x) => x.id === id)) viewHw(id); else location.hash = '#/homework'; } }, 2500);
+    return;
+  }
+  if (!n.read && !S.offline) { n.read = true; backend.markRead(n.id).catch(() => {}); }
+  const rs = hwReqs(n), [c, st] = hwState(n), t = (S.topics || []).find((x) => x.id === n.topicId), dk = 'alo-draft-' + id;
+  root.innerHTML = `${pageHead('#/homework', esc(n.title))}<span class="st ${c}">${st}</span> <small class="meta">${fmtDate(n.createdAt)}</small></div>
+   <div class="panel hwp"><h3>رسالة الأستاذ</h3><p>${linkify(n.message)}</p>
+    ${t ? `<a class="btn pri" href="#/topic/${encodeURIComponent(t.id)}">${ic('file')} افتح موضوع الواجب</a>` : '<p class="meta">الموضوع غير متاح الآن. راجع الأستاذ.</p>'}</div>
+   ${rs.length ? `<div class="panel hwp"><h3>ما أرسلته</h3>${rs.map((r) => `<div class="hws">${linkify(r.message)}<small class="meta">${fmtDate(r.createdAt)}</small></div>`).join('')}</div>` : ''}
+   <form class="panel hwp" id="hwf"><h3>${rs.length ? 'أرسل إضافة أو تصحيحًا' : 'أرسل حلك إلى الأستاذ'}</h3>
+    <label for="hwt">حلك</label><textarea id="hwt" name="message" required minlength="2" maxlength="20000" placeholder="اكتب خطوات الحل والنتائج. ويمكنك لصق رابط صورة حلك من Google Drive."></textarea>
+    <button class="btn pri">إرسال الحل</button></form></main>${footer()}`;
+  acts({ logout: doLogout });
+  root.querySelectorAll('.hws,.hwp p').forEach(typeset);
+  const f = root.querySelector('#hwf'), ta = f.message, btn = f.querySelector('button');
+  try { ta.value = localStorage.getItem(dk) || ''; } catch (e) { /* لا مسودة */ }
+  ta.addEventListener('input', () => { try { localStorage.setItem(dk, ta.value); } catch (e) { /* لا مسودة */ } });
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const message = ta.value.trim(); if (!message) return;
+    btn.disabled = true; btn.textContent = 'جارٍ الإرسال…';
+    const slow = setTimeout(() => toast('الاتصال ضعيف. أبقِ هذه الصفحة مفتوحة حتى يصل حلك.', 'err'), 12000);
+    try {
+      const r = { uid: S.user.uid, name: S.profile.name, email: S.user.email, phone: S.profile.phone || '', type: HW + n.id, message };
+      await sendReq(r);
+      S.reqs = [{ ...r, id: 'l' + Date.now(), status: 'new', createdAt: Date.now() }, ...S.reqs];
+      localStorage.removeItem(dk); saveOffline(S.user.uid, S);
+      toast('✅ وصل حلك إلى الأستاذ', 'ok');
+      if (!rs.length) addXp(30, 'إرسال واجب منزلي');
+      if (location.hash === '#/hw/' + encodeURIComponent(id)) viewHw(id);
+    } catch (er) { toast(er.message === OFF_MSG ? 'لا يوجد اتصال. حلك محفوظ هنا، أرسله عند عودة الإنترنت.' : arErr(er), 'err'); btn.disabled = false; btn.textContent = 'إرسال الحل'; }
+    clearTimeout(slow);
+  });
+}
+
 /* ---------- الاشتراك ---------- */
 function subBanner(p) {
   if (!p || p.preview) return '';
-  const s = subInfo(p);
+  const s = sub(p);
   if (s.paid) return `<a class="subbar ok" href="#/subscribe"><span>✅ اشتراكك مفعّل — حتى ${fmtDate(s.until)}</span><b>${s.daysLeft} يومًا متبقية</b></a>`;
   if (s.trial) return `<a class="subbar trial" href="#/subscribe"><span>🎁 فترة تجريبية مجانية — متبقٍّ ${s.daysLeft} يومًا</span><b>فعّل اشتراكك</b></a>`;
   return `<a class="subbar exp" href="#/subscribe"><span>⛔ انتهت فترتك التجريبية — المحتوى مقفل</span><b>فعّل الآن</b></a>`;
 }
 function subWall(ctx) {
-  const s = subInfo(S.profile);
+  const s = sub(S.profile);
   const head = s.expired ? 'انتهت فترتك التجريبية' : 'فعّل اشتراكك';
   return `<div class="panel subwall" style="max-width:560px;margin:24px auto">
     <div style="font-size:2.4em;line-height:1;text-align:center">${ic('lock', 44)}</div>
@@ -557,7 +665,7 @@ function viewTopic(id) {
     acts({ reqvip: reqVip, logout: doLogout });
     return;
   }
-  const sb = subInfo(S.profile);
+  const sb = sub(S.profile);
   if (!sb.active && !S.profile.preview) {
     root.innerHTML = `${demoBar()}${header(`${topNav()}<span class="chip">${esc(S.profile.name)}</span>${logoutBtn}`)}
     <main class="wrap"><div class="vh"><a class="btn sm noprint" href="#/">${ic('back', 16)} كل المواضيع</a>
@@ -566,6 +674,7 @@ function viewTopic(id) {
     wireRedeem();
     return;
   }
+  const hw = S.notes.find((n) => isHw(n) && n.topicId === id), todo = hw && !hwReqs(hw).length;
   const showSol = S.vtab === 'sol';
   const unlocked = !!S.shown[id] || getUnlocked().has(id) || !(t.quiz && t.quiz.length);
   localStorage.setItem('alostora_last_' + S.user.uid, id);
@@ -577,20 +686,22 @@ function viewTopic(id) {
      <div style="margin-top:14px"><span class="tag ${t.kind}">${KINDS[t.kind] || ''}</span> <span class="chip gold">${goldText(t)}</span>${t.term ? ` <span class="meta chip">${TERMS[t.term] || ''}</span>` : ''}</div>
      <h1>${esc(t.title)}</h1><div class="titlestamp">${t.access === 'vip' ? STAMP : ''}${dateStamp(t)}</div></div>
    <div class="vtabs"><button class="btn ${showSol ? '' : 'on'}" data-act="tab" data-t="st">${ic('file')} نص الموضوع</button>
-     <button class="btn ${showSol ? 'on' : ''}" data-act="tab" data-t="sol">${ic('book')} الحل المفصّل ${unlocked ? '' : ic('lock', 15)}</button>
+     <button class="btn ${showSol ? 'on' : ''}" data-act="tab" data-t="sol">${ic('book')} الحل المفصّل ${unlocked && !todo ? '' : ic('lock', 15)}</button>
      <span class="sp"></span>
      <button class="btn" data-act="fav">${ic('star')} ${fav ? 'في المفضلة' : 'أضف للمفضلة'}</button>
      <button class="btn" data-act="exam">${ic('timer')} وضع الاختبار</button>
      <button class="btn" data-act="done">${ic('check')} ${done.has(id) ? 'تمّت مراجعته' : 'علّمه كمُنجَز'}</button></div>
+   ${hw ? `<a class="promo hwb noprint" href="#/hw/${encodeURIComponent(hw.id)}"><div><b>📬 واجب منزلي من الأستاذ</b><span>${esc(hw.message)}</span></div><span class="btn sm pri">${todo ? 'أرسل حلك' : '✓ أرسلتَ حلك'}</span></a>` : ''}
    ${S.timer && S.timer.id === id ? '<div class="timerbar">⏱ الوقت المتبقي: <b id="tm">--:--:--</b> <button class="btn sm" data-act="stopt">إيقاف</button></div>' : ''}
-   ${showSol && !unlocked ? quizHtml(t)
+   ${showSol && todo ? `<div class="doc quiz" style="text-align:center"><h3>الحل يُفتح بعد أن ترسل حلك</h3><p class="meta">هذا الموضوع واجب منزلي. أرسل محاولتك للأستاذ أولًا.</p><a class="btn pri" style="width:auto" href="#/hw/${encodeURIComponent(hw.id)}">أرسل حلك</a></div>`
+     : showSol && !unlocked ? quizHtml(t)
      : `<div class="pdfbar noprint"><button class="btn sm" data-act="zout" aria-label="تصغير">${ic('minus')}</button><b id="zl">${Math.round(S.zoom * 100)}%</b><button class="btn sm" data-act="zin" aria-label="تكبير">${ic('plus')}</button><span class="sp"></span><button class="btn sm pri" data-act="pdf">${ic('dl')} تحميل PDF محمي</button></div>
      <article class="doc pdfview" id="doc" style="--z:${S.zoom};--wm:${wmUrl()}">${paperHtml(renderRich(showSol ? t.solution : t.statement), t) || '<p class="meta">لا يوجد محتوى نصي هنا.</p>'}
         ${(showSol ? t.solutionUrl : t.statementUrl) ? `<p><a class="btn" target="_blank" rel="noopener" href="${esc(showSol ? t.solutionUrl : t.statementUrl)}">فتح الملف المرفق (PDF)</a></p>` : ''}</article>`}
    <div class="nav2 noprint">${next ? `<a class="btn" href="#/topic/${encodeURIComponent(next.id)}">← ${esc(next.title.slice(0, 30))}</a>` : '<span></span>'}${prev ? `<a class="btn" href="#/topic/${encodeURIComponent(prev.id)}">${esc(prev.title.slice(0, 30))} →</a>` : '<span></span>'}</div>
   </main>${footer()}`;
   lazyTypeset(root.querySelector('#doc'));
-  if (showSol && !unlocked) typeset(root.querySelector('.quiz'));
+  if (showSol && !unlocked && !todo) typeset(root.querySelector('.quiz'));
   window.scrollTo(0, 0);
   startTimer(id);
   acts({
@@ -649,9 +760,9 @@ async function viewServices() {
   const p = S.profile;
   root.innerHTML = `${demoBar()}${header(`${topNav()}<span class="chip">${esc(p.name)}</span>${logoutBtn}`)}
   <main class="wrap"><div class="vh"><a class="btn sm" href="#/">← الرئيسية</a><h1>خدمات الأستاذ لتلاميذه</h1><p class="meta">اختر الخدمة واكتب طلبك، وسيتواصل معك الأستاذ بعد مراجعته.</p></div>
-  <div class="svc">${Object.entries(REQ_TYPES).map(([k, v]) => `<form class="panel" data-type="${k}"><h3 style="margin-top:0;color:var(--gold)">${{ zoom: '🎥', books: '📚', plan: '🗺️' }[k]} ${v}</h3>
-    <p class="meta">${{ zoom: 'حصة فردية أو لمجموعة صغيرة عبر زوم، تحدد فيها الدرس والوقت المناسب.', books: 'اطلب نسخة من مجلات الأستاذ وسلاسله وكتبه، واذكر العنوان الذي تريده.', plan: 'اذكر الوحدة (مثلًا الدوال الأسية واللوغاريتمية) ومستواك، فتصلك خطة عمل ومنهجية دراسة.' }[k]}</p>
-    <label>رسالتك</label><textarea name="message" required minlength="6" placeholder="${{ zoom: 'الدرس المطلوب، الأيام والساعات المناسبة…', books: 'عنوان المجلة أو الكتاب المطلوب…', plan: 'الوحدة التي تريد خطة لها ومستواك الحالي…' }[k]}"></textarea>
+  <div class="svc">${Object.entries(REQ_TYPES).map(([k, v]) => `<form class="panel" data-type="${k}"><h3 style="margin-top:0;color:var(--gold)">${{ course: '🔓', zoom: '🎥', books: '📚', plan: '🗺️' }[k] || '📩'} ${v}</h3>
+    <p class="meta">${{ course: 'اطلب من الأستاذ فتح مواضيع الدورة الحصرية لحسابك، ويصلك إشعار عند فتحها.', zoom: 'حصة فردية أو لمجموعة صغيرة عبر زوم، تحدد فيها الدرس والوقت المناسب.', books: 'اطلب نسخة من مجلات الأستاذ وسلاسله وكتبه، واذكر العنوان الذي تريده.', plan: 'اذكر الوحدة (مثلًا الدوال الأسية واللوغاريتمية) ومستواك، فتصلك خطة عمل ومنهجية دراسة.' }[k] || ''}</p>
+    <label>رسالتك</label><textarea name="message" required minlength="6" placeholder="${{ course: 'اسمك، والدورة التي تريد فتحها…', zoom: 'الدرس المطلوب، الأيام والساعات المناسبة…', books: 'عنوان المجلة أو الكتاب المطلوب…', plan: 'الوحدة التي تريد خطة لها ومستواك الحالي…' }[k] || 'اكتب طلبك…'}"></textarea>
     <label>هاتفك للتواصل</label><input name="phone" type="tel" dir="ltr" style="text-align:right" value="${esc(p.phone || '')}">
     <button class="btn pri">إرسال الطلب</button></form>`).join('')}</div>
   <h3 style="margin-top:34px">طلباتي</h3><div class="list" id="myreq"><div class="skel"></div></div>
@@ -660,12 +771,12 @@ async function viewServices() {
   root.querySelectorAll('form[data-type]').forEach((f) => f.addEventListener('submit', async (e) => {
     e.preventDefault();
     const d = Object.fromEntries(new FormData(f)); const btn = f.querySelector('button'); btn.disabled = true;
-    try { await backend.createRequest({ uid: S.user.uid, name: p.name, email: S.user.email, phone: (d.phone || '').trim(), type: f.dataset.type, message: d.message.trim() }); toast('✅ تم إرسال طلبك بنجاح — بعد قبوله من الأستاذ سيصلك إشعار ويُفتح لك الموضوع', 'ok'); viewServices(); }
+    try { await sendReq({ uid: S.user.uid, name: p.name, email: S.user.email, phone: (d.phone || '').trim(), type: f.dataset.type, message: d.message.trim() }); toast('✅ تم إرسال طلبك بنجاح — بعد قبوله من الأستاذ سيصلك إشعار ويُفتح لك الموضوع', 'ok'); viewServices(); }
     catch (er) { toast(arErr(er), 'err'); btn.disabled = false; }
   }));
   try {
-    const rs = await backend.myRequests(S.user.uid);
+    const rs = (S.offline ? S.reqs : await backend.myRequests(S.user.uid)).filter((r) => !isHwReq(r));
     const box = root.querySelector('#myreq');
-    if (box) box.innerHTML = rs.length ? rs.map((r) => `<div class="item"><div class="grow"><b>${esc(REQ_TYPES[r.type] || r.type)}</b><small>${esc(r.message)}</small></div><span class="st ${r.status === 'done' ? 'approved' : 'pending'}">${r.status === 'done' ? 'تمت المعالجة' : 'قيد الانتظار'}</span><small>${fmtDate(r.createdAt)}</small></div>`).join('') : '<div class="empty">لا طلبات بعد.</div>';
+    if (box) box.innerHTML = rs.length ? rs.map((r) => `<div class="item"><div class="grow"><b>${esc(REQ_LABEL(r.type))}</b><small>${esc(r.message)}</small></div><span class="st ${r.status === 'done' ? 'approved' : 'pending'}">${r.status === 'done' ? 'تمت المعالجة' : 'قيد الانتظار'}</span><small>${fmtDate(r.createdAt)}</small></div>`).join('') : '<div class="empty">لا طلبات بعد.</div>';
   } catch (e) { const box = root.querySelector('#myreq'); if (box) box.innerHTML = ''; }
 }

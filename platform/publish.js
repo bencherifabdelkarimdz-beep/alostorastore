@@ -1,7 +1,7 @@
 // نشر موضوع جاهز بفتح رابط واحد: publish.html?t=<المعرّف>#<المفتاح>
 // الموضوع مشفّر في inbox/<المعرّف>.enc (المستودع عام)، والمفتاح في الرابط فقط بعد # فلا يصل إلى الخادم.
 // الكتابة في Firestore تتم بحساب المشرف المسجَّل في هذا المتصفح، كما في لوحة المشرف.
-import { backend, STREAMS, LEVELS, esc, arErr } from './core.js?v=publish1';
+import { backend, STREAMS, LEVELS, esc, arErr } from './core.js?v=publish2';
 
 const root = document.getElementById('app');
 const id = new URLSearchParams(location.search).get('t') || '';
@@ -55,7 +55,7 @@ async function run() {
 // الموضوع منشور من قبل: لا نكتب فوق تعديلاتك إلا بطلبك
 function exists(old) {
   page('📌', 'هذا الموضوع موجود في المنصة', `${names(old)}<p>لم يتغير شيء. إن كان الرابط لنسخة مصححة فاضغط «حدّث المحتوى»؛ يتغير النص والحل والأسئلة فقط، ويبقى القفل والترتيب كما ضبطتهما.</p>
-  <p><button class="btn pri" id="up">حدّث المحتوى</button></p>${old.some((t) => t.access === 'vip') ? openBtn : ''}${links}`);
+  <p><button class="btn pri" id="up">حدّث المحتوى</button></p>${old.some((t) => t.access === 'vip') ? openBtn : ''}${sendBtn(old)}${links}`);
   on('#up', guard(async () => {
     page('⏳', 'جارٍ التحديث', '');
     for (const o of old) {
@@ -71,10 +71,11 @@ async function done(ids, msg) {
   const saved = (await backend.listAllTopics()).filter((t) => ids.includes(t.id));
   if (saved.length !== ids.length) throw new Error('لم يظهر الموضوع بعد الحفظ. تحقق من لوحة المشرف.');
   const vip = saved.filter((t) => t.access === 'vip');
-  page('✅', msg, `${names(saved)}${vip.length ? '<p>يرى التلاميذ العنوان فقط، ولا يفتح المحتوى إلا بموافقتك.</p>' + openBtn : ''}${links}`);
+  page('✅', msg, `${names(saved)}${vip.length ? '<p>يرى التلاميذ العنوان فقط، ولا يفتح المحتوى إلا بموافقتك.</p>' + openBtn : ''}${sendBtn(saved)}${links}`);
   bindOpen(saved);
 }
 
+const sendBtn = (ts) => `<p><a class="btn" href="./admin.html#send=${ts.map((t) => t.id).join(',')}">📬 أرسله كواجب منزلي مع رسالة</a></p>`;
 const openBtn = '<p><button class="btn grn" id="op">🔓 افتحه لكل التلاميذ المقبولين</button></p><p class="help">لفتحه لتلميذ واحد: لوحة المشرف، ثم اسم التلميذ، ثم «فتح كل المواضيع».</p>';
 function bindOpen(list) {
   if (!root.querySelector('#op')) return;
