@@ -302,3 +302,21 @@ html,body{overflow-x:hidden;max-width:100%}.doc{overflow-wrap:anywhere}
 .maintabs{display:flex;gap:10px;margin:16px 0 8px;flex-wrap:wrap}
 .maintabs button{flex:1;min-width:150px;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:14px;padding:12px 16px;font:inherit;font-weight:800;font-size:1rem;cursor:pointer}
 .maintabs button.on{background:var(--gold);color:#0b1612;border-color:transparent}
+
+/* ---- شريط حالة الاشتراك + جدار التفعيل ---- */
+.subbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;
+  margin:14px 0;padding:14px 20px;border-radius:16px;text-decoration:none;font-weight:800;
+  border:1.5px solid var(--line);background:var(--card);color:var(--text);transition:.15s}
+.subbar:hover{transform:translateY(-1px)}
+.subbar span{font-size:1rem}
+.subbar b{background:rgba(255,255,255,.1);border-radius:999px;padding:5px 14px;font-size:.9rem;white-space:nowrap}
+.subbar.ok{border-color:#2f7d63;background:linear-gradient(90deg,rgba(79,209,161,.14),transparent)}
+.subbar.ok b{color:#5fe0b0}
+.subbar.trial{border-color:#b98f2e;background:linear-gradient(90deg,rgba(232,184,74,.16),transparent)}
+.subbar.trial b{color:#0b1612;background:var(--gold)}
+.subbar.exp{border-color:#b0303a;background:linear-gradient(90deg,rgba(226,34,51,.16),transparent);animation:subpulse 2s ease-in-out infinite}
+.subbar.exp b{color:#0b1612;background:#e23}
+@keyframes subpulse{0%,100%{box-shadow:0 0 0 0 rgba(226,34,51,.0)}50%{box-shadow:0 0 0 4px rgba(226,34,51,.12)}}
+.subwall ol{color:var(--mut)}
+.subwall ol b{color:var(--text)}
+.subwall input{text-transform:uppercase;letter-spacing:1px;font-weight:800}
