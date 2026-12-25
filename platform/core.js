@@ -18,7 +18,11 @@ export const STREAMS = {
 // هل موضوع بشعبة ts يظهر لتلميذ شعبته ps؟ (sci = علوم تجريبية + رياضيات + تقني رياضي، mt = رياضيات + تقني رياضي فقط)
 export const fitsStream = (ts, ps) => ts === ps || ts === 'all' || (ts === 'sci' && ['sciences', 'maths', 'tech'].includes(ps)) || (ts === 'mt' && ['maths', 'tech'].includes(ps));
 export const streamsFor = (ps) => [ps, 'all', ...(['sciences', 'maths', 'tech'].includes(ps) ? ['sci'] : []), ...(['maths', 'tech'].includes(ps) ? ['mt'] : [])];
-export const LEVELS = { '3as': 'الثالثة ثانوي', '2as': 'الثانية ثانوي', '1as': 'الأولى ثانوي' };
+export const LEVELS = {
+  univ: 'جامعي',
+  '3as': 'الثالثة ثانوي', '2as': 'الثانية ثانوي', '1as': 'الأولى ثانوي',
+  '4am': 'الرابعة متوسط', '3am': 'الثالثة متوسط', '2am': 'الثانية متوسط', '1am': 'الأولى متوسط'
+};
 export const KINDS = {
   exclusive: 'موضوع حصري',
   bac: 'بكالوريا',
@@ -36,10 +40,15 @@ export const LINKS = {
   store: '../'
 };
 // أضف هنا أي دورة جديدة: المفتاح بالإنجليزية بلا مسافات، والقيمة اسمها. تظهر تلقائيًّا في لوحة المشرف وفي نموذج المواضيع
-export const COURSES = { functions: 'دورة الدوال الحصرية', sequences: 'دورة المتتاليات', complex: 'دورة الأعداد المركبة', probability: 'دورة الاحتمالات' };
+export const COURSES = { functions: 'دورة الدوال الحصرية', parametric: 'دورة الدوال الوسيطية', sequences: 'دورة المتتاليات', complex: 'دورة الأعداد المركبة', probability: 'دورة الاحتمالات' };
 export const VIP_EMAIL = 'vip@alostora.dz';
 export const REQ_TYPES = { course: 'فتح دورة الدوال الحصرية', zoom: 'حصة خاصة عن بُعد (Zoom)', books: 'نسخة من مؤلفات الأستاذ', plan: 'خطة عمل ودراسة لوحدة من المنهج' };
-export const streamsForLevel = (l) => (l === '1as' ? ['st1', 'lt1'] : ['sciences', 'maths', 'tech', 'gestion', 'lettres']);
+export const streamsForLevel = (l) => {
+  if (l === 'univ') return ['all'];           // جامعي: عام
+  if (l && l.endsWith('am')) return ['all'];  // متوسط: لا شعب، عام لكل التلاميذ
+  if (l === '1as') return ['st1', 'lt1'];     // جذوع مشتركة
+  return ['sciences', 'maths', 'tech', 'gestion', 'lettres']; // 2as / 3as
+};
 
 export const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

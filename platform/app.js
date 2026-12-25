@@ -239,14 +239,16 @@ function viewAuth() {
   root.innerHTML = `${demoBar()}${header('<a class="btn sm" href="../">المتجر</a>')}
   <main class="wrap auth">
    <section class="hero">
-     <img class="logo-badge logo-hero" src="logo-h.png" alt="Alostoramath" height="150"><div class="motto">أبسط مما ترى، وأعمق مما تظن</div><div class="slogan">الأسطورة مر من هنا · أفسحوا الطريق</div><div class="greet-pw">تحيات أبو حرب أسيد في العالم الموازي</div>
-     <h1>مواضيع <span>حصرية</span> بحلولها المفصّلة، لشعبتك أنت</h1>
-     <p>منصة خاصة بتلاميذ الأستاذ بن شريف عبد الكريم: تسجّل مرة واحدة، فتجد مواضيع مستواك وشعبتك مع الحل الكامل لكل تمرين.</p>
+     <img class="logo-badge logo-hero" src="logo-h.png" alt="Alostoramath" height="150">
+     <div class="hero-stamp"><span class="dstamp">✦ منصة الأسطورة · معتمدة ✦</span></div>
+     <div class="motto">أبسط مما ترى، وأعمق مما تظن</div><div class="slogan">الأسطورة مر من هنا · أفسحوا الطريق</div>
+     <h1>كل الرياضيات <span>في مكان واحد</span> — من المتوسط إلى الجامعة</h1>
+     <p>مهما كانت سنتك وشعبتك، تجد كل ما تبحث عنه في الرياضيات في مشوارك الدراسي جاهزًا بحلوله المفصّلة: <b>المتوسط</b> حتى الرابعة متوسط، <b>الثانوي</b> بجميع سنواته، و<b>الجامعي</b> — وبكالوريا جميع الشعب العلمية.</p>
      <div class="social" style="justify-content:flex-start;margin-top:22px"><a href="${LINKS.fb}" target="_blank" rel="noopener">فيسبوك</a><a href="${LINKS.tg}" target="_blank" rel="noopener">تيليغرام</a><a href="${LINKS.ig}" target="_blank" rel="noopener">إنستغرام</a><a href="${LINKS.tt}" target="_blank" rel="noopener">تيك توك</a></div>
      <div class="feat">
-       <div><i>🎯</i><span><b>على قدر شعبتك</b><span>علوم تجريبية، رياضيات، تقني رياضي، تسيير واقتصاد، آداب وفلسفة.</span></span></div>
+       <div><i>🎯</i><span><b>لكل مستوى وكل سنة</b><span>من الرابعة متوسط إلى البكالوريا والجامعة — بكالوريا جميع الشعب العلمية.</span></span></div>
        <div><i>🧠</i><span><b>حاول أولًا ثم افتح الحل</b><span>الحل المفصّل مخفي حتى تقرّر أنت إظهاره، وتتابع ما أنجزته.</span></span></div>
-       <div><i>🔒</i><span><b>للمسجَّلين فقط</b><span>تُفتح المواضيع بعد أن يقبل الأستاذ طلب تسجيلك.</span></span></div>
+       <div><i>📝</i><span><b>انضمّ بخطوات بسيطة</b><span>اضغط «تسجيل جديد»، اكتب اسمك فقط، وقدّم طلب الانضمام لتصبح من أشبال الأسطورة.</span></span></div>
      </div>
    </section>
    <section class="panel">
@@ -254,11 +256,10 @@ function viewAuth() {
      <div class="tabs"><button class="${up ? '' : 'on'}" data-act="tab" data-t="in">دخول</button><button class="${up ? 'on' : ''}" data-act="tab" data-t="up">تسجيل جديد</button></div>
      <form id="f" autocomplete="on" novalidate>
        ${up ? `<label>الاسم واللقب</label><input name="name" required autocomplete="name">` : ''}
-       <label>البريد الإلكتروني</label><input name="email" type="email" required dir="ltr" autocomplete="email" style="text-align:right">
+       <label>البريد الإلكتروني ${up ? '<small style="opacity:.7;font-weight:400">(للدخول لاحقًا)</small>' : ''}</label><input name="email" type="email" required dir="ltr" autocomplete="email" style="text-align:right">
        <label>كلمة السر</label><input name="password" type="password" required minlength="6" dir="ltr" autocomplete="${up ? 'new-password' : 'current-password'}" style="text-align:right">
        ${up ? `<div class="row2"><div><label>المستوى</label><select name="level" id="lvl">${Object.entries(LEVELS).map(([k, v]) => `<option value="${k}" ${k === lvl ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
-       <div><label>الشعبة</label><select name="stream" id="str">${streamsForLevel(lvl).map((k) => `<option value="${k}">${STREAMS[k]}</option>`).join('')}</select></div></div>
-       <label>رقم الهاتف (اختياري)</label><input name="phone" type="tel" dir="ltr" autocomplete="tel" style="text-align:right">` : ''}
+       <div><label>الشعبة</label><select name="stream" id="str">${streamsForLevel(lvl).map((k) => `<option value="${k}">${STREAMS[k]}</option>`).join('')}</select></div></div>` : ''}
        ${S.err ? `<div class="err">${esc(S.err)}</div>` : ''}
        <button class="btn pri" ${S.busy ? 'disabled' : ''}>${up ? 'أنشئ حسابي' : 'ادخل'}</button>
      </form>
