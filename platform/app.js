@@ -384,6 +384,7 @@ const sectionOf = (t) => {
   if (t.section) return t.section;
   if (t.stream === 'mt') return '🎯 خاص بشعبتي الرياضيات والتقني رياضي';
   const s = t.title || '';
+  if (t.stream === 'maths' && /الوسيطية/.test(s)) return '🎯 الدوال الوسيطية — خاص بشعبة الرياضيات';
   if (/السلسلة 0|دوال لا بدّ منها|الأسية واللوغاريتمية/.test(s)) return 'الدوال الأسية واللوغاريتمية';
   if (/المتتاليات/.test(s)) return 'المتتاليات';
   if (/دورة الفصل الأول/.test(s)) return 'دورة الفصل الأول وجميع أفكاره';
@@ -393,11 +394,13 @@ const sectionOf = (t) => {
   return tm && tm !== 'غير محدد' ? 'مواضيع ' + tm : 'مواضيع أخرى';
 };
 const sections = (list) => { const m = new Map(); list.forEach((t) => { const k = sectionOf(t); if (!m.has(k)) m.set(k, []); m.get(k).push(t); }); return [...m.entries()]; };
+// الشعبة والمستوى والسنة بالأصفر الذهبي
+const goldText = (t) => [STREAMS[t.stream], LEVELS[t.level], t.year].filter(Boolean).map((x) => esc(String(x))).join(' · ');
 const card = (t, done, fav) => `<a class="card" href="#/topic/${encodeURIComponent(t.id)}">
         ${done.has(t.id) ? '<span class="done">✓</span>' : ''}${fav.has(t.id) ? '<span class="favmark">⭐</span>' : ''}
         <span class="tag ${t.kind}">${KINDS[t.kind] || ''}</span>${t.stream === 'mt' ? ' <span class="tag" style="background:#10263f;color:#9fd0ff">رياضيات · تقني</span>' : ''}${t.access === 'vip' ? ' ' + STAMP : ''}${t.locked ? ' <span class="tag" style="background:#3a1216;color:#ffb4b4">' + ic('lock', 13) + ' مقفل</span>' : ''}
         <h3>${esc(t.title)}</h3>
-        <div class="meta">${[t.year, TERMS[t.term || '']].filter((x) => x && x !== 'غير محدد').join(' · ')}</div></a>`;
+        <div class="meta gold">${goldText(t)}</div>${t.term ? `<div class="meta">${TERMS[t.term] || ''}</div>` : ''}</a>`;
 
 /* ---------- أشبال الأسطورة + الانضباط + ذكّرني ---------- */
 const CUBS = [['قندوز لينة', ''], ['بوكرابيلة يحي', 'BAC 2026 · علوم تجريبية'], ['بريشي نورهان', 'BAC 2026 · رياضيات'], ['قندوسي وائل', 'BAC 2026 · علوم تجريبية'], ['بشلاغم نورهان', 'BAC 2023 · علوم تجريبية'], ['قادة آسيا', 'BAC 2026 · علوم تجريبية']];
@@ -453,7 +456,7 @@ function viewDash() {
    <section class="greet">
      <div class="ring" style="--p:${pct}"><span>${pct}%</span></div>
      <div><h2>أهلًا ${esc(p.name.split(' ')[0])} 👋</h2>
-       <p><span class="chip">${LEVELS[p.level] || ''}</span> <span class="chip">${STREAMS[p.stream] || ''}</span></p>
+       <p><span class="chip gold">${LEVELS[p.level] || ''}</span> <span class="chip gold">${STREAMS[p.stream] || ''}</span></p>
        <div class="gstats"><span class="chip">🔥 ${st.streak || 1} يوم متتالٍ</span><span class="chip">⭐ ${xp} نقطة</span><span class="chip">🏅 المستوى ${Math.floor(xp / 100) + 1}</span></div>
        <p>${S.topics ? `أنجزتَ ${all.filter((t) => done.has(t.id)).length} من ${all.length} موضوعًا` : 'جارٍ تحميل مواضيعك…'}</p></div>
    </section>
@@ -507,7 +510,7 @@ function viewTopic(id) {
   root.innerHTML = `${demoBar()}${header(`${topNav()}<span class="chip">${esc(S.profile.name)}</span>${logoutBtn}`)}
   <main class="wrap">
    <div class="vh"><a class="btn sm noprint" href="#/">${ic('back', 16)} كل المواضيع</a>
-     <div style="margin-top:14px"><span class="tag ${t.kind}">${KINDS[t.kind] || ''}</span> <span class="meta chip">${[t.year, TERMS[t.term || '']].filter((x) => x && x !== 'غير محدد').join(' · ') || LEVELS[t.level]}</span></div>
+     <div style="margin-top:14px"><span class="tag ${t.kind}">${KINDS[t.kind] || ''}</span> <span class="chip gold">${goldText(t)}</span>${t.term ? ` <span class="meta chip">${TERMS[t.term] || ''}</span>` : ''}</div>
      <h1>${esc(t.title)}</h1><div class="titlestamp">${t.access === 'vip' ? STAMP : ''}${dateStamp(t)}</div></div>
    <div class="vtabs"><button class="btn ${showSol ? '' : 'on'}" data-act="tab" data-t="st">${ic('file')} نص الموضوع</button>
      <button class="btn ${showSol ? 'on' : ''}" data-act="tab" data-t="sol">${ic('book')} الحل المفصّل ${unlocked ? '' : ic('lock', 15)}</button>

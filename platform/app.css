@@ -302,3 +302,7 @@ html,body{overflow-x:hidden;max-width:100%}.doc{overflow-wrap:anywhere}
 .maintabs{display:flex;gap:10px;margin:16px 0 8px;flex-wrap:wrap}
 .maintabs button{flex:1;min-width:150px;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:14px;padding:12px 16px;font:inherit;font-weight:800;font-size:1rem;cursor:pointer}
 .maintabs button.on{background:var(--gold);color:#0b1612;border-color:transparent}
+/* الشعب والسنوات بالأصفر الذهبي */
+.gold,.card .meta.gold,.item small .gold{color:var(--gold);font-weight:800}.item small .gold{display:inline}
+.chip.gold{border-color:rgba(232,184,74,.45)}
+@media print{.gold,.chip.gold{color:#000}}
