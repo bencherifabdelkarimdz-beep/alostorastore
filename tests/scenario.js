@@ -10,9 +10,9 @@
   if (saved) {
     await step('إعادة الفتح دون إنترنت', () => { go('#/'); return till('.today .tile', 'درس اليوم'); });
     await step('قراءة موضوع دون إنترنت', async () => {
-      (await till('.urow:not(.none)', 'وحدة')).click(); (await till('.card', 'المواضيع')).click(); await till('.sheet .katex', 'المعادلات');
+      go('#/plan'); (await till('.urow:not(.none)', 'وحدة')).click(); (await till('.card', 'المواضيع')).click(); await till('.sheet .katex', 'المعادلات');
       // load يطلب الخط فعلا وينتظره، أما check فقد يسبق بدء تحميله على جهاز بطيء
-      for (const [f, s] of [['16px Cairo', 'أ'], ['16px KaTeX_Main', 'x']]) { const l = await document.fonts.load(f, s); if (!l.length || l.some((x) => x.status !== 'loaded')) throw new Error('خط ناقص: ' + f); }
+      for (const [f, s] of [['16px Cairo', 'أ'], ['16px KaTeX_Main', 'x'], ['16px Naskh', 'أ'], ['16px Yad', 'أ'], ['700 16px Kufi', 'أ']]) { const l = await document.fonts.load(f, s); if (!l.length || l.some((x) => x.status !== 'loaded')) throw new Error('خط ناقص: ' + f); }
     });
     return send();
   }
