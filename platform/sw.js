@@ -1,4 +1,4 @@
-const V='alo-v22',L='alo-lib-1';
+const V='alo-v23',L='alo-lib-1';
 const SHELL=['./','index.html','app.css','app.js','core.js','curriculum.js','theme.css','install.js','install.css','offline.js','firebase-config.js','manifest.webmanifest','logo-h.png','globe.js','globe.css','icon-192.png'];
 // المكتبات والخطوط لا تتغير: تُحفظ مرة واحدة ولا يعاد تحميلها مع كل تحديث. عند ترقية مكتبة ارفع رقم L
 const LIBS=['firebase/firebase-app.js','firebase/firebase-auth.js','firebase/firebase-firestore.js','katex/katex.min.js','katex/katex.min.css','katex/contrib/auto-render.min.js','cairo/cairo.css',
