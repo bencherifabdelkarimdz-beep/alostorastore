@@ -20,8 +20,14 @@ adb shell 'echo "chrome --disable-fre --no-first-run --no-default-browser-check"
 adb shell am set-debug-app --persistent com.android.chrome
 adb shell dumpsys package com.android.chrome | grep -m1 versionName || true
 node tests/wait-report.js & P=$!
-sleep 2
-adb shell am start -a android.intent.action.VIEW -d "http://localhost:8124/alostorastore/platform/?ci=offline#/" com.android.chrome
+rm -f tests/out/opened
+# قد يضيع أول فتح لأن النظام ما زال يُقلع، فنعيده فقط إذا لم تصل الصفحة
+for _ in 1 2 3 4; do
+  adb shell am start -a android.intent.action.VIEW -d "http://localhost:8124/alostorastore/platform/?ci=offline#/" com.android.chrome || true
+  for _ in $(seq 20); do [ -f tests/out/opened ] && break 2; sleep 2; done
+  adb exec-out screencap -p > tests/out/android-start.png || true
+  adb shell am force-stop com.android.chrome || true
+done
 R=0; wait $P || R=$?
 adb exec-out screencap -p > tests/out/android.png || true
 adb emu kill || true
