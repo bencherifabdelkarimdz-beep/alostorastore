@@ -28,8 +28,8 @@ const SETS = IOS ? { 'iphone-se': D['iPhone SE'], 'iphone-15': D['iPhone 15'], i
         say(!er.length, name, 'قابلة للتثبيت ' + JSON.stringify(er));
         const mf = await cdp.send('Page.getAppManifest'); say(!mf.errors.length, name, 'ملف التطبيق سليم ' + JSON.stringify(mf.errors));
         await c.setOffline(true); await p.reload(); await p.waitForSelector('.urow', { timeout: 15000 });
-        await p.click('.urow:not(.none)'); await p.click('.card'); await p.waitForSelector('.sheet .katex'); await p.evaluate(() => document.fonts.ready);
-        say(await p.evaluate(() => document.fonts.check('16px Cairo', 'أ') && document.fonts.check('16px KaTeX_Main')), name, 'تعمل دون إنترنت بخطوطها ومعادلاتها');
+        await p.click('.urow:not(.none)'); await p.click('.card'); await p.waitForSelector('.sheet .katex'); 
+        say(await p.evaluate(async () => (await Promise.all([document.fonts.load('16px Cairo', 'أ'), document.fonts.load('16px KaTeX_Main', 'x')])).every((l) => l.length && l.every((x) => x.status === 'loaded'))), name, 'تعمل دون إنترنت بخطوطها ومعادلاتها');
       }
     } catch (e) { say(false, name, e.message.split('\n')[0]); await p.screenshot({ path: path.join(OUT, `${which}-${name}-fail.png`) }).catch(() => {}); }
     await c.close();

@@ -11,7 +11,8 @@
     await step('إعادة الفتح دون إنترنت', () => { go('#/'); return till('.urow', 'الوحدات'); });
     await step('قراءة موضوع دون إنترنت', async () => {
       (await till('.urow:not(.none)', 'وحدة')).click(); (await till('.card', 'المواضيع')).click(); await till('.sheet .katex', 'المعادلات');
-      await document.fonts.ready; if (!document.fonts.check('16px Cairo', 'أ') || !document.fonts.check('16px KaTeX_Main')) throw new Error('الخطوط ناقصة');
+      // load يطلب الخط فعلا وينتظره، أما check فقد يسبق بدء تحميله على جهاز بطيء
+      for (const [f, s] of [['16px Cairo', 'أ'], ['16px KaTeX_Main', 'x']]) { const l = await document.fonts.load(f, s); if (!l.length || l.some((x) => x.status !== 'loaded')) throw new Error('خط ناقص: ' + f); }
     });
     return send();
   }
