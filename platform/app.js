@@ -1,6 +1,7 @@
 import { backend, STREAMS, LEVELS, KINDS, TERMS, LINKS, REQ_TYPES, REQ_LABEL, HW, isHwReq, COURSES, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, TRIAL_DAYS, UNIT_NAMES } from './core.js';
 import { curriculum, unitsIn, findUnit, place, scopeOf, SCOPE_NAMES, TERM_KEYS, weekAt, termAt, weeksText } from './curriculum.js';
 import { saveOffline, loadOffline, clearOffline } from './offline.js';
+import { bookOf, bookHtml, mountBook, pageJpeg } from './book.js';
 import { pushCard, pushSwitch, wirePush, refreshPush, leavePush } from './push.js';
 import { doInstall, installCard, canPrompt, inAppBar, installHtml, wireInstall, checkHtml, runCheck, adoptDevice, leaveInstall } from './install.js';
 
@@ -103,6 +104,8 @@ function lazyTypeset(doc) {
 const copyOf = () => { const p = S.profile || {}; return p.preview ? '' : (S.user && S.user.email) || p.email || p.name || ''; };
 /* عارض بشكل ورقة PDF: كل تمرين في صفحة مستقلة برأسها (الشعار + الختم) وتذييلها */
 function paperHtml(html, t) {
+  const bk = bookOf(html);
+  if (bk) return bookHtml(bk, copyOf());
   const vip = t.access === 'vip';
   const re = /<h[1-6][^>]*>(?:(?!<\/h[1-6]>)[\s\S])*?(?:تمرين|التمرين)/g;
   const idx = []; let m;
@@ -413,10 +416,12 @@ function pdfDialog(t) {
     try { await backend.checkVip(code); } catch (e) { btn.disabled = false; toast('كلمة السر غير صحيحة', 'err'); return; }
     try {
       pg.textContent = 'جارٍ تحميل أدوات الإنشاء…';
-      await Promise.all([loadScript('vendor/pdf/html2canvas.min.js'), loadScript('vendor/pdf/jspdf.umd.min.js')]);
+      const bk = bookOf(renderRich(S.vtab === 'sol' ? t.solution : t.statement));
+      await Promise.all([bk || loadScript('vendor/pdf/html2canvas.min.js'), loadScript('vendor/pdf/jspdf.umd.min.js')]);
       const { jsPDF } = window.jspdf;
       const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true, encryption: { userPassword: code, ownerPassword: code + '·' + Math.random().toString(36).slice(2), userPermissions: ['print'] } });
-      const sheets = [...document.querySelectorAll('#doc .sheet')];
+      for (let i = 1; bk && i <= bk.n; i++) { pg.textContent = `جارٍ إنشاء الصفحة ${i} من ${bk.n}…`; if (i > 1) pdf.addPage(); pdf.addImage(await pageJpeg(bk, i), 'JPEG', 0, 0, 210, 297); }
+      const sheets = bk ? [] : [...document.querySelectorAll('#doc .sheet')];
       for (let i = 0; i < sheets.length; i++) {
         pg.textContent = `جارٍ إنشاء الصفحة ${i + 1} من ${sheets.length}…`;
         await new Promise((r) => setTimeout(r, 30));
@@ -798,6 +803,7 @@ function viewTopic(id) {
   }
   const hw = S.notes.find((n) => isHw(n) && n.topicId === id), todo = hw && !hwReqs(hw).length && !t.solOpen;
   const showSol = S.vtab === 'sol';
+  const bk = bookOf(renderRich(showSol ? t.solution : t.statement));
   const unlocked = !!S.shown[id] || getUnlocked().has(id) || !(t.quiz && t.quiz.length);
   localStorage.setItem('alostora_last_' + S.user.uid, id);
   const fav = getFav().has(id);
@@ -808,7 +814,7 @@ function viewTopic(id) {
    <div class="vh"><a class="btn sm noprint" href="${unitHref(t)}">${ic('back', 16)} ${esc(unitTitle(whereIs(t).unit, whereIs(t).term))}</a>
      <div class="tline"><span class="tag ${t.kind}">${KINDS[t.kind] || ''}</span> <span class="chip gold">${goldText(t)}</span>${w.term !== 'other' ? ` <span class="meta chip">${TERMS[w.term]}</span>` : ''}</div>
      <h1>${esc(t.title)}</h1><div class="titlestamp">${t.access === 'vip' ? STAMP : ''}${dateStamp(t)}</div></div>
-   <div class="vtabs"><button class="btn ${showSol ? '' : 'on'}" data-act="tab" data-t="st">${ic('file')} ${lesson ? 'الدرس' : 'نص الموضوع'}</button>
+   <div class="vtabs"><button class="btn ${showSol ? '' : 'on'}" data-act="tab" data-t="st">${ic('file')} ${bk && !showSol ? 'الكتاب' : lesson ? 'الدرس' : 'نص الموضوع'}</button>
      ${hasSol ? `<button class="btn ${showSol ? 'on' : ''}" data-act="tab" data-t="sol">${ic('book')} الحل المفصّل ${unlocked && !todo ? '' : ic('lock', 15)}</button>` : ''}
      <span class="sp"></span>
      <button class="btn" data-act="fav">${ic('star')} ${fav ? 'في المفضلة' : 'أضف للمفضلة'}</button>
@@ -820,19 +826,19 @@ function viewTopic(id) {
    ${showSol && todo ? `<div class="doc quiz" style="text-align:center"><h3>الحل يُفتح بعد أن ترسل حلك</h3><p class="meta">هذا الموضوع واجب منزلي. أرسل محاولتك للأستاذ أولًا.</p><a class="btn pri" style="width:auto" href="#/hw/${encodeURIComponent(hw.id)}">أرسل حلك</a></div>`
      : showSol && !unlocked ? quizHtml(t)
      : `<div class="pdfbar noprint"><button class="btn sm" data-act="zout" aria-label="تصغير">${ic('minus')}</button><b id="zl">${Math.round(S.zoom * 100)}%</b><button class="btn sm" data-act="zin" aria-label="تكبير">${ic('plus')}</button><span class="sp"></span><button class="btn sm pri" data-act="pdf">${ic('dl')} تحميل PDF محمي</button></div>
-     <article class="doc pdfview" id="doc" style="--z:${S.zoom}">${paperHtml(renderRich(showSol ? t.solution : t.statement), t) || '<p class="meta">لا يوجد محتوى نصي هنا.</p>'}
+     <article class="doc pdfview${bk ? ' bkdoc' : ''}" id="doc" style="--z:${S.zoom}">${paperHtml(renderRich(showSol ? t.solution : t.statement), t) || '<p class="meta">لا يوجد محتوى نصي هنا.</p>'}
         ${(showSol ? t.solutionUrl : t.statementUrl) ? `<p><a class="btn" target="_blank" rel="noopener" href="${esc(showSol ? t.solutionUrl : t.statementUrl)}">فتح الملف المرفق (PDF)</a></p>` : ''}</article>`}
    <div class="nav2 noprint">${next ? `<a class="btn" href="#/topic/${encodeURIComponent(next.id)}">← ${esc(next.title.slice(0, 30))}</a>` : '<span></span>'}${prev ? `<a class="btn" href="#/topic/${encodeURIComponent(prev.id)}">${esc(prev.title.slice(0, 30))} →</a>` : '<span></span>'}</div>
   </main>${footer()}`;
-  lazyTypeset(root.querySelector('#doc'));
+  if (bk && root.querySelector('#doc')) mountBook(root.querySelector('#doc'), bk); else lazyTypeset(root.querySelector('#doc'));
   if (showSol && !unlocked && !todo) typeset(root.querySelector('.quiz'));
   window.scrollTo(0, 0);
   startTimer(id);
   acts({
     logout: doLogout,
     tab: (el) => { S.vtab = el.dataset.t; viewTopic(id); },
-    zin: () => { S.zoom = Math.min(1.6, +(S.zoom + 0.1).toFixed(2)); viewTopic(id); },
-    zout: () => { S.zoom = Math.max(0.7, +(S.zoom - 0.1).toFixed(2)); viewTopic(id); },
+    zin: () => { if (bk) return bkZoom(0.2); S.zoom = Math.min(1.6, +(S.zoom + 0.1).toFixed(2)); viewTopic(id); },
+    zout: () => { if (bk) return bkZoom(-0.2); S.zoom = Math.max(0.7, +(S.zoom - 0.1).toFixed(2)); viewTopic(id); },
     pdf: () => pdfDialog(t),
     install: doInstall,
     fav: () => { const f = getFav(); f.has(id) ? f.delete(id) : f.add(id); setFav(f); viewTopic(id); },
@@ -843,6 +849,13 @@ function viewTopic(id) {
   });
 }
 
+// تكبير الكتاب دون إعادة رسم الصفحة: يبقى التلميذ في المكان الذي يقرؤه
+function bkZoom(d) {
+  const doc = root.querySelector('#doc'), top = doc.getBoundingClientRect().top, at = (innerHeight / 3 - top) / doc.offsetHeight;
+  S.zoom = Math.max(1, Math.min(2.4, +(Math.max(1, S.zoom) + d).toFixed(2)));
+  doc.style.setProperty('--z', S.zoom); root.querySelector('#zl').textContent = Math.round(S.zoom * 100) + '%';
+  if (at > 0) scrollBy(0, doc.getBoundingClientRect().top + at * doc.offsetHeight - innerHeight / 3);
+}
 function startTimer(id) {
   clearInterval(S.tmi);
   const el = root.querySelector('#tm');

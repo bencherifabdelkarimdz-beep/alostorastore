@@ -115,6 +115,7 @@ export function renderRich(src) {
     else if ((m = l.match(/^\s*[-*]\s+(.*)$/))) { flushP(); if (!list || list.t !== 'ul') { flushL(); list = { t: 'ul', items: [] }; } list.items.push(m[1]); }
     else if ((m = l.match(/^\s*\d+[.)]\s+(.*)$/))) { flushP(); if (!list || list.t !== 'ol') { flushL(); list = { t: 'ol', items: [] }; } list.items.push(m[1]); }
     else if ((m = l.match(/^&gt;\s?(.*)$/))) { flushP(); flushL(); out.push('<blockquote>' + inline(m[1]) + '</blockquote>'); }
+    else if ((m = l.match(/^\[\[book:([\w-]+):([\w-]+):(\d+)\]\]$/))) { flushP(); flushL(); out.push(`<div class="book" data-b="${m[1]}" data-k="${m[2]}" data-n="${m[3]}"><p class="meta">📖 كتاب من ${m[3]} صفحة، يظهر بصفحاته كاملة في صفحة التلميذ.</p></div>`); }
     else if (l.trim() === '---') { flushP(); flushL(); out.push('<hr>'); }
     else { flushL(); para.push(l); }
   }
