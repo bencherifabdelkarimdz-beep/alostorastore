@@ -34,7 +34,7 @@ async function run() {
   page('⏳', 'جارٍ النشر', '<p>لا تغلق الصفحة.</p>');
   topics = topics || await load();
   const all = await backend.listAllTopics();
-  const old = topics.flatMap((t) => all.filter((x) => x.title === t.title && x.level === t.level));
+  const old = topics.flatMap((t) => all.filter((x) => !x.hwOf && x.title === t.title && x.level === t.level));
   if (old.length) return exists(old);
   // «كل الشعب العلمية» لا تظهر للتلاميذ إلا بعد نشر قواعد Firestore الجديدة:
   // إن لم تُستعمل في أي موضوع بعد، ننشر نسخة لكل شعبة كي لا يختفي الموضوع

@@ -1,5 +1,6 @@
 // الطبقة المشتركة بين صفحة التلميذ وصفحة المشرف: الثوابت، عرض النصوص والرياضيات، وخلفية البيانات.
 import { CONFIG } from './firebase-config.js';
+export { UNIT_NAMES, UNIT_ORDER } from './curriculum.js';
 
 export const DEMO = !CONFIG || !CONFIG.apiKey;
 
@@ -24,6 +25,7 @@ export const LEVELS = {
   '4am': 'الرابعة متوسط', '3am': 'الثالثة متوسط', '2am': 'الثانية متوسط', '1am': 'الأولى متوسط'
 };
 export const KINDS = {
+  lesson: 'درس',
   exclusive: 'موضوع حصري',
   bac: 'بكالوريا',
   test: 'اختبار',
@@ -41,30 +43,6 @@ export const LINKS = {
 };
 // أضف هنا أي دورة جديدة: المفتاح بالإنجليزية بلا مسافات، والقيمة اسمها. تظهر تلقائيًّا في لوحة المشرف وفي نموذج المواضيع
 export const COURSES = { functions: 'دورة الدوال الحصرية', parametric: 'دورة الدوال الوسيطية', sequences: 'دورة المتتاليات', complex: 'دورة الأعداد المركبة', probability: 'دورة الاحتمالات' };
-// وحدات المنهج حسب التوزيع السنوي (السنة الثالثة ثانوي، كل الشعب) — تُستعمل لتنظيم المواضيع وتصفّحها حسب الوحدة. الترتيب هنا هو ترتيب الظهور.
-export const UNIT_NAMES = {
-  seq: 'المتتاليات العددية',
-  deriv: 'الاشتقاقية ودراسة الدوال',
-  primint: 'الدوال الأصلية والحساب التكاملي',
-  exp: 'الدوال الأسية',
-  log: 'الدوال اللوغاريتمية',
-  explog: 'الدوال الأسية واللوغاريتمية',
-  complex: 'الأعداد المركبة',
-  space: 'الهندسة في الفضاء',
-  proba: 'الاحتمالات',
-  stat: 'الإحصاء',
-  diff: 'المعادلات التفاضلية'
-};
-// الوحدات المقترحة لكل شعبة (إرشاد فقط؛ يمكن للأستاذ اختيار أيّ وحدة لأيّ موضوع)
-export const UNITS_BY_STREAM = {
-  sciences: ['seq', 'deriv', 'primint', 'exp', 'log', 'proba'],
-  maths: ['seq', 'deriv', 'primint', 'exp', 'log', 'complex', 'space', 'proba', 'diff'],
-  tech: ['seq', 'deriv', 'primint', 'exp', 'log', 'complex', 'space', 'proba', 'diff'],
-  gestion: ['seq', 'deriv', 'primint', 'exp', 'log', 'proba', 'stat'],
-  lettres: ['seq', 'deriv', 'explog', 'proba', 'stat']
-};
-export const UNIT_ORDER = Object.keys(UNIT_NAMES);
-export const unitName = (k) => UNIT_NAMES[k] || '';
 export const VIP_EMAIL = 'vip@alostora.dz';
 // تسميات طلبات لا تظهر كبطاقات في صفحة الخدمات
 export const REQ_LABEL = (t) => REQ_TYPES[t] || { vip: 'فتح المواضيع الحصرية' }[t] || t;
@@ -201,7 +179,7 @@ async function firebaseBackend() {
   // فهرس خفيف (عنوان فقط) للمواضيع الحصرية ليرى التلميذ أنّها موجودة ومقفلة دون محتواها
   const mirror = async (id, t) => {
     const ref = S.doc(db, 'vipIndex', id);
-    if (t.access === 'vip' && !t.private) await S.setDoc(ref, { title: t.title || '', stream: t.stream, level: t.level, kind: t.kind || 'serie', year: t.year || '', term: t.term || '', order: t.order || 0, published: t.published === true, access: 'vip' });
+    if (t.access === 'vip' && !t.private) await S.setDoc(ref, { title: t.title || '', stream: t.stream, level: t.level, kind: t.kind || 'serie', year: t.year || '', term: t.term || '', unit: t.unit || '', section: t.section || '', order: t.order || 0, published: t.published === true, access: 'vip' });
     else { try { await S.deleteDoc(ref); } catch (e) { /* لا شيء */ } }
   };
   return {
@@ -270,11 +248,12 @@ async function firebaseBackend() {
     // ---- الواجبات المنزلية: وثيقة إشعار لكل تلميذ، ومعها فتح الموضوع له إن كان مقفلًا ----
     async sendHomework(items, message) {
       const batch = rid();
-      for (let i = 0; i < items.length; i += 200) {
+      for (let i = 0; i < items.length; i += 150) {
         const b = S.writeBatch(db);
-        for (const x of items.slice(i, i + 200)) {
+        for (const x of items.slice(i, i + 150)) {
           b.set(S.doc(S.collection(db, 'notifications')), { uid: x.uid, kind: 'hw', batch, topicId: x.topicId, title: x.title, message, text: '📬 واجب منزلي جديد: ' + x.title, read: false, createdAt: S.serverTimestamp() });
           if (x.grant) b.update(S.doc(db, 'users', x.uid), { vipTopics: S.arrayUnion(x.topicId) });
+          if (x.shut) b.update(S.doc(db, 'users', x.uid), { vipTopics: S.arrayRemove(x.shut) });
         }
         await b.commit();
       }
@@ -372,7 +351,7 @@ async function firebaseBackend() {
 
 /* ---------- خلفية تجريبية (localStorage) ---------- */
 function demoBackend() {
-  const KEY = 'alostora_platform_demo_v2';
+  const KEY = 'alostora_platform_demo_v3';
   const now = Date.now();
   const sample = (id, o) => ({ id, published: true, order: 0, createdAt: now - o.age * 3600e3, updatedAt: now, statementUrl: '', solutionUrl: '', ...o });
   const seed = () => ({
@@ -389,6 +368,9 @@ function demoBackend() {
       sample('t1', { age: 3, title: 'موضوع حصري: دراسة دالة أسية ومتتالية', stream: 'sciences', level: '3as', kind: 'exclusive', year: '2027', term: 't1', order: 3, unit: 'exp',
         statement: '## التمرين الأول\n\nنعتبر الدالة $f$ المعرّفة على $\\mathbb{R}$ بـ $f(x)=(x-1)e^{x}$.\n\n1. احسب $\\lim_{x\\to -\\infty} f(x)$ و $\\lim_{x\\to +\\infty} f(x)$.\n2. ادرس اتجاه تغيّر الدالة $f$ ثم شكّل جدول تغيراتها.\n3. اكتب معادلة المماس عند النقطة ذات الفاصلة $0$.\n\n## التمرين الثاني\n\nالمتتالية $(u_n)$ معرّفة بـ $u_0=2$ و $u_{n+1}=\\dfrac{1}{2}u_n+3$.\n\n- بيّن أنّ $u_n<6$ من أجل كل عدد طبيعي $n$.\n- استنتج اتجاه تغيّر المتتالية ثم تقاربها.',
         solution: '## حل التمرين الأول\n\n**1)** لدينا $\\lim_{x\\to+\\infty}(x-1)e^{x}=+\\infty$.\n\nومن أجل $x\\to-\\infty$ نكتب $f(x)=xe^{x}-e^{x}$ ومنه $\\lim_{x\\to-\\infty}f(x)=0$.\n\n**2)** الدالة قابلة للاشتقاق و $f\'(x)=e^{x}+(x-1)e^{x}=xe^{x}$.\n\nإذن $f\'(x)$ من إشارة $x$: الدالة متناقصة تمامًا على $]-\\infty;0]$ ومتزايدة تمامًا على $[0;+\\infty[$.\n\n**3)** $f(0)=-1$ و $f\'(0)=0$ ومنه المماس: $y=-1$.\n\n## حل التمرين الثاني\n\nبالتراجع: $u_0=2<6$، ولو كان $u_n<6$ فإن $u_{n+1}<\\dfrac{6}{2}+3=6$.' }),
+      sample('d1', { age: 2, title: 'درس: نهاية متتالية والمتتاليتان المتجاورتان', stream: 'sci', level: '3as', kind: 'lesson', year: '2027', term: 't2', order: 5, unit: 'seq',
+        statement: '## المتتالية المتقاربة\n\nنقول إن المتتالية $(u_n)$ متقاربة إذا كانت نهايتها عددًا حقيقيًّا.\n\n## المتتاليتان المتجاورتان\n\nالمتتاليتان $(u_n)$ و $(v_n)$ متجاورتان إذا كانت إحداهما متزايدة والأخرى متناقصة وكانت $\\lim_{n\\to+\\infty}(u_n-v_n)=0$.', solution: '' }),
+      sample('d2', { age: 9, title: 'سلسلة: القسمة الإقليدية والموافقات', stream: 'mt', level: '3as', kind: 'serie', year: '2027', term: 't2', order: 4, unit: 'arith', statement: 'ادرس حسب قيم العدد الطبيعي $n$ بواقي قسمة $3^n$ على $7$.', solution: 'البواقي دورية ودورها $6$.' }),
       sample('t2', { age: 20, title: 'بكالوريا 2025 (الدورة الأولى): الدوال اللوغاريتمية', stream: 'sciences', level: '3as', kind: 'bac', year: '2025', term: 't3', order: 2, unit: 'log',
         statement: 'نعتبر الدالة $g(x)=\\ln(x)-\\dfrac{1}{x}$ على المجال $]0;+\\infty[$.\n\n1. ادرس تغيرات $g$.\n2. بيّن أن المعادلة $g(x)=0$ تقبل حلًّا وحيدًا $\\alpha$ في $[1;2]$.',
         solution: '$g\'(x)=\\dfrac{1}{x}+\\dfrac{1}{x^{2}}>0$ إذن $g$ متزايدة تمامًا.\n\n$g(1)=-1<0$ و $g(2)=\\ln 2-\\dfrac12>0$ ومنه حسب مبرهنة القيم المتوسطة يوجد حل وحيد $\\alpha$.' }),
@@ -452,7 +434,7 @@ function demoBackend() {
       await wait(); const batch = rid(), a = jget('alo_nt');
       for (const x of items) {
         a.push({ id: 'n' + rid(), uid: x.uid, kind: 'hw', batch, topicId: x.topicId, title: x.title, message, text: '📬 واجب منزلي جديد: ' + x.title, read: false, createdAt: Date.now() });
-        if (x.grant) { const p = data.users[x.uid].profile; p.vipTopics = [...new Set([...(p.vipTopics || []), x.topicId])]; }
+        if (x.grant) { const p = data.users[x.uid].profile; p.vipTopics = [...new Set([...(p.vipTopics || []), x.topicId])].filter((t) => t !== x.shut); }
       }
       jset('alo_nt', a); save();
     },

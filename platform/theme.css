@@ -1,0 +1,61 @@
+/* ورق نهاري: خلفية ورق كراس، أخضر للأزرار، والذهبي للشعب والسنوات فقط.
+   --gold هنا أخضر عمدا: كل ما كان ذهبيا صار أخضر، والذهبي الحقيقي في .gold وحدها */
+html.waraq{color-scheme:light;background:#eef4f0}
+html.waraq body:not(.g-explore){background:none;color:#14291f;--bg:#eef4f0;--bg2:#e4eee8;--card:#fff;--card2:#fff;--line:#bfd3c7;--text:#14291f;--mut:#4a6457;--green:#0f7a50;--gold:#0b6b45;--red:#b3261e}
+html.waraq body:not(.g-explore) #g-layer{background:#eef4f0 linear-gradient(#cfdfd5a0 1px,transparent 1px);background-image:linear-gradient(#cfdfd588 1px,transparent 1px),linear-gradient(90deg,#cfdfd588 1px,transparent 1px);background-size:26px 26px}
+html.waraq body:not(.g-explore) :is(#g-layer canvas,.g-slogan,.scene,.math-bg){display:none}
+html.waraq body:not(.g-explore) .top{background:#fff;border-bottom:1px solid #bfd3c7;backdrop-filter:none}
+html.waraq body:not(.g-explore) :is(.greet,.card,.item,.stat,.panel,.doc:not(.pdfview),.continue,.disc>div,.chip,.promo,.banner,.subbar,.feat div,.qq,.cchip){background:#fff;border-color:#bfd3c7;box-shadow:none;color:#14291f;backdrop-filter:none}
+html.waraq body:not(.g-explore) .panel{box-shadow:0 10px 30px #14291f14}
+html.waraq body:not(.g-explore) .card:hover{border-color:#0f7a50;box-shadow:0 8px 22px #14291f1c}
+html.waraq body:not(.g-explore) :is(.btn.pri,.btn.grn,.tabs button.on,.vtabs .btn.on,.utabs button.on,.kinds button.on,.done,.subbar.trial b,.social a:hover){background:#0f7a50;color:#fff;border-color:#0f7a50;box-shadow:none}
+html.waraq body:not(.g-explore) .btn.pri:hover{background:#0b6240}
+html.waraq body:not(.g-explore) :is(input,select,textarea){background:#fff;border-color:#8fae9d;color:#14291f}
+html.waraq body:not(.g-explore) :is(input,select,textarea):focus{border-color:#0f7a50}
+html.waraq body:not(.g-explore) :is(.promo span,.banner span,.feat span,.hero p){color:#3d574a}
+html.waraq body:not(.g-explore) .promo .btn.pri{color:#fff}
+html.waraq body:not(.g-explore) :is(.banner b,.hero p b,.greet-pw,.foot .pw){color:#0b6b45}
+html.waraq body:not(.g-explore) .hero h1{text-shadow:none}
+html.waraq body:not(.g-explore) .motto{background:none;color:#0b6b45;-webkit-text-fill-color:currentColor}
+html.waraq body:not(.g-explore) :is(.hero .slogan,.social a){background:#fff;color:#0b6b45;border-color:#bfd3c7}
+html.waraq body:not(.g-explore) .foot{color:#4a6457;text-shadow:none}
+html.waraq body:not(.g-explore) .logo-badge{box-shadow:none;border:1px solid #bfd3c7}
+html.waraq body:not(.g-explore) .top .logo-badge{border:0;padding-inline:0}
+/* الذهبي: الشعب والسنوات */
+html.waraq body:not(.g-explore) :is(.gold,.card .meta.gold,.item small .gold){color:#4a3300;font-weight:800;background:#f7d77e;border-color:#e2b53f;border-radius:999px}
+html.waraq body:not(.g-explore) :is(.card .meta.gold,.item small .gold){display:inline-block;padding:1px 12px}
+/* الشارات */
+html.waraq body:not(.g-explore) .tag{background:#dff0e7;color:#0b6240}
+html.waraq body:not(.g-explore) .tag.exclusive{background:#dff0e7;color:#0b6240}
+html.waraq body:not(.g-explore) .tag.bac{background:#dfe8f7;color:#1f4688}
+html.waraq body:not(.g-explore) .st.pending{background:#fdebc4;color:#6b4300}
+html.waraq body:not(.g-explore) .st.approved{background:#dff0e7;color:#0b6240}
+html.waraq body:not(.g-explore) .subbar b{background:#e4eee8;color:#0b6240}
+html.waraq body:not(.g-explore) .subbar.exp b{background:#b3261e;color:#fff}
+html.waraq body:not(.g-explore) .err{background:#fdeceb;color:#8c1d18}
+html.waraq body:not(.g-explore) .note{background:#fff6df;color:#5c3d00;border-color:#e2b53f}
+html.waraq body:not(.g-explore) .nb{color:#fff}
+html.waraq body:not(.g-explore) .toast{background:#fff;color:#14291f;box-shadow:0 8px 26px #14291f33}
+html.waraq body:not(.g-explore) .timerbar{background:#fdeceb}
+/* المنهج */
+html.waraq body:not(.g-explore) .botnav{background:#fff;border-color:#bfd3c7}
+html.waraq body:not(.g-explore) .urow{background:#fff;border:1px solid #cfdfd5;border-radius:16px;margin:0 0 10px;padding:13px 14px}
+html.waraq body:not(.g-explore) .urow.here{border:2px solid #0f7a50;background:#f3faf6}
+html.waraq body:not(.g-explore) .uno{border:0;background:color-mix(in srgb,var(--c) 26%,#fff);color:color-mix(in srgb,var(--c) 38%,#0c2018)}
+html.waraq body:not(.g-explore) .urow.here .uno{background:#0f7a50;color:#fff}
+html.waraq body:not(.g-explore) .strip i{opacity:.75;background:color-mix(in srgb,var(--c) 80%,#14291f)}
+html.waraq body:not(.g-explore) .strip i.here{opacity:1;background:#0f7a50}
+html.waraq body:not(.g-explore) .pbar i{background:#0f7a50}
+html.waraq body:not(.g-explore) .unit .vh h1{border-color:#0f7a50}
+html.waraq body:not(.g-explore) .ub em.only{color:#1f4688}
+html.waraq body:not(.g-explore) .terms3 [aria-selected=true]{background:#fff}
+/* ورقة الموضوع */
+html.waraq body:not(.g-explore) .doc.pdfview{background:none!important}
+html.waraq body:not(.g-explore) .pdfbar{background:#fff;border-color:#bfd3c7;box-shadow:none;color:#14291f}
+html.waraq body:not(.g-explore) .sheet{background:#fff;box-shadow:0 2px 14px #14291f1f,0 0 0 1px #cfdfd5}
+html.waraq body:not(.g-explore) .honor{background:#0f4a35;border-color:#0f4a35;box-shadow:none}
+html.waraq body:not(.g-explore) .cub{background:#ffffff14}
+@media(max-width:860px){html.waraq body:not(.g-explore) .urow{padding:12px 13px}}
+html.waraq body:not(.g-explore) .btn:is(.on,.pri,.grn) .ic{color:#fff;stroke:#fff}
+html.waraq body:not(.g-explore) .demo{background:#f7d77e;color:#3a2800}
+html.waraq body:not(.g-explore) #g-fab{background:#fff;border-color:#bfd3c7;box-shadow:0 4px 14px #14291f26;width:44px;height:44px;font-size:1.25rem}
