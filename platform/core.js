@@ -163,6 +163,9 @@ const AUTH_ERRORS = {
 };
 export const arErr = (e) => AUTH_ERRORS[e && (e.code || e.message)] || (e && e.message) || 'حدث خطأ غير متوقع.';
 
+// كل إشعار يُكتب يُعلن هنا، فترسله صفحات المشرف إلى الهواتف أيضا (push-send.js)
+const pushed = (list) => document.dispatchEvent(new CustomEvent('alo-push', { detail: list }));
+
 /* ---------- خلفية Firebase ---------- */
 async function firebaseBackend() {
   const base = './vendor/firebase/'; // نسخة 10.14.1 محفوظة في المستودع: أسرع، ولا تتوقف المنصة على مواقع خارجية
@@ -237,7 +240,39 @@ async function firebaseBackend() {
     bindDevice: (uid, deviceId) => S.updateDoc(S.doc(db, 'users', uid), { deviceId }),
     resetDevice: (uid) => S.updateDoc(S.doc(db, 'users', uid), { deviceId: '' }),
     // إشعارات داخل المنصة
-    notify: (uid, text, topicId) => S.addDoc(S.collection(db, 'notifications'), { uid, text, ...(topicId ? { topicId } : {}), read: false, createdAt: S.serverTimestamp() }),
+    async notify(uid, text, topicId) {
+      await S.addDoc(S.collection(db, 'notifications'), { uid, text, ...(topicId ? { topicId } : {}), read: false, createdAt: S.serverTimestamp() });
+      pushed([{ uid, title: 'منصة الأسطورة', body: text, url: topicId ? '#/topic/' + encodeURIComponent(topicId) : '#/mine' }]);
+    },
+    // ---- إشعارات الهاتف: وثيقة لكل جهاز، معرّفها عنوانه في Firebase Cloud Messaging ----
+    fcmUrl: `https://fcm.googleapis.com/v1/projects/${CONFIG.projectId}/messages:send`,
+    async deviceToken(reg) {
+      const M = await import(base + 'firebase-messaging.js');
+      return M.getToken(M.getMessaging(app), { serviceWorkerRegistration: reg });
+    },
+    savePush: (uid, token) => S.setDoc(S.doc(db, 'pushTokens', token), { uid, at: S.serverTimestamp() }),
+    dropPush: (token) => S.deleteDoc(S.doc(db, 'pushTokens', token)),
+    async countPush() { return (await S.getCountFromServer(S.collection(db, 'pushTokens'))).data().count; },
+    // أجهزة كل تلميذ، الأحدث أولا، وثلاثة على الأكثر
+    async pushDevices(uids) {
+      const out = {}, parts = [];
+      for (let i = 0; i < uids.length; i += 30) parts.push(uids.slice(i, i + 30));
+      const rs = await Promise.all(parts.map((p) => S.getDocs(S.query(S.collection(db, 'pushTokens'), S.where('uid', 'in', p)))));
+      rs.flatMap((r) => r.docs).map((d) => ({ id: d.id, uid: d.data().uid, at: ms(d.data().at) })).sort((a, b) => b.at - a.at)
+        .forEach((d) => { const L = out[d.uid] || (out[d.uid] = []); if (L.length < 3) L.push(d.id); });
+      return out;
+    },
+    // إذن إرسال الإشعارات فقط، من حساب Google صاحب المشروع. نربطه بحساب المشرف الحالي ولا نسجّل الدخول به:
+    // تسجيل الدخول بـGoogle بنفس البريد قد يلغي كلمة سر حساب المشرف
+    async googleToken() {
+      const G = A.GoogleAuthProvider, p = new G(), u = auth.currentUser;
+      p.addScope('https://www.googleapis.com/auth/firebase.messaging');
+      const linked = u.providerData.some((x) => x.providerId === 'google.com');
+      let c;
+      try { c = G.credentialFromResult(await (linked ? A.reauthenticateWithPopup(u, p) : A.linkWithPopup(u, p))); }
+      catch (e) { c = /credential-already-in-use|email-already-in-use/.test(e.code) ? G.credentialFromError(e) : null; if (!c || !c.accessToken) throw e; }
+      return c.accessToken;
+    },
     async myNotifications(uid) {
       const s = await S.getDocs(S.query(S.collection(db, 'notifications'), S.where('uid', '==', uid)));
       return s.docs.map((d) => ({ id: d.id, ...d.data(), createdAt: ms(d.data().createdAt) })).sort((a, b) => b.createdAt - a.createdAt);
@@ -249,13 +284,16 @@ async function firebaseBackend() {
     async sendHomework(items, message) {
       const batch = rid();
       for (let i = 0; i < items.length; i += 150) {
-        const b = S.writeBatch(db);
+        const b = S.writeBatch(db), out = [];
         for (const x of items.slice(i, i + 150)) {
-          b.set(S.doc(S.collection(db, 'notifications')), { uid: x.uid, kind: 'hw', batch, topicId: x.topicId, title: x.title, message, text: '📬 واجب منزلي جديد: ' + x.title, read: false, createdAt: S.serverTimestamp() });
+          const ref = S.doc(S.collection(db, 'notifications'));
+          out.push({ uid: x.uid, title: '📬 واجب منزلي: ' + x.title, body: message, url: '#/hw/' + ref.id });
+          b.set(ref, { uid: x.uid, kind: 'hw', batch, topicId: x.topicId, title: x.title, message, text: '📬 واجب منزلي جديد: ' + x.title, read: false, createdAt: S.serverTimestamp() });
           if (x.grant) b.update(S.doc(db, 'users', x.uid), { vipTopics: S.arrayUnion(x.topicId) });
           if (x.shut) b.update(S.doc(db, 'users', x.uid), { vipTopics: S.arrayRemove(x.shut) });
         }
         await b.commit();
+        pushed(out);
       }
     },
     async listHomework() {

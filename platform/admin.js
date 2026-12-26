@@ -1,4 +1,5 @@
-import { backend, COURSES, STREAMS, fitsStream, LEVELS, KINDS, TERMS, STATUS, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, REQ_LABEL, HW, UNIT_NAMES, announce } from './core.js?v=publish3';
+import { backend, COURSES, STREAMS, fitsStream, LEVELS, KINDS, TERMS, STATUS, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, REQ_LABEL, HW, UNIT_NAMES, announce } from './core.js?v=publish4';
+import { pushPane, resumePush } from './push-send.js';
 import { curriculum, repStream, unitsIn, findUnit, place, scopeOf, SCOPE_NAMES, TERM_KEYS, termAt, weeksText } from './curriculum.js';
 
 const root = document.getElementById('app');
@@ -16,7 +17,7 @@ backend.onAuth(async (u) => {
   if (u) A.isAdmin = await backend.isAdmin(u.uid);
   A.ready = true; render();
   if (stopSols) { stopSols(); stopSols = null; }
-  if (A.isAdmin) stopSols = backend.watchSubmissions(gotSols);
+  if (A.isAdmin) { stopSols = backend.watchSubmissions(gotSols); resumePush(); }
 });
 /* وصول حل من تلميذ: تنبيه فوري ما دامت اللوحة مفتوحة، ورقم على تبويب الواجبات */
 let stopSols = null, solsKnown = null;
@@ -371,7 +372,8 @@ function paneOv(pane) {
   const c = (s) => A.users.filter((u) => u.status === s).length;
   const byStream = Object.keys(STREAMS).filter((k) => !['all', 'sci', 'mt'].includes(k)).map((k) => [k, A.users.filter((u) => u.stream === k && u.status === 'approved').length, A.topics.filter((t) => t.published && !t.hwOf && fitsStream(t.stream, k)).length]).filter((r) => r[1] || r[2]);
   pane.innerHTML = `<div class="stats"><div class="stat"><b>${A.users.length}</b><span>كل المسجَّلين</span></div><div class="stat"><b style="color:var(--gold)">${c('pending')}</b><span>قيد المراجعة</span></div><div class="stat"><b style="color:var(--green)">${c('approved')}</b><span>مقبولون</span></div><div class="stat"><b>${A.topics.filter((t) => t.published && !t.hwOf).length}</b><span>موضوعًا منشورًا</span></div></div>
-  <div class="list">${byStream.map(([k, u, t]) => `<div class="item"><div class="grow"><b>${STREAMS[k]}</b></div><span class="chip">${u} تلميذ مقبول</span><span class="chip">${t} موضوع متاح</span></div>`).join('') || '<div class="empty">لا بيانات بعد.</div>'}</div>`;
+  <div class="list">${byStream.map(([k, u, t]) => `<div class="item"><div class="grow"><b>${STREAMS[k]}</b></div><span class="chip">${u} تلميذ مقبول</span><span class="chip">${t} موضوع متاح</span></div>`).join('') || '<div class="empty">لا بيانات بعد.</div>'}</div><div id="pushp"></div>`;
+  pushPane(pane.querySelector('#pushp'), A.user.uid);
 }
 
 /* ---------- الواجبات المنزلية ---------- */

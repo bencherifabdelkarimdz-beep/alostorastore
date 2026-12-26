@@ -102,6 +102,15 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // أجهزة إشعارات الهاتف: معرّف الوثيقة عنوان الجهاز في Firebase Cloud Messaging. يسجّل كل مستخدم جهازه باسمه فقط،
+    // وإن دخل من الجهاز مستخدم آخر صار باسمه. ولا يقرأ العناوين إلا المشرف عند الإرسال
+    match /pushTokens/{token} {
+      allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create, update: if signedIn() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'at']) && request.resource.data.at == request.time;
+      allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+    }
+
     // طلبات الخدمات (حصة زوم، مؤلفات، خطة عمل)
     match /requests/{id} {
       allow create: if isApproved() && request.resource.data.uid == request.auth.uid
