@@ -1,6 +1,6 @@
 // رحلة تلميذ كاملة تجري داخل المتصفح نفسه، فتصلح لأي جهاز حقيقي أو محاكى دون أدوات قيادة.
 (async () => {
-  const FULL = /ci=offline/.test(location.search), saved = sessionStorage.getItem('ci');
+  const saved = sessionStorage.getItem('ci'), FULL = !!saved || /ci=offline/.test(location.search);
   const out = saved ? JSON.parse(saved) : { ua: navigator.userAgent, size: [innerWidth, innerHeight], steps: [], errors: [] };
   addEventListener('error', (e) => out.errors.push(e.message)); addEventListener('unhandledrejection', (e) => out.errors.push(String(e.reason && e.reason.message || e.reason)));
   const $ = (s) => document.querySelector(s), sleep = (t) => new Promise((r) => setTimeout(r, t));

@@ -20,7 +20,7 @@ module.exports = (port = 8124, onReport = () => {}, onLog = () => {}) => new Pro
     if (!f.startsWith(ROOT + path.sep) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { s.writeHead(404); return s.end(); }
     let b = fs.readFileSync(f);
     if (!LIVE && p === '/platform/firebase-config.js') b = "export const CONFIG={apiKey:''};";
-    if (p === '/platform/index.html' && (process.env.INJECT || u.searchParams.has('ci'))) b = b.toString().replace('</body>', '<script src="../tests/scenario.js"></script></body>');
+    if (p === '/platform/index.html' && (process.env.INJECT || u.searchParams.has('ci'))) b = b.toString().replace('</body>', () => `<script>${fs.readFileSync(path.join(__dirname, 'scenario.js'))}</script></body>`); // داخل الصفحة نفسها كي يبقى معها دون إنترنت
     s.writeHead(200, { 'content-type': MT[path.extname(f)] || 'application/octet-stream', 'cache-control': 'max-age=600' }); s.end(b);
   });
   srv.listen(port, () => ok(() => { srv.close(); srv.closeAllConnections(); }));
