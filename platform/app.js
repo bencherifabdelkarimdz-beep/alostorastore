@@ -73,6 +73,8 @@ const IC = {
 };
 const ic = (n, s = 18) => `<svg class="ic" viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
 const STAMP = '<span class="stamp">حصريات الأسطورة</span>';
+/* الختم الرسمي: مستطيل أحمر أسفل كل ورقة، خارج نص التمرين والحل */
+const SEAL = '<span class="seal">مواضيع الأستاذ<b>بن شريف عبد الكريم</b></span>';
 /* ختم تاريخ النشر بالأحمر: يُؤخذ من createdAt (لا يتغيّر عند تعديل الموضوع) فيبقى تاريخ الختم الأصلي */
 function fmtPub(t) {
   const v = (t && (t.stampAt || t.createdAt)) || 0;
@@ -81,7 +83,6 @@ function fmtPub(t) {
   return `${d.getFullYear()}/${p(d.getMonth() + 1)}/${p(d.getDate())} · ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 const dateStamp = (t) => { const s = fmtPub(t); return s ? `<span class="dstamp"><i>نُشر</i><bdi dir="ltr">${s}</bdi></span>` : ''; };
-const dateStampWm = (t) => { const s = fmtPub(t); return s ? `<div class="dstamp-wm" aria-hidden="true"><span class="dstamp"><i>نُشر</i><bdi dir="ltr">${s}</bdi></span></div>` : ''; };
 /* ترتيب الرياضيات بالتدريج: أول صفحتين فورًا والبقية قبل وصولها للشاشة */
 function lazyTypeset(doc) {
   if (!doc) return;
@@ -95,13 +96,8 @@ function lazyTypeset(doc) {
   const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { go(e.target); io.unobserve(e.target); } }), { rootMargin: '900px 0px' });
   rest.forEach((el) => io.observe(el));
 }
-/* علامة مائية خاصة بالتلميذ: تبقى حتى في لقطة الشاشة */
-function wmUrl() {
-  const who = (S.profile && (S.profile.email || S.profile.name)) || '';
-  const txt = ('الأسطورة · ' + who).replace(/[<>&"']/g, '');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="240"><text x="180" y="120" transform="rotate(-24 180 120)" text-anchor="middle" font-family="Tajawal,Arial,sans-serif" font-size="19" font-weight="700" fill="#8b0a14" fill-opacity=".085">${txt}</text></svg>`;
-  return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
-}
+/* نسخة من هذه؟ يُكتب حساب التلميذ في تذييل كل ورقة بدل العلامة المائية */
+const copyOf = () => { const p = S.profile || {}; return p.preview ? '' : (S.user && S.user.email) || p.email || p.name || ''; };
 /* عارض بشكل ورقة PDF: كل تمرين في صفحة مستقلة برأسها (الشعار + الختم) وتذييلها */
 function paperHtml(html, t) {
   const vip = t.access === 'vip';
@@ -112,10 +108,10 @@ function paperHtml(html, t) {
   if (!idx.length) parts = [html];
   else { parts = []; idx.forEach((s, i) => parts.push(html.slice(i ? s : 0, idx[i + 1] ?? html.length))); }
   const n = parts.length;
-  const ds = dateStamp(t), dsWm = dateStampWm(t);
+  const ds = dateStamp(t), who = copyOf();
   const head = `<div class="sh-head"><img src="logo-h.png" alt="الأسطورة" decoding="async">${vip ? STAMP : ''}</div>`;
-  return parts.map((p, i) => `<section class="sheet">${head}${dsWm}${i === 0 ? `<h2 class="sh-title">${esc(t.title)}</h2>${ds ? `<div class="sh-stampline">${ds}</div>` : ''}` : ''}<div class="sh-body">${p.replace(/<h[345]>\s*(التمرين\s*\d+)\s*(?:—|-)?\s*([\s\S]*?)<\/h[345]>/, (x, a, b) => '<div class="exh"><span class="exn">' + a + '</span><span class="exs">' + b + '</span></div>')}</div>${vip ? `<div class="sh-sign">${STAMP}<img src="logo-h.png" alt="الأسطورة" decoding="async"><span>الأسطورة مر من هنا</span></div>` : ''}
-    <div class="sh-foot"><span>الأستاذ بن شريف عبد الكريم · Alostoramath</span><span>صفحة <bdi dir="ltr">${i + 1} / ${n}</bdi></span></div></section>`).join('');
+  return parts.map((p, i) => `<section class="sheet">${head}${i === 0 ? `<h2 class="sh-title">${esc(t.title)}</h2>${ds ? `<div class="sh-stampline">${ds}</div>` : ''}` : ''}<div class="sh-body">${p.replace(/<h[345]>\s*(التمرين\s*\d+)\s*(?:—|-)?\s*([\s\S]*?)<\/h[345]>/, (x, a, b) => '<div class="exh"><span class="exn">' + a + '</span><span class="exs">' + b + '</span></div>')}</div><div class="sh-sign">${SEAL}<img src="logo-h.png" alt="" decoding="async"></div>
+    <div class="sh-foot"><span>${who ? `نسخة <bdi dir="ltr">${esc(who)}</bdi>` : 'Alostoramath'}</span><span>صفحة <bdi dir="ltr">${i + 1} / ${n}</bdi></span></div></section>`).join('');
 }
 function withLogos(html, vip) {
   const logo = '<div class="logo-mid"><img src="logo-h.png" alt="الأسطورة" height="84" decoding="async"></div>';
@@ -461,6 +457,8 @@ async function reqVip() {
 const placed = new WeakMap();
 const whereIs = (t) => { const key = S.profile.level + S.profile.stream; let v = placed.get(t); if (!v || v.key !== key) { v = { key, ...place(t, S.profile.level, S.profile.stream) }; placed.set(t, v); } return v; };
 const cur = () => curriculum(S.profile.level, S.profile.stream);
+// رمز كل وحدة كما يكتبه التلميذ في كراسه
+const GLYPH = { deriv: 'f ′', exp: 'e<sup>x</sup>', log: 'ln', explog: 'e<sup>x</sup>', lim: 'lim', study: 'f', param: 'f<sub>m</sub>', seq: 'u<sub>n</sub>', primint: '∫', arith: 'ℤ', proba: 'P', complex: 'z', space: 'D', stat: 'Σ', diff: 'y ′', genfun: 'f', bary: 'G', angles: 'θ', homo: 'h', dot: 'u·v', percent: '%', eq2: 'x<sup>2</sup>', num: 'ℝ', vect: 'AB', ref: 'O', alg: 'x', plane: '∆' };
 const SPECIAL = { mix: 'مواضيع شاملة لعدة وحدات', exams: 'الفروض والاختبارات' };
 const unitTitle = (k, term) => SPECIAL[k] || (findUnit(cur(), k, term) || findUnit(cur(), k) || {}).name || UNIT_NAMES[k] || '';
 const termTitle = (k) => (k === 'other' ? 'مواضيع عامة' : TERMS[k]);
@@ -533,9 +531,9 @@ function planHtml() {
     ${units.length ? `<div class="strip" aria-hidden="true">${units.map((x) => `<i class="${x.k === here ? 'here' : ''}" style="--c:${hue(keys.indexOf(x.k))};flex-grow:${x.w[1] - x.w[0] + 1}"></i>`).join('')}</div>` : ''}
     <div class="units" id="units" role="tabpanel" aria-labelledby="tab-${T}">${!S.topics ? '<div class="skel"></div><div class="skel"></div><div class="skel"></div>' : keys.length ? keys.map((k, i) => {
       const L = inUnit(T, k), u = findUnit(cur(), k, T), d = L.filter((t) => done.has(t.id)).length, sc = scopeOf(S.profile.level, S.profile.stream, k), sp = SPECIAL[k];
-      return `<a class="urow ${L.length ? '' : 'none'} ${k === here ? 'here' : ''}" style="--c:${hue(i)}" href="#/unit/${T}/${k}"><span class="uno">${sp ? ic(k === 'mix' ? 'book' : 'timer', 18) : i + 1}</span>
+      return `<a class="urow ${L.length ? '' : 'none'} ${k === here ? 'here' : ''}" style="--c:${hue(i)}" href="#/unit/${T}/${k}"><span class="uno" aria-hidden="true">${sp ? ic(k === 'mix' ? 'book' : 'timer', 18) : `<i>${GLYPH[k] || i + 1}</i>`}</span>
         <span class="ub"><b>${esc(unitTitle(k, T))}</b><small>${[k === here ? '<em>الوحدة الحالية</em>' : '', u ? weeksText(u) : '', sc === 'mt' || sc === 'maths' ? `<em class="only">${SCOPE_NAMES[sc]}</em>` : ''].filter(Boolean).join(' ')}</small></span>
-        <span class="uc">${L.length ? `${countText(L)}<small>أنجزت ${d} من ${L.length}</small>` : '<small>لا مواضيع بعد</small>'}</span></a>`; }).join('') : '<div class="empty">لم تُضف مواضيع لهذا الفصل بعد.</div>'}</div></section>`;
+        <span class="uc">${L.length ? `${countText(L)}<small>أنجزت ${d} من ${L.length}</small>` : '<small>لا مواضيع بعد</small>'}</span>${L.length ? `<span class="pbar" aria-hidden="true"><i style="width:${Math.round((d / L.length) * 100)}%"></i></span>` : ''}</a>`; }).join('') : '<div class="empty">لم تُضف مواضيع لهذا الفصل بعد.</div>'}</div></section>`;
 }
 
 /* ---------- لوحة التلميذ ---------- */
@@ -784,7 +782,7 @@ function viewTopic(id) {
   root.innerHTML = `${demoBar()}${header(`${topNav()}<span class="chip who">${esc(S.profile.name)}</span>${logoutBtn}`)}
   <main class="wrap">
    <div class="vh"><a class="btn sm noprint" href="${unitHref(t)}">${ic('back', 16)} ${esc(unitTitle(whereIs(t).unit, whereIs(t).term))}</a>
-     <div style="margin-top:14px"><span class="tag ${t.kind}">${KINDS[t.kind] || ''}</span> <span class="chip gold">${goldText(t)}</span>${w.term !== 'other' ? ` <span class="meta chip">${TERMS[w.term]}</span>` : ''}</div>
+     <div class="tline"><span class="tag ${t.kind}">${KINDS[t.kind] || ''}</span> <span class="chip gold">${goldText(t)}</span>${w.term !== 'other' ? ` <span class="meta chip">${TERMS[w.term]}</span>` : ''}</div>
      <h1>${esc(t.title)}</h1><div class="titlestamp">${t.access === 'vip' ? STAMP : ''}${dateStamp(t)}</div></div>
    <div class="vtabs"><button class="btn ${showSol ? '' : 'on'}" data-act="tab" data-t="st">${ic('file')} ${lesson ? 'الدرس' : 'نص الموضوع'}</button>
      ${hasSol ? `<button class="btn ${showSol ? 'on' : ''}" data-act="tab" data-t="sol">${ic('book')} الحل المفصّل ${unlocked && !todo ? '' : ic('lock', 15)}</button>` : ''}
@@ -798,7 +796,7 @@ function viewTopic(id) {
    ${showSol && todo ? `<div class="doc quiz" style="text-align:center"><h3>الحل يُفتح بعد أن ترسل حلك</h3><p class="meta">هذا الموضوع واجب منزلي. أرسل محاولتك للأستاذ أولًا.</p><a class="btn pri" style="width:auto" href="#/hw/${encodeURIComponent(hw.id)}">أرسل حلك</a></div>`
      : showSol && !unlocked ? quizHtml(t)
      : `<div class="pdfbar noprint"><button class="btn sm" data-act="zout" aria-label="تصغير">${ic('minus')}</button><b id="zl">${Math.round(S.zoom * 100)}%</b><button class="btn sm" data-act="zin" aria-label="تكبير">${ic('plus')}</button><span class="sp"></span><button class="btn sm pri" data-act="pdf">${ic('dl')} تحميل PDF محمي</button></div>
-     <article class="doc pdfview" id="doc" style="--z:${S.zoom};--wm:${wmUrl()}">${paperHtml(renderRich(showSol ? t.solution : t.statement), t) || '<p class="meta">لا يوجد محتوى نصي هنا.</p>'}
+     <article class="doc pdfview" id="doc" style="--z:${S.zoom}">${paperHtml(renderRich(showSol ? t.solution : t.statement), t) || '<p class="meta">لا يوجد محتوى نصي هنا.</p>'}
         ${(showSol ? t.solutionUrl : t.statementUrl) ? `<p><a class="btn" target="_blank" rel="noopener" href="${esc(showSol ? t.solutionUrl : t.statementUrl)}">فتح الملف المرفق (PDF)</a></p>` : ''}</article>`}
    <div class="nav2 noprint">${next ? `<a class="btn" href="#/topic/${encodeURIComponent(next.id)}">← ${esc(next.title.slice(0, 30))}</a>` : '<span></span>'}${prev ? `<a class="btn" href="#/topic/${encodeURIComponent(prev.id)}">${esc(prev.title.slice(0, 30))} →</a>` : '<span></span>'}</div>
   </main>${footer()}`;

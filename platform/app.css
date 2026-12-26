@@ -213,10 +213,7 @@ img,.doc{-webkit-touch-callout:none;-webkit-user-drag:none}
 .sh-head-r{display:inline-flex;align-items:center;gap:10px;flex:0 0 auto}
 .sh-stampline{text-align:center;margin:-8px 0 16px}
 .titlestamp{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px}
-.dstamp-wm{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-11deg);pointer-events:none;z-index:3;opacity:.13}
-.dstamp-wm .dstamp{font-size:1.7rem;border-width:4px;border-radius:10px;padding:7px 20px;background:transparent;box-shadow:inset 0 0 0 2px rgba(194,0,23,.35);transform:none}
-@media(max-width:600px){.dstamp{font-size:.7rem}.dstamp-wm .dstamp{font-size:1.25rem;padding:5px 14px}}
-@media print{.dstamp-wm{opacity:.12}}
+@media(max-width:600px){.dstamp{font-size:.7rem}}
 html,body{overflow-x:hidden;max-width:100%}.doc{overflow-wrap:anywhere}
 
 /* ===== عارض بشكل PDF ===== */
@@ -255,7 +252,6 @@ html,body{overflow-x:hidden;max-width:100%}.doc{overflow-wrap:anywhere}
 .sheet .katex-display{overflow-x:auto;overflow-y:hidden;max-width:100%;margin:.6em 0}
 .sheet .katex .base{white-space:nowrap}
 .sheet{padding-bottom:64px;line-height:2}
-.sheet::after{content:"";position:absolute;inset:0;background-image:var(--wm);background-size:360px 240px;pointer-events:none;border-radius:4px;z-index:2}
 .sheet>*:not(.sh-foot){position:relative;z-index:1}.sh-foot{z-index:1}
 .exh{display:flex;align-items:center;gap:12px;margin:2px 0 8px;padding-bottom:8px;border-bottom:2px solid #e8b84a}
 .exn{background:#0f3d2e;color:#fff;font-weight:800;border-radius:8px;padding:3px 14px;white-space:nowrap}
@@ -433,3 +429,16 @@ html,body{overflow-x:hidden;max-width:100%}.doc{overflow-wrap:anywhere}
 @media(prefers-reduced-motion:no-preference){.welcome h1{animation:wname .9s cubic-bezier(.2,.9,.3,1.2) both}@keyframes wname{from{opacity:0;transform:scale(.8)}}}
 #hwnb .chk{margin-top:10px;align-items:flex-start}#hwnb .chk input{margin-top:7px;flex:none}#hwnb [hidden],#hwnb[hidden],#hwdr[hidden]{display:none}
 .hwpv{margin-top:12px}.hwpv summary{cursor:pointer;color:var(--gold);font-weight:700}.hwpv .doc{margin-top:8px;max-height:46vh}
+
+/* الختم الرسمي أسفل كل ورقة */
+.seal{display:inline-block;color:#b3001b;border:7px double #b3001b;border-radius:6px;padding:7px 18px 8px;font-weight:700;font-size:.86rem;line-height:1.5;text-align:center;letter-spacing:0;white-space:nowrap;transform:rotate(-3deg)}
+.seal b{display:block;font-weight:800;font-size:1.12rem}
+.sh-sign{justify-content:space-between;margin-top:26px;padding:20px 6px 8px;border-top:1px solid #e3ddcc}
+.sheet .sh-sign img{height:44px;width:auto;margin:0;border:0;padding:0}
+.uno{font-family:KaTeX_Main,'Times New Roman',serif}.uno sup,.uno sub{font-size:.62em;line-height:0}
+.pbar{grid-column:1/-1;height:6px;border-radius:9px;background:var(--bg2);overflow:hidden}.pbar i{display:block;height:100%;background:var(--c);border-radius:9px}
+.uno i{font-style:normal;white-space:nowrap;line-height:1.2}
+.sheet .sh-head img{height:60px;width:auto}
+.tline{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+.pdfbar .btn{white-space:nowrap}
+@media(max-width:860px){.sheet .sh-head img{height:46px}.sh-sign{gap:8px;padding-inline:0}.seal{padding:5px 12px 6px;font-size:.74rem;border-width:6px}.seal b{font-size:.98rem}.sheet .sh-sign img{height:34px;min-width:0;max-width:42%;object-fit:contain}}
