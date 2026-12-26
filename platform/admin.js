@@ -1,4 +1,4 @@
-import { backend, COURSES, STREAMS, fitsStream, LEVELS, KINDS, TERMS, STATUS, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, REQ_LABEL, HW } from './core.js';
+import { backend, COURSES, STREAMS, fitsStream, LEVELS, KINDS, TERMS, STATUS, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, REQ_LABEL, HW, UNIT_NAMES } from './core.js';
 
 const root = document.getElementById('app');
 const A = { reqs: null, user: null, isAdmin: false, ready: false, tab: 'req', users: null, topics: null, codes: null, fStatus: 'pending', fq: '', edit: null, send: null, hw: null, sols: [], openHw: new Set(), err: '', fl: 'all', fs: 'all' };
@@ -75,12 +75,12 @@ function viewMain() {
   const pend = A.users.filter((u) => u.status === 'pending').length;
   const nsol = A.sols.filter((r) => r.status === 'new').length;
   const nreq = (A.reqs || []).filter((r) => r.status === 'new').length;
-  const tabs = [['req', 'طلبات التسجيل'], ['top', 'المواضيع'], ['hw', 'الواجبات المنزلية'], ['subs', 'الاشتراكات والأكواد'], ['svc', 'طلبات الخدمات'], ['ov', 'نظرة عامة']];
+  const tabs = [['req', 'طلبات التسجيل'], ['top', 'المواضيع'], ['hw', 'الواجبات المنزلية'], ['subs', 'الاشتراكات والأكواد'], ['svc', 'طلبات الخدمات'], ['acc', 'الطلبات المقبولة ✅'], ['ov', 'نظرة عامة']];
   root.innerHTML = `${demoBar()}${header('<a class="btn sm" href="./" target="_blank">صفحة التلاميذ</a><button class="btn sm" data-act="out">خروج</button>')}
   <main class="wrap"><div class="atabs">${tabs.map(([k, v]) => `<button class="${A.tab === k ? 'on' : ''}" data-act="tab" data-t="${k}">${v}${k === 'req' && pend ? `<b>${pend}</b>` : ''}${k === 'hw' && nsol ? `<b>${nsol}</b>` : ''}${k === 'svc' && nreq ? `<b>${nreq}</b>` : ''}</button>`).join('')}</div>
   <div id="pane"></div></main>`;
   bind({ out: () => backend.signOut(), tab: (el) => { A.tab = el.dataset.t; viewMain(); } });
-  ({ req: paneReq, top: paneTop, hw: paneHw, subs: paneSubs, svc: paneSvc, ov: paneOv })[A.tab](root.querySelector('#pane'));
+  ({ req: paneReq, top: paneTop, hw: paneHw, subs: paneSubs, svc: paneSvc, acc: paneAcc, ov: paneOv })[A.tab](root.querySelector('#pane'));
 }
 
 function subRow(u) {
@@ -251,11 +251,24 @@ function paneTop(pane) {
 }
 
 function paneSvc(pane) {
-  const rs = A.reqs || [];
-  pane.innerHTML = `<div class="list">${rs.length ? rs.map((r) => `<div class="item"><div class="grow"><b>${esc(r.name)} · ${esc(REQ_LABEL(r.type))}</b><small>${esc(r.message)}</small><small dir="ltr" style="text-align:right">${esc(r.phone || '')} · ${esc(r.email || '')}</small></div>
-    <span class="st ${r.status === 'done' ? 'approved' : 'pending'}">${r.status === 'done' ? 'تمت' : 'جديد'}</span>
-    ${r.status === 'done' ? '' : `<button class="btn sm grn" data-id="${r.id}" data-u="${esc(r.uid || '')}" data-t="${esc(r.type)}">تمّت المعالجة</button>`}</div>`).join('') : '<div class="empty">لا طلبات خدمات بعد.</div>'}</div>`;
-  pane.querySelectorAll('button[data-id]').forEach((b) => b.addEventListener('click', async () => { await backend.setRequestStatus(b.dataset.id, 'done'); if (b.dataset.u) { try { await backend.notify(b.dataset.u, 'تمّت معالجة طلبك: ' + (T[b.dataset.t] || b.dataset.t) + ' ✅ سيتواصل معك الأستاذ قريبًا.'); } catch (e) { /* قواعد الإشعارات غير منشورة بعد */ } } await loadReqs(); viewMain(); }));
+  const rs = (A.reqs || []).filter((r) => r.status !== 'done');
+  pane.innerHTML = `<p class="help">الطلبات الجديدة التي تنتظر معالجتك. عند الضغط «تمّت المعالجة» يصل إشعار للتلميذ وينتقل الطلب إلى «الطلبات المقبولة».</p>
+   <div class="list">${rs.length ? rs.map((r) => `<div class="item"><div class="grow"><b>${esc(r.name)} · ${esc(REQ_LABEL(r.type))}</b><small>${esc(r.message)}</small><small dir="ltr" style="text-align:right">${esc(r.phone || '')} · ${esc(r.email || '')}</small></div>
+    <span class="st pending">جديد</span>
+    <button class="btn sm grn" data-id="${r.id}" data-u="${esc(r.uid || '')}" data-t="${esc(r.type)}">تمّت المعالجة</button></div>`).join('') : '<div class="empty">لا طلبات جديدة. 🎉</div>'}</div>`;
+  pane.querySelectorAll('button[data-id]').forEach((b) => b.addEventListener('click', async () => { await backend.setRequestStatus(b.dataset.id, 'done'); if (b.dataset.u) { try { await backend.notify(b.dataset.u, 'تمّت معالجة طلبك: ' + REQ_LABEL(b.dataset.t) + ' ✅ سيتواصل معك الأستاذ قريبًا.'); } catch (e) { /* قواعد الإشعارات غير منشورة بعد */ } } await loadReqs(); toast('تمّت المعالجة، وانتقل الطلب إلى «الطلبات المقبولة»'); viewMain(); }));
+}
+
+/* ---------- الطلبات المقبولة: خدمات عولجت + تلاميذ قُبِلوا ---------- */
+function paneAcc(pane) {
+  const done = (A.reqs || []).filter((r) => r.status === 'done').sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  const appr = (A.users || []).filter((u) => u.status === 'approved').sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  pane.innerHTML = `<div class="accwrap">
+   <h3 class="acch">✅ طلبات خدمات عولجت (${done.length})</h3>
+   <div class="list">${done.length ? done.map((r) => `<div class="item accitem"><div class="grow"><b>${esc(r.name)} · ${esc(REQ_LABEL(r.type))}</b><small>${esc(r.message)}</small></div><span class="st approved">مقبول ✅</span></div>`).join('') : '<div class="empty">لا شيء بعد.</div>'}</div>
+   <h3 class="acch" style="margin-top:22px">🎓 تلاميذ مقبولون (${appr.length})</h3>
+   <div class="list">${appr.length ? appr.map((u) => `<div class="item accitem"><div class="grow"><b>${esc(u.name)}</b><small>${STREAMS[u.stream] || ''} · ${LEVELS[u.level] || ''}</small></div><span class="st approved">مقبول ✅</span></div>`).join('') : '<div class="empty">لا شيء بعد.</div>'}</div>
+  </div>`;
 }
 
 function paneOv(pane) {
@@ -366,6 +379,7 @@ function viewEditor() {
      <div><label>الشعبة</label><select name="stream">${Object.entries(STREAMS).map(([k, v]) => `<option value="${k}" ${t.stream === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div></div>
      <div class="row2"><div><label>النوع</label><select name="kind">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}" ${t.kind === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
      <div><label>الفصل</label><select name="term">${Object.entries(TERMS).map(([k, v]) => `<option value="${k}" ${(t.term || '') === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div></div>
+     <label>الوحدة (لتنظيم التصفّح حسب المنهج)</label><select name="unit"><option value="">— بدون وحدة —</option>${Object.entries(UNIT_NAMES).map(([k, v]) => `<option value="${k}" ${(t.unit || '') === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
      <div class="row2"><div><label>السنة</label><input name="year" value="${esc(t.year || '')}"></div>
      <div><label>الترتيب (الأكبر يظهر أولًا)</label><input name="order" type="number" value="${t.order || 0}"></div></div>
      <label>نص الموضوع</label><textarea name="statement" id="st">${esc(t.statement || '')}</textarea>
@@ -407,7 +421,7 @@ function viewEditor() {
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
     const d = Object.fromEntries(new FormData(f));
-    const topic = { ...(t.id ? { id: t.id } : {}), title: d.title.trim(), level: d.level, stream: d.stream, kind: d.kind, access: d.access === 'private' ? 'vip' : d.access || 'free', private: d.access === 'private', ...(d.access === 'course' ? { course: d.course || 'functions' } : {}), term: d.term, year: d.year.trim(), order: Number(d.order) || 0,
+    const topic = { ...(t.id ? { id: t.id } : {}), title: d.title.trim(), level: d.level, stream: d.stream, kind: d.kind, access: d.access === 'private' ? 'vip' : d.access || 'free', private: d.access === 'private', ...(d.access === 'course' ? { course: d.course || 'functions' } : {}), term: d.term, unit: d.unit || '', year: d.year.trim(), order: Number(d.order) || 0,
       statement: d.statement, solution: d.solution, quiz: textToQuiz(d.quiz), statementUrl: d.statementUrl.trim(), solutionUrl: d.solutionUrl.trim(), published: !!d.published || hwon.checked };
     if (!topic.title) return toast('اكتب عنوان الموضوع', 'err');
     const us = hwon.checked ? hw.users() : null, msg = us && hw.message();

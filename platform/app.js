@@ -1,8 +1,8 @@
-import { backend, STREAMS, LEVELS, KINDS, TERMS, LINKS, REQ_TYPES, REQ_LABEL, HW, isHwReq, COURSES, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, TRIAL_DAYS } from './core.js';
+import { backend, STREAMS, LEVELS, KINDS, TERMS, LINKS, REQ_TYPES, REQ_LABEL, HW, isHwReq, COURSES, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, TRIAL_DAYS, UNIT_NAMES, UNIT_ORDER } from './core.js';
 import { saveOffline, loadOffline, clearOffline } from './offline.js';
 
 const root = document.getElementById('app');
-const S = { user: null, profile: null, topics: null, kind: 'all', term: 'all', sec: 'topics', q: '', tab: 'in', ready: false, vtab: 'st', shown: {}, busy: false, err: '', loadingTopics: false, zoom: 1, notes: [], reqs: [], offline: false, offNow: 0 };
+const S = { user: null, profile: null, topics: null, kind: 'all', term: 'all', unit: 'all', sec: 'topics', q: '', tab: 'in', ready: false, vtab: 'st', shown: {}, busy: false, err: '', loadingTopics: false, zoom: 1, notes: [], reqs: [], offline: false, offNow: 0 };
 const demo = backend.mode === 'demo';
 const sub = (p) => subInfo(p, S.offline ? S.offNow : Date.now());
 const OFF_MSG = 'لا يوجد اتصال بالإنترنت. اتصل ثم أعد المحاولة.';
@@ -435,6 +435,7 @@ async function reqVip() {
 
 const sectionOf = (t) => {
   if (t.private) return '📬 واجباتي المنزلية';
+  if (t.unit && UNIT_NAMES[t.unit]) return UNIT_NAMES[t.unit];
   if (t.section) return t.section;
   if (t.stream === 'mt') return '🎯 خاص بشعبتي الرياضيات والتقني رياضي';
   const s = t.title || '';
@@ -447,7 +448,8 @@ const sectionOf = (t) => {
   const tm = TERMS[t.term || ''];
   return tm && tm !== 'غير محدد' ? 'مواضيع ' + tm : 'مواضيع أخرى';
 };
-const sections = (list) => { const m = new Map(); list.forEach((t) => { const k = sectionOf(t); if (!m.has(k)) m.set(k, []); m.get(k).push(t); }); return [...m.entries()]; };
+const UNIT_RANK = new Map(UNIT_ORDER.map((k, i) => [UNIT_NAMES[k], i]));
+const sections = (list) => { const m = new Map(); list.forEach((t) => { const k = sectionOf(t); if (!m.has(k)) m.set(k, []); m.get(k).push(t); }); return [...m.entries()].sort((a, b) => (UNIT_RANK.has(a[0]) ? UNIT_RANK.get(a[0]) : 100) - (UNIT_RANK.has(b[0]) ? UNIT_RANK.get(b[0]) : 100)); };
 // الشعبة والمستوى والسنة بالأصفر الذهبي
 const goldText = (t) => [STREAMS[t.stream], LEVELS[t.level], t.year].filter(Boolean).map((x) => esc(String(x))).join(' · ');
 const card = (t, done, fav) => `<a class="card" href="#/topic/${encodeURIComponent(t.id)}">
@@ -499,7 +501,8 @@ function viewDash() {
   const isEx = (t) => t.kind === 'devoir' || t.kind === 'test';
   const exMode = S.sec === 'exams';
   const exCount = all.filter(isEx).length;
-  const list = all.filter((t) => (exMode ? isEx(t) : !isEx(t)) && (S.kind === 'all' || (S.kind === 'fav' ? getFav().has(t.id) : t.kind === S.kind)) && (S.term === 'all' || (t.term || '') === S.term) && (!q || (t.title + ' ' + (t.year || '')).toLowerCase().includes(q)));
+  const list = all.filter((t) => (exMode ? isEx(t) : !isEx(t)) && (S.kind === 'all' || (S.kind === 'fav' ? getFav().has(t.id) : t.kind === S.kind)) && (S.term === 'all' || (t.term || '') === S.term) && (exMode || S.unit === 'all' || sectionOf(t) === S.unit) && (!q || (t.title + ' ' + (t.year || '')).toLowerCase().includes(q)));
+  const unitChips = exMode ? [] : UNIT_ORDER.map((k) => UNIT_NAMES[k]).filter((nm) => all.some((t) => !isEx(t) && sectionOf(t) === nm));
   const pct = all.length ? Math.round((all.filter((t) => done.has(t.id)).length / all.length) * 100) : 0;
   const kinds = exMode ? ['all', 'devoir', 'test'] : ['all', 'fav', ...Object.keys(KINDS).filter((k) => k !== 'devoir' && k !== 'test')];
   const st = touchStreak(), xp = st.xp || 0, fav = getFav(), lastId = localStorage.getItem('alostora_last_' + S.user.uid);
@@ -514,6 +517,7 @@ function viewDash() {
        <div class="gstats"><span class="chip">🔥 ${st.streak || 1} يوم متتالٍ</span><span class="chip">⭐ ${xp} نقطة</span><span class="chip">🏅 المستوى ${Math.floor(xp / 100) + 1}</span></div>
        <p>${S.topics ? `أنجزتَ ${all.filter((t) => done.has(t.id)).length} من ${all.length} موضوعًا` : 'جارٍ تحميل مواضيعك…'}</p></div>
    </section>
+   ${notesBox()}
    ${hwBanner()}
    ${subBanner(p)}
    ${honorBoard()}${disciplineBlock()}
@@ -526,6 +530,7 @@ function viewDash() {
    <div class="bar"><input id="q" type="search" placeholder="ابحث في المواضيع…" value="${esc(S.q)}">
      <div class="kinds">${kinds.map((k) => `<button class="${S.kind === k ? 'on' : ''}" data-act="kind" data-k="${k}">${k === 'all' ? 'الكل' : k === 'fav' ? '⭐ المفضلة' : KINDS[k]}</button>`).join('')}</div></div>
    ${exMode ? '' : `<div class="kinds terms"><span class="meta">الفصل:</span>${['all', 't1', 't2', 't3'].map((k) => `<button class="${S.term === k ? 'on' : ''}" data-act="term" data-k="${k}">${k === 'all' ? 'كل الفصول' : TERMS[k]}${k === 'all' ? '' : ' (' + all.filter((t) => (t.term || '') === k).length + ')'}</button>`).join('')}</div>`}
+   ${unitChips.length ? `<div class="kinds units"><span class="meta">الوحدة:</span><button class="${S.unit === 'all' ? 'on' : ''}" data-act="unit" data-k="all">كل الوحدات</button>${unitChips.map((nm) => `<button class="${S.unit === nm ? 'on' : ''}" data-act="unit" data-k="${esc(nm)}">${esc(nm)}</button>`).join('')}</div>` : ''}
    <div id="grid">${
      !S.topics ? '<div class="grid"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>'
      : exMode ? ['t1', 't2', 't3', ''].map((tk, si) => { const items = list.filter((t) => (t.term || '') === tk); if (!items.length && tk === '') return ''; return `<details class="secb c${si % 8}" open><summary><span class="sn">${si + 1}</span><b>${tk ? 'فروض واختبارات ' + TERMS[tk] : 'فروض واختبارات أخرى'}</b><span class="cnt">${items.length}</span></summary>${items.length ? `<div class="grid">${items.map((t) => card(t, done, fav)).join('')}</div>` : '<div class="empty">ستُضاف قريبًا.</div>'}</details>`; }).join('')
@@ -534,9 +539,17 @@ function viewDash() {
    }</div>
   </main>${footer()}`;
   armReminders();
-  acts({ remind: toggleRemind, reqvip: reqVip, reqcourse: reqCourse, logout: doLogout, install: () => installEv ? installEv.prompt() : (isIos() ? toast('اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية»') : toast('افتح قائمة Chrome ⋮ ثم اختر «تثبيت التطبيق»')), kind: (el) => { S.kind = el.dataset.k; viewDash(); }, term: (el) => { S.term = el.dataset.k; viewDash(); }, sec: (el) => { S.sec = el.dataset.k; S.kind = 'all'; viewDash(); } });
+  acts({ remind: toggleRemind, reqvip: reqVip, reqcourse: reqCourse, logout: doLogout, install: () => installEv ? installEv.prompt() : (isIos() ? toast('اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية»') : toast('افتح قائمة Chrome ⋮ ثم اختر «تثبيت التطبيق»')), kind: (el) => { S.kind = el.dataset.k; viewDash(); }, term: (el) => { S.term = el.dataset.k; viewDash(); }, unit: (el) => { S.unit = el.dataset.k; viewDash(); }, sec: (el) => { S.sec = el.dataset.k; S.kind = 'all'; S.unit = 'all'; viewDash(); } });
   const qi = root.querySelector('#q');
   qi.addEventListener('input', () => { S.q = qi.value; const pos = qi.selectionStart; viewDash(); const n = root.querySelector('#q'); n.focus(); n.setSelectionRange(pos, pos); });
+}
+
+/* ---------- خانة إشعارات التلميذ: ما الذي تم قبوله/فتحه ---------- */
+function notesBox() {
+  const L = (S.notes || []).filter((n) => !isHw(n)).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 5);
+  if (!L.length) return '';
+  return `<div class="notesbox"><div class="nbh"><b>🔔 إشعاراتك</b><span class="meta">آخر ما تم قبوله وفتحه لك</span></div>
+   ${L.map((n) => `<div class="noteItem"><span class="nok">✓</span><div class="grow"><span>${esc(n.text)}</span><small class="meta">${fmtDate(n.createdAt)}</small></div></div>`).join('')}</div>`;
 }
 
 /* ---------- واجباتي المنزلية ---------- */

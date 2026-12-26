@@ -346,3 +346,18 @@ html,body{overflow-x:hidden;max-width:100%}.doc{overflow-wrap:anywhere}
 .hwbox textarea{font-family:inherit}
 /* على الهاتف: أزرار الرأس في سطر ثان كي لا يخرج «خروج» عن الشاشة */
 @media(max-width:640px){.top .wrap{flex-wrap:wrap;height:auto;min-height:68px;padding-block:8px;gap:8px}.top .sp{flex-basis:0}.top .btn.sm,.top .chip{padding-inline:10px;white-space:nowrap}}
+
+/* خانة إشعارات التلميذ: ما تم قبوله وفتحه */
+.notesbox{background:linear-gradient(90deg,rgba(92,192,138,.16),rgba(92,192,138,.05));border:1.5px solid rgba(92,192,138,.5);border-radius:var(--r);padding:14px 16px;margin:0 0 16px}
+.notesbox .nbh{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.notesbox .nbh b{font-size:1.05rem;color:var(--green)}
+.noteItem{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid rgba(92,192,138,.2)}
+.noteItem .nok{flex:none;width:22px;height:22px;border-radius:50%;background:var(--green);color:#0b1612;display:grid;place-items:center;font-weight:800;font-size:.78rem;margin-top:2px}
+.noteItem .grow{display:flex;flex-direction:column;gap:2px}
+
+/* الطلبات المقبولة (لوحة المشرف) بلون مغاير ظاهر */
+.acch{color:var(--green);margin:6px 0 10px}
+.accitem{border-color:rgba(92,192,138,.45)!important;background:linear-gradient(90deg,rgba(92,192,138,.14),transparent)!important}
+
+/* شريط فلتر الوحدات */
+.kinds.units button.on{background:var(--gold);color:#0b1612;border-color:transparent}

@@ -41,6 +41,30 @@ export const LINKS = {
 };
 // أضف هنا أي دورة جديدة: المفتاح بالإنجليزية بلا مسافات، والقيمة اسمها. تظهر تلقائيًّا في لوحة المشرف وفي نموذج المواضيع
 export const COURSES = { functions: 'دورة الدوال الحصرية', parametric: 'دورة الدوال الوسيطية', sequences: 'دورة المتتاليات', complex: 'دورة الأعداد المركبة', probability: 'دورة الاحتمالات' };
+// وحدات المنهج حسب التوزيع السنوي (السنة الثالثة ثانوي، كل الشعب) — تُستعمل لتنظيم المواضيع وتصفّحها حسب الوحدة. الترتيب هنا هو ترتيب الظهور.
+export const UNIT_NAMES = {
+  seq: 'المتتاليات العددية',
+  deriv: 'الاشتقاقية ودراسة الدوال',
+  primint: 'الدوال الأصلية والحساب التكاملي',
+  exp: 'الدوال الأسية',
+  log: 'الدوال اللوغاريتمية',
+  explog: 'الدوال الأسية واللوغاريتمية',
+  complex: 'الأعداد المركبة',
+  space: 'الهندسة في الفضاء',
+  proba: 'الاحتمالات',
+  stat: 'الإحصاء',
+  diff: 'المعادلات التفاضلية'
+};
+// الوحدات المقترحة لكل شعبة (إرشاد فقط؛ يمكن للأستاذ اختيار أيّ وحدة لأيّ موضوع)
+export const UNITS_BY_STREAM = {
+  sciences: ['seq', 'deriv', 'primint', 'exp', 'log', 'proba'],
+  maths: ['seq', 'deriv', 'primint', 'exp', 'log', 'complex', 'space', 'proba', 'diff'],
+  tech: ['seq', 'deriv', 'primint', 'exp', 'log', 'complex', 'space', 'proba', 'diff'],
+  gestion: ['seq', 'deriv', 'primint', 'exp', 'log', 'proba', 'stat'],
+  lettres: ['seq', 'deriv', 'explog', 'proba', 'stat']
+};
+export const UNIT_ORDER = Object.keys(UNIT_NAMES);
+export const unitName = (k) => UNIT_NAMES[k] || '';
 export const VIP_EMAIL = 'vip@alostora.dz';
 // تسميات طلبات لا تظهر كبطاقات في صفحة الخدمات
 export const REQ_LABEL = (t) => REQ_TYPES[t] || { vip: 'فتح المواضيع الحصرية' }[t] || t;
@@ -362,13 +386,13 @@ function demoBackend() {
     },
     codes: {},
     topics: [
-      sample('t1', { age: 3, title: 'موضوع حصري: دراسة دالة أسية ومتتالية', stream: 'sciences', level: '3as', kind: 'exclusive', year: '2027', term: 't1', order: 3,
+      sample('t1', { age: 3, title: 'موضوع حصري: دراسة دالة أسية ومتتالية', stream: 'sciences', level: '3as', kind: 'exclusive', year: '2027', term: 't1', order: 3, unit: 'exp',
         statement: '## التمرين الأول\n\nنعتبر الدالة $f$ المعرّفة على $\\mathbb{R}$ بـ $f(x)=(x-1)e^{x}$.\n\n1. احسب $\\lim_{x\\to -\\infty} f(x)$ و $\\lim_{x\\to +\\infty} f(x)$.\n2. ادرس اتجاه تغيّر الدالة $f$ ثم شكّل جدول تغيراتها.\n3. اكتب معادلة المماس عند النقطة ذات الفاصلة $0$.\n\n## التمرين الثاني\n\nالمتتالية $(u_n)$ معرّفة بـ $u_0=2$ و $u_{n+1}=\\dfrac{1}{2}u_n+3$.\n\n- بيّن أنّ $u_n<6$ من أجل كل عدد طبيعي $n$.\n- استنتج اتجاه تغيّر المتتالية ثم تقاربها.',
         solution: '## حل التمرين الأول\n\n**1)** لدينا $\\lim_{x\\to+\\infty}(x-1)e^{x}=+\\infty$.\n\nومن أجل $x\\to-\\infty$ نكتب $f(x)=xe^{x}-e^{x}$ ومنه $\\lim_{x\\to-\\infty}f(x)=0$.\n\n**2)** الدالة قابلة للاشتقاق و $f\'(x)=e^{x}+(x-1)e^{x}=xe^{x}$.\n\nإذن $f\'(x)$ من إشارة $x$: الدالة متناقصة تمامًا على $]-\\infty;0]$ ومتزايدة تمامًا على $[0;+\\infty[$.\n\n**3)** $f(0)=-1$ و $f\'(0)=0$ ومنه المماس: $y=-1$.\n\n## حل التمرين الثاني\n\nبالتراجع: $u_0=2<6$، ولو كان $u_n<6$ فإن $u_{n+1}<\\dfrac{6}{2}+3=6$.' }),
-      sample('t2', { age: 20, title: 'بكالوريا 2025 (الدورة الأولى): الدوال اللوغاريتمية', stream: 'sciences', level: '3as', kind: 'bac', year: '2025', term: 't3', order: 2,
+      sample('t2', { age: 20, title: 'بكالوريا 2025 (الدورة الأولى): الدوال اللوغاريتمية', stream: 'sciences', level: '3as', kind: 'bac', year: '2025', term: 't3', order: 2, unit: 'log',
         statement: 'نعتبر الدالة $g(x)=\\ln(x)-\\dfrac{1}{x}$ على المجال $]0;+\\infty[$.\n\n1. ادرس تغيرات $g$.\n2. بيّن أن المعادلة $g(x)=0$ تقبل حلًّا وحيدًا $\\alpha$ في $[1;2]$.',
         solution: '$g\'(x)=\\dfrac{1}{x}+\\dfrac{1}{x^{2}}>0$ إذن $g$ متزايدة تمامًا.\n\n$g(1)=-1<0$ و $g(2)=\\ln 2-\\dfrac12>0$ ومنه حسب مبرهنة القيم المتوسطة يوجد حل وحيد $\\alpha$.' }),
-      sample('t3', { age: 40, title: 'سلسلة تمارين: النهايات والاستمرارية', stream: 'all', level: '3as', kind: 'serie', year: '', term: 't1', order: 1,
+      sample('t3', { age: 40, title: 'سلسلة تمارين: النهايات والاستمرارية', stream: 'all', level: '3as', kind: 'serie', year: '', term: 't1', order: 1, unit: 'deriv',
         statement: 'احسب النهايات التالية:\n\n- $\\lim_{x\\to 2}\\dfrac{x^{2}-4}{x-2}$\n- $\\lim_{x\\to+\\infty}\\left(\\sqrt{x^{2}+x}-x\\right)$',
         solution: 'الأولى: $\\dfrac{x^{2}-4}{x-2}=x+2\\to 4$.\n\nالثانية: بالضرب في المرافق نجد النهاية $\\dfrac{1}{2}$.' }),
       sample('t4', { age: 6, title: 'موضوع حصري: الاحتمالات والأعداد المركبة', stream: 'maths', level: '3as', kind: 'exclusive', year: '2027', term: 't1', order: 3, statement: 'نص تجريبي لشعبة الرياضيات.', solution: 'حل تجريبي.' }),
