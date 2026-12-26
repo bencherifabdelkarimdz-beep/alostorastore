@@ -6,7 +6,7 @@ export const IOS = /iphone|ipad|ipod/i.test(UA) || (/Macintosh/.test(UA) && navi
 const ANDROID = /android/i.test(UA);
 const OS = IOS ? 'ios' : ANDROID ? 'android' : 'pc';
 // متصفحات التطبيقات (فيسبوك وتيك توك...) لا تستطيع تثبيت أي تطبيق، وذاكرتها منفصلة عن Chrome وSafari
-const IN_APP = /FBAN|FBAV|FB_IAB/.test(UA) ? 'فيسبوك' : /Instagram/.test(UA) ? 'إنستغرام' : /musical_ly|TikTok|Bytedance|trill/i.test(UA) ? 'تيك توك'
+export const IN_APP = /FBAN|FBAV|FB_IAB/.test(UA) ? 'فيسبوك' : /Instagram/.test(UA) ? 'إنستغرام' : /musical_ly|TikTok|Bytedance|trill/i.test(UA) ? 'تيك توك'
   : /; wv\)/.test(UA) || (IOS && !/Safari\//.test(UA) && !navigator.standalone) ? 'هذا التطبيق' : '';
 export const isInstalled = () => matchMedia('(display-mode: standalone)').matches || !!navigator.standalone;
 const SITE = new URL('./', location.href).href.split('?')[0];
@@ -127,7 +127,7 @@ const CHECKS = [
     return has.every(Boolean) ? ['ok', 'جاهزة'] : soon;
   }, 'حدّث المتصفح، ثم أعد الفحص.'],
   ['عرض المعادلات', async () => { await document.fonts.ready; if (!window.katex) throw 0; const h = window.katex.renderToString('\\int_0^1 e^{x}\\,dx=e-1'); return ['ok', `<span dir="ltr">${h}</span>`, '', 'تعمل']; }, 'أعد تحميل الصفحة وأنت متصل.'],
-  ['الإشعارات', async () => (!('Notification' in window) ? ['warn', 'غير متاحة هنا', IOS ? 'على الآيفون تعمل بعد تثبيت التطبيق.' : 'ثبّت التطبيق أو حدّث المتصفح.'] : Notification.permission === 'granted' ? ['ok', 'مفعّلة'] : Notification.permission === 'denied' ? ['warn', 'ممنوعة', 'اسمح بها من إعدادات المتصفح لهذا الموقع.'] : ['warn', 'غير مفعّلة بعد', 'فعّلها من زر «فعّل التذكير» في برنامجك.'])]
+  ['الإشعارات', async () => (!('Notification' in window) ? ['warn', 'غير متاحة هنا', IOS ? 'على الآيفون تعمل بعد تثبيت التطبيق.' : 'ثبّت التطبيق أو حدّث المتصفح.'] : Notification.permission === 'granted' ? ['ok', 'مفعّلة'] : Notification.permission === 'denied' ? ['warn', 'ممنوعة', 'اسمح بها من إعدادات المتصفح لهذا الموقع.'] : ['warn', 'غير مفعّلة بعد', 'فعّلها من زر «فعّل الإشعارات» في برنامجك.'])]
 ];
 const WORD = { ok: 'سليم', warn: 'تنبيه', bad: 'مشكلة', run: 'جارٍ الفحص' };
 export const checkHtml = () => `<main class="wrap inst"><div class="panel"><h1>فحص الجهاز</h1><p class="ihint" id="csum" role="status">جارٍ الفحص…</p>

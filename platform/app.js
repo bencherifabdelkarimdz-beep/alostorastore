@@ -1,6 +1,7 @@
 import { backend, STREAMS, LEVELS, KINDS, TERMS, LINKS, REQ_TYPES, REQ_LABEL, HW, isHwReq, COURSES, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, TRIAL_DAYS, UNIT_NAMES } from './core.js';
 import { curriculum, unitsIn, findUnit, place, scopeOf, SCOPE_NAMES, TERM_KEYS, weekAt, termAt, weeksText } from './curriculum.js';
 import { saveOffline, loadOffline, clearOffline } from './offline.js';
+import { pushCard, pushSwitch, wirePush, refreshPush, leavePush } from './push.js';
 import { doInstall, installCard, canPrompt, inAppBar, installHtml, wireInstall, checkHtml, runCheck, adoptDevice, leaveInstall } from './install.js';
 
 const root = document.getElementById('app');
@@ -198,6 +199,7 @@ async function boot(u) {
     if (S.profile && !S.offline && S.profile.status !== 'approved') clearOffline(u.uid);
   }
   S.ready = true; render();
+  if (S.profile && !S.offline && !S.profile.preview) refreshPush(u.uid);
 }
 window.__on = () => { if (S.user) boot(S.user); };
 window.addEventListener('online', () => { if (S.offline || S.noNet) window.__on(); });
@@ -274,7 +276,7 @@ function bind(sel, ev, fn) { root.querySelectorAll(sel).forEach((el) => el.addEv
 function acts(map) {
   root.querySelectorAll('[data-act]').forEach((el) => el.addEventListener('click', (e) => { const f = map[el.dataset.act]; if (f) f(el, e); }));
 }
-const doLogout = () => { if (S.user) clearOffline(S.user.uid); S.topics = null; location.hash = '#/'; backend.signOut(); };
+const doLogout = () => { if (S.user) clearOffline(S.user.uid); S.topics = null; location.hash = '#/'; leavePush().finally(() => backend.signOut()); };
 
 /* ---------- الدخول والتسجيل ---------- */
 function viewAuth() {
@@ -347,8 +349,10 @@ function viewWelcome() {
   <main class="wrap"><section class="welcome"><img class="logo-badge" src="logo-h.png" alt="الأستاذ بن شريف عبد الكريم">
    <p class="w1">تهانينا</p><h1>${esc(S.profile.name)}</h1><p class="w2">مرحبًا بك مع أشبال الأسطورة</p>
    <div class="w3"><b>طلبك وصل، وهو الآن عند الأستاذ</b><span>عندما يقبله تفتح لك دروس وتمارين ${esc(STREAMS[S.profile.stream] || 'شعبتك')}، ${LEVELS[S.profile.level] || ''}. تُفتح المنصة هنا وحدها عند قبوله.</span></div>
+   ${pushCard()}
    <button class="btn pri" data-act="refresh">تحقّق من القبول</button></section></main>${footer()}`;
   acts({ logout: doLogout, refresh: window.__on });
+  wirePush(root, S.user.uid, render);
   waitAccept();
 }
 
@@ -533,6 +537,7 @@ function viewDash() {
    </section>
    ${sub(p).active ? '' : subBanner(p)}
    ${latestBox()}
+   ${p.preview || S.offline ? '' : pushCard()}
    ${notesBox()}
    ${hwBanner()}
    ${mineBox(done, fav)}
@@ -542,12 +547,13 @@ function viewDash() {
    ${lockedVip().length ? vipBanner() : ''}
    ${installCard()}
    <details class="more" ${S.more ? 'open' : ''}><summary>نقاطك وتذكير المراجعة</summary>
-    <div class="gstats"><span class="chip">🔥 ${st.streak || 1} يوم متتالٍ</span><span class="chip">⭐ ${xp} نقطة</span><span class="chip">🏅 المستوى ${Math.floor(xp / 100) + 1}</span></div>${disciplineBlock()}</details>
+    <div class="gstats"><span class="chip">🔥 ${st.streak || 1} يوم متتالٍ</span><span class="chip">⭐ ${xp} نقطة</span><span class="chip">🏅 المستوى ${Math.floor(xp / 100) + 1}</span></div>${pushSwitch()}${disciplineBlock()}</details>
    ${honorBoard()}
   </main>${footer()}`;
   armReminders();
   root.querySelector('.more').addEventListener('toggle', (e) => { S.more = e.target.open; });
   acts({ remind: toggleRemind, reqvip: reqVip, logout: doLogout, install: doInstall });
+  wirePush(root, S.user.uid, render);
   wirePlan();
 }
 function wirePlan() {

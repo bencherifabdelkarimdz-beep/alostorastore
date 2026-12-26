@@ -1,7 +1,7 @@
-const V='alo-v24',L='alo-lib-1';
-const SHELL=['./','index.html','app.css','app.js','core.js','curriculum.js','theme.css','install.js','install.css','offline.js','firebase-config.js','manifest.webmanifest','logo-h.png','globe.js','globe.css','icon-192.png'];
+const V='alo-v25',L='alo-lib-1';
+const SHELL=['./','index.html','app.css','app.js','core.js','curriculum.js','theme.css','install.js','push.js','badge-96.png','install.css','offline.js','firebase-config.js','manifest.webmanifest','logo-h.png','globe.js','globe.css','icon-192.png'];
 // المكتبات والخطوط لا تتغير: تُحفظ مرة واحدة ولا يعاد تحميلها مع كل تحديث. عند ترقية مكتبة ارفع رقم L
-const LIBS=['firebase/firebase-app.js','firebase/firebase-auth.js','firebase/firebase-firestore.js','katex/katex.min.js','katex/katex.min.css','katex/contrib/auto-render.min.js','cairo/cairo.css',
+const LIBS=['firebase/firebase-app.js','firebase/firebase-auth.js','firebase/firebase-firestore.js','firebase/firebase-messaging.js','katex/katex.min.js','katex/katex.min.css','katex/contrib/auto-render.min.js','cairo/cairo.css',
   ...['arabic','latin'].flatMap(s=>[400,600,800].map(w=>`cairo/cairo-${s}-${w}-normal.woff2`)),
   ...['AMS-Regular','Caligraphic-Regular','Main-Bold','Main-Italic','Main-Regular','Math-Italic','Size1-Regular','Size2-Regular','Size3-Regular','Size4-Regular'].map(f=>`katex/fonts/KaTeX_${f}.woff2`)].map(u=>'vendor/'+u);
 const isLib=u=>u.origin===location.origin&&u.pathname.includes('/platform/vendor/');
@@ -25,3 +25,10 @@ self.addEventListener('fetch',e=>{
   const nav=e.request.mode==='navigate';
   e.respondWith(caches.open(V).then(async c=>{const hit=await c.match(nav?u.origin+u.pathname:e.request.url);const net=fetch(e.request).then(r=>{if(r.status===200)c.put(nav?u.origin+u.pathname:e.request.url,r.clone());return r;}).catch(()=>hit||Response.error());return hit||net;}));
 });
+// إشعار من الأستاذ والمنصة مغلقة. يجب عرض إشعار مع كل رسالة وإلا أوقف Safari الإشعارات
+self.addEventListener('push',e=>{let d={};try{d=e.data.json().data||{};}catch(x){}
+  e.waitUntil(self.registration.showNotification(d.title||'منصة الأسطورة',{body:d.body||'لديك جديد في المنصة.',icon:'icon-192.png',badge:'badge-96.png',tag:d.tag||'alo',dir:'rtl',lang:'ar',data:{url:d.url}}));});
+self.addEventListener('notificationclick',e=>{e.notification.close();const h=(e.notification.data||{}).url,to=new URL(/^#\//.test(h||'')?'./'+h:'./',self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({type:'window'}).then(async L=>{const c=L.find(x=>/\/platform\/(index\.html)?$/.test(new URL(x.url).pathname));
+    if(c){await c.focus().catch(()=>{});try{return await c.navigate(to);}catch(x){}}
+    return self.clients.openWindow(to);}));});

@@ -1,6 +1,6 @@
 مكتبات محفوظة كما نشرها أصحابها كي لا تعتمد المنصة على مواقع خارجية:
 
-- firebase 10.14.1 (Apache-2.0): عُدّل عنوان استيراد `firebase-app.js` فقط ليصير محليا.
+- firebase 10.14.1 (Apache-2.0): يشمل firebase-messaging لإشعارات الهاتف، وعُدّل عنوان استيراد `firebase-app.js` فقط ليصير محليا.
 - katex 0.16.11 (MIT): بخطوط woff2 فقط.
 - Cairo من @fontsource/cairo (OFL-1.1).
 - html2canvas 1.4.1 وjspdf 2.5.1 (MIT): تُحمّلان عند طلب ملف PDF فقط.
