@@ -7,7 +7,13 @@ ID=$(xcrun simctl list devices available -j | node -e '
 xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
 node tests/wait-report.js & P=$!
 sleep 2
-for _ in 1 2 3; do xcrun simctl openurl "$ID" "http://localhost:8124/alostorastore/platform/?ci=offline#/" && break; sleep 10; done
+# أول فتح لـSafari بطيء وقد ينتهي وقت الأمر قبل أن يفتح، فلا نعيد الفتح إلا إذا لم تصل الصفحة: فتحها مرتين يفسد التجربة
+xcrun simctl launch "$ID" com.apple.mobilesafari || true
+sleep 15; rm -f tests/out/opened
+for _ in 1 2 3; do
+  xcrun simctl openurl "$ID" "http://localhost:8124/alostorastore/platform/?ci=offline#/" || true
+  for _ in $(seq 20); do [ -f tests/out/opened ] && break 2; sleep 2; done
+done
 R=0; wait $P || R=$?
 xcrun simctl io "$ID" screenshot tests/out/iphone.png || true
 exit $R

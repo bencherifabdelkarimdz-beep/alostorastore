@@ -4,11 +4,13 @@ const LIVE = process.env.LIVE; // LIVE=1 يبقي إعدادات Firebase الح
 const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), BASE = '/alostorastore';
 const MT = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
-module.exports = (port = 8124, onReport = () => {}) => new Promise((ok) => {
+module.exports = (port = 8124, onReport = () => {}, onLog = () => {}) => new Promise((ok) => {
   let off = false; // بعد ‎/off ينقطع كل شيء إلا إرسال النتيجة، كأن الإنترنت انقطع
   const srv = http.createServer((q, s) => {
     const u = new URL(q.url, 'http://x');
     if (u.pathname === '/report') { let b = ''; q.on('data', (d) => (b += d)); q.on('end', () => { s.end('ok'); onReport(JSON.parse(b)); }); return; }
+    onLog((off ? 'مقطوع ' : '') + u.pathname + u.search);
+    if (u.pathname === '/log') return s.end('ok');
     if (u.pathname === '/off') { off = true; return s.end('ok'); }
     if (off) return q.socket.destroy();
     let p = decodeURIComponent(u.pathname);

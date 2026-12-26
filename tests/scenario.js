@@ -5,7 +5,7 @@
   addEventListener('error', (e) => out.errors.push(e.message)); addEventListener('unhandledrejection', (e) => out.errors.push(String(e.reason && e.reason.message || e.reason)));
   const $ = (s) => document.querySelector(s), sleep = (t) => new Promise((r) => setTimeout(r, t));
   const till = async (f, n, ms = 30000) => { const t = Date.now(); for (;;) { const v = typeof f === 'string' ? $(f) : f(); if (v) return v; if (Date.now() - t > ms) throw new Error('لم يظهر: ' + n); await sleep(60); } };
-  const step = async (n, f) => { const t = performance.now(); try { await f(); await sleep(250); const w = document.documentElement.scrollWidth; if (w > innerWidth + 1) throw new Error(`عرض زائد ${w} > ${innerWidth}`); out.steps.push([true, n, Math.round(performance.now() - t)]); } catch (e) { out.steps.push([false, n, e.message]); } };
+  const step = async (n, f) => { const t = performance.now(); if (FULL) fetch('/log?' + encodeURIComponent(n), { method: 'POST' }).catch(() => {}); try { await f(); await sleep(250); const w = document.documentElement.scrollWidth; if (w > innerWidth + 1) throw new Error(`عرض زائد ${w} > ${innerWidth}`); out.steps.push([true, n, Math.round(performance.now() - t)]); } catch (e) { out.steps.push([false, n, e.message]); } };
   const go = (h) => { location.hash = h; };
   if (saved) {
     await step('إعادة الفتح دون إنترنت', () => { go('#/'); return till('.urow', 'الوحدات'); });
