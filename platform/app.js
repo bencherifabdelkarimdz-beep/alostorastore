@@ -1,6 +1,7 @@
 import { backend, STREAMS, LEVELS, KINDS, TERMS, LINKS, REQ_TYPES, REQ_LABEL, HW, isHwReq, COURSES, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, TRIAL_DAYS, UNIT_NAMES } from './core.js';
 import { curriculum, unitsIn, findUnit, place, scopeOf, SCOPE_NAMES, TERM_KEYS, weekAt, termAt, weeksText } from './curriculum.js';
 import { saveOffline, loadOffline, clearOffline } from './offline.js';
+import { doInstall, installCard, canPrompt, inAppBar, installHtml, wireInstall, checkHtml, runCheck, adoptDevice, leaveInstall } from './install.js';
 
 const root = document.getElementById('app');
 const S = { user: null, profile: null, topics: null, kind: 'all', term: '', q: '', utab: {}, route: '', homeY: 0, tab: 'in', ready: false, vtab: 'st', shown: {}, busy: false, err: '', loadingTopics: false, zoom: 1, notes: [], reqs: [], offline: false, offNow: 0 };
@@ -124,15 +125,6 @@ function withLogos(html, vip) {
   return parts.join('\n');
 }
 const socials = () => `<div class="social"><a href="${LINKS.fb}" target="_blank" rel="noopener">فيسبوك</a><a href="${LINKS.tg}" target="_blank" rel="noopener">تيليغرام</a><a href="${LINKS.ig}" target="_blank" rel="noopener">إنستغرام</a><a href="${LINKS.tt}" target="_blank" rel="noopener">تيك توك</a></div>`;
-let installEv = null;
-const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
-function installCard() {
-  if (isStandalone()) return '';
-  return `<div class="promo" style="margin:10px 0"><div><b>📲 ثبّت منصة الأسطورة كتطبيق على هاتفك</b> <button class="btn sm pri" data-act="install" ${installEv || isIos() ? '' : 'id="inst2" hidden'} style="margin-inline-start:8px">ثبّت التطبيق</button>
-  <div style="font-size:.85em;opacity:.8;margin-top:6px">${isIos() ? 'على الآيفون: اضغط زر المشاركة في Safari ثم «إضافة إلى الشاشة الرئيسية».' : 'على أندرويد: اضغط «ثبّت التطبيق»، أو من قائمة Chrome ⋮ اختر «تثبيت التطبيق».'}</div></div></div>`;
-}
-window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEv = e; document.querySelectorAll('#inst,#inst2').forEach((b) => { b.hidden = false; }); });
 if ('serviceWorker' in navigator) { // قد ينتهي تحميل الصفحة قبل أن تجهز خلفية البيانات، فلا ننتظر حدث load بعد وقوعه
   const reg = () => navigator.serviceWorker.register('sw.js').catch(() => {});
   if (document.readyState === 'complete') reg(); else window.addEventListener('load', reg);
@@ -145,7 +137,7 @@ const header = (right) => `<header class="top"><div class="wrap">
 const NAV = [['#/', 'home', 'برنامجي'], ['#/all', 'search', 'كل المواضيع'], ['#/homework', 'inbox', 'واجباتي'], ['#/services', 'chat', 'الخدمات']];
 const navOn = (h) => { const r = location.hash || '#/'; return h === '#/' ? /^#\/(unit\/.*)?$/.test(r) : r.startsWith(h); };
 const navLinks = (n) => NAV.map(([h, i, t]) => `<a href="${h}" ${navOn(h) ? 'aria-current="page"' : ''}>${ic(i, n)}<span>${t}</span>${h === '#/homework' && hwTodo().length ? `<b class="nb">${hwTodo().length}</b>` : ''}</a>`).join('');
-const topNav = () => `<nav class="topnav" aria-label="أقسام المنصة">${navLinks(18)}</nav><button class="btn sm" id="inst" data-act="install" ${installEv ? '' : 'hidden'}>ثبّت التطبيق</button>`;
+const topNav = () => `<nav class="topnav" aria-label="أقسام المنصة">${navLinks(18)}</nav><button class="btn sm" id="inst" data-act="install" ${canPrompt() ? '' : 'hidden'}>ثبّت التطبيق</button>`;
 const offBar = () => (S.offline ? `<div class="demo offbar">📴 أنت دون إنترنت: تقرأ مواضيعك المحفوظة على هذا الجهاز حتى ${fmtDate(S.offUntil)} <button class="btn sm" onclick="window.__on()">أعد الاتصال</button></div>` : '');
 const demoBar = () => offBar() + (S.profile && S.profile.preview
   ? `<div class="demo" style="background:#14325a;color:#cfe6ff;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap">معاينة المشرف: ترى المنصة كما يراها التلميذ. شعبة التلميذ:
@@ -154,11 +146,11 @@ const demoBar = () => offBar() + (S.profile && S.profile.preview
   : demo ? '<div class="demo">وضع تجريبي: البيانات وهمية ومحفوظة في متصفحك فقط</div>' : '');
 window.__pv = (st) => { S.profile.stream = st; if (/^#\/unit\//.test(location.hash)) location.hash = '#/'; S.profile.vipTopics = []; S.topics = null; render(); };
 // شريط سفلي ثابت على الهاتف. خارج الرأس كي لا يقيّده تمويه الرأس
-const footer = () => `${S.profile && S.profile.status === 'approved' && S.topics ? `<nav class="botnav" aria-label="أقسام المنصة">${navLinks(22)}</nav>` : ''}<div class="foot"><span class="motto">الأسطورة مر من هنا، أفسحوا الطريق</span><span class="pw">تحيات أبو حرب أسيد في العالم الموازي</span>${socials()}© 2026 الأستاذ بن شريف عبد الكريم · <a href="../">متجر الأسطورة</a></div>`;
+const footer = () => `${S.profile && S.profile.status === 'approved' && S.topics ? `<nav class="botnav" aria-label="أقسام المنصة">${navLinks(22)}</nav>` : ''}<div class="foot"><span class="motto">الأسطورة مر من هنا، أفسحوا الطريق</span><span class="pw">تحيات أبو حرب أسيد في العالم الموازي</span>${socials()}© 2026 الأستاذ بن شريف عبد الكريم · <a href="../">متجر الأسطورة</a> · <a href="#/install">تثبيت التطبيق</a> · <a href="#/check">فحص الجهاز</a></div>`;
 const logoutBtn = '<button class="btn sm" data-act="logout">خروج</button>';
 
 function deviceId() {
-  try { let d = localStorage.getItem('alo-device'); if (!d) { d = (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2)); localStorage.setItem('alo-device', d); } return d; } catch (e) { return 'nolocalstorage'; }
+  try { let d = localStorage.getItem('alo-device'); if (!d && (d = adoptDevice())) localStorage.setItem('alo-device', d); if (!d) { d = (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2)); localStorage.setItem('alo-device', d); } return d; } catch (e) { return 'nolocalstorage'; }
 }
 /* ---------- الواجبات المنزلية والإشعارات ---------- */
 const isHw = (n) => n.kind === 'hw';
@@ -212,7 +204,9 @@ window.addEventListener('hashchange', () => { if (S.route === '#/') S.homeY = wi
 async function render() {
   if (!S.ready) return;
   const h = location.hash || '#/';
-  if (h === '#/install') return viewInstall();
+  if (h === '#/install') { root.innerHTML = `${demoBar()}${header('')}${installHtml()}`; return wireInstall(root); }
+  leaveInstall();
+  if (h === '#/check') { root.innerHTML = `${demoBar()}${header('')}${checkHtml()}`; return runCheck(root); }
   if (!S.user) return viewAuth();
   if (!S.profile && S.noNet) return viewState('📴', 'لا يوجد اتصال بالإنترنت', S.noNet === 'stale' ? 'مرّت مدة طويلة دون اتصال. اتصل بالإنترنت مرة واحدة لتُجدَّد مواضيعك المحفوظة.' : 'اتصل بالإنترنت لفتح المنصة. بعد أول دخول تبقى مواضيعك المفتوحة محفوظة على جهازك.');
   if (!S.profile) return viewComplete();
@@ -272,22 +266,6 @@ function viewFollow() {
   root.querySelectorAll('[data-f]').forEach((a) => a.addEventListener('click', () => { seen[a.dataset.f] = 1; a.classList.remove('pri'); a.textContent = '✓ ' + a.textContent.replace('✓ ', ''); if (all()) { const b = root.querySelector('#fgo'); b.disabled = false; b.style.opacity = ''; root.querySelector('#fhint').textContent = ''; } }));
   root.querySelector('#fgo').addEventListener('click', () => { try { localStorage.setItem(fkey(), '1'); } catch (e) {} render(); });
 }
-/* صفحة التحميل المباشر: تعمل قبل الدخول (يصل إليها زر المتجر) */
-function viewInstall() {
-  const ios = isIos(), done = isStandalone();
-  root.innerHTML = `${demoBar()}${header('')}
-  <main class="wrap auth"><div class="panel" style="max-width:520px;margin:20px auto;text-align:center">
-   <img src="icon-192.png" alt="" width="96" height="96" style="border-radius:22px">
-   <h2>منصة الأسطورة BAC</h2>
-   <p style="opacity:.85">تطبيق تلاميذ الأستاذ بن شريف عبد الكريم: مواضيع حصرية بحلولها المفصلة، على هاتفك بضغطة زر.</p>
-   ${done ? '<p class="ok">✓ التطبيق مثبّت على هذا الجهاز.</p><a class="btn pri" href="#/" style="margin:0">افتح المنصة</a>' : `
-   <button class="btn pri" id="goinst" style="margin:12px 0;font-size:1.15em">📲 حمّل التطبيق الآن</button>
-   <p id="insthint" style="font-size:.9em;opacity:.8">${ios ? 'على الآيفون: افتح الرابط في Safari، ثم اضغط زر المشاركة واختر «إضافة إلى الشاشة الرئيسية».' : 'اضغط الزر ليُثبَّت التطبيق على هاتفك. وإن لم يظهر شيء فافتح قائمة Chrome (⋮) واختر «تثبيت التطبيق».'}</p>
-   <a href="#/" style="font-size:.9em">أو تابع في المتصفح ←</a>`}
-  </div></main>`;
-  const b = root.querySelector('#goinst');
-  if (b) b.addEventListener('click', () => { if (installEv) installEv.prompt(); else root.querySelector('#insthint').style.fontWeight = '800'; });
-}
 function bind(sel, ev, fn) { root.querySelectorAll(sel).forEach((el) => el.addEventListener(ev, fn)); }
 function acts(map) {
   root.querySelectorAll('[data-act]').forEach((el) => el.addEventListener('click', (e) => { const f = map[el.dataset.act]; if (f) f(el, e); }));
@@ -299,7 +277,7 @@ function viewAuth() {
   const up = S.tab === 'up';
   const lvl = document.getElementById('lvl') ? document.getElementById('lvl').value : '3as';
   root.innerHTML = `${demoBar()}${header('<a class="btn sm" href="../">المتجر</a>')}
-  <main class="wrap auth">
+  ${inAppBar()}<main class="wrap auth">
    <section class="hero">
      <img class="logo-badge logo-hero" src="logo-h.png" alt="Alostoramath" height="150">
      <div class="hero-stamp"><span class="dstamp">✦ منصة الأسطورة · معتمدة ✦</span></div>
@@ -317,9 +295,9 @@ function viewAuth() {
      ${demo ? `<div class="note">وضع تجريبي. جرّب بحساب جاهز:<br><button class="btn sm" data-act="fill" data-e="tilmidh@demo.dz">تلميذ مقبول</button><button class="btn sm" data-act="fill" data-e="jadid@demo.dz">تلميذ قيد المراجعة</button><button class="btn sm" data-act="reset">إعادة التجربة</button><br><small>كلمة السر لكل الحسابات: demo123</small></div>` : ''}
      <div class="tabs"><button class="${up ? '' : 'on'}" data-act="tab" data-t="in">دخول</button><button class="${up ? 'on' : ''}" data-act="tab" data-t="up">تسجيل جديد</button></div>
      <form id="f" autocomplete="on" novalidate>
-       ${up ? `<label>الاسم واللقب</label><input name="name" required autocomplete="name">` : ''}
-       <label>البريد الإلكتروني ${up ? '<small style="opacity:.7;font-weight:400">(للدخول لاحقًا)</small>' : ''}</label><input name="email" type="email" required dir="ltr" autocomplete="email" style="text-align:right">
-       <label>كلمة السر</label><input name="password" type="password" required minlength="6" dir="ltr" autocomplete="${up ? 'new-password' : 'current-password'}" style="text-align:right">
+       ${up ? `<label for="f-n">الاسم واللقب</label><input id="f-n" name="name" required autocomplete="name">` : ''}
+       <label for="f-e">البريد الإلكتروني ${up ? '<small style="opacity:.7;font-weight:400">(للدخول لاحقًا)</small>' : ''}</label><input id="f-e" name="email" type="email" required dir="ltr" autocomplete="email" style="text-align:right">
+       <label for="f-p">كلمة السر</label><input id="f-p" name="password" type="password" required minlength="6" dir="ltr" autocomplete="${up ? 'new-password' : 'current-password'}" style="text-align:right">
        ${up ? `<div class="row2"><div><label>المستوى</label><select name="level" id="lvl">${Object.entries(LEVELS).map(([k, v]) => `<option value="${k}" ${k === lvl ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
        <div><label>الشعبة</label><select name="stream" id="str">${streamsForLevel(lvl).map((k) => `<option value="${k}">${STREAMS[k]}</option>`).join('')}</select></div></div>` : ''}
        ${S.err ? `<div class="err">${esc(S.err)}</div>` : ''}
@@ -425,7 +403,7 @@ function pdfDialog(t) {
     try { await backend.checkVip(code); } catch (e) { btn.disabled = false; toast('كلمة السر غير صحيحة', 'err'); return; }
     try {
       pg.textContent = 'جارٍ تحميل أدوات الإنشاء…';
-      await Promise.all([loadScript('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js'), loadScript('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js')]);
+      await Promise.all([loadScript('vendor/pdf/html2canvas.min.js'), loadScript('vendor/pdf/jspdf.umd.min.js')]);
       const { jsPDF } = window.jspdf;
       const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true, encryption: { userPassword: code, ownerPassword: code + '·' + Math.random().toString(36).slice(2), userPermissions: ['print'] } });
       const sheets = [...document.querySelectorAll('#doc .sheet')];
@@ -537,7 +515,6 @@ function planHtml() {
 }
 
 /* ---------- لوحة التلميذ ---------- */
-const doInstall = () => installEv ? installEv.prompt() : (isIos() ? toast('اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية»') : toast('افتح قائمة Chrome ⋮ ثم اختر «تثبيت التطبيق»'));
 const top = () => `${demoBar()}${header(`${topNav()}<span class="chip who">${esc(S.profile.name)}</span>${logoutBtn}`)}`;
 function viewDash() {
   const p = S.profile, done = getDone(), all = S.topics || [];
@@ -810,7 +787,7 @@ function viewTopic(id) {
     zin: () => { S.zoom = Math.min(1.6, +(S.zoom + 0.1).toFixed(2)); viewTopic(id); },
     zout: () => { S.zoom = Math.max(0.7, +(S.zoom - 0.1).toFixed(2)); viewTopic(id); },
     pdf: () => pdfDialog(t),
-    install: () => installEv ? installEv.prompt() : (isIos() ? toast('اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية»') : toast('افتح قائمة Chrome ⋮ ثم اختر «تثبيت التطبيق»')),
+    install: doInstall,
     fav: () => { const f = getFav(); f.has(id) ? f.delete(id) : f.add(id); setFav(f); viewTopic(id); },
     exam: () => { S.timer = { id, end: Date.now() + 210 * 60000 }; S.vtab = 'st'; viewTopic(id); },
     stopt: () => { S.timer = null; viewTopic(id); },
@@ -867,7 +844,7 @@ async function viewServices() {
     <button class="btn pri">إرسال الطلب</button></form>`).join('')}</div>
   <h3 style="margin-top:34px">طلباتي</h3><div class="list" id="myreq"><div class="skel"></div></div>
   <div class="banner"><b>تابع الأستاذ على صفحاته</b>${socials()}</div></main>${footer()}`;
-  acts({ logout: doLogout, install: () => installEv ? installEv.prompt() : (isIos() ? toast('اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية»') : toast('افتح قائمة Chrome ⋮ ثم اختر «تثبيت التطبيق»')) });
+  acts({ logout: doLogout, install: doInstall });
   root.querySelectorAll('form[data-type]').forEach((f) => f.addEventListener('submit', async (e) => {
     e.preventDefault();
     const d = Object.fromEntries(new FormData(f)); const btn = f.querySelector('button'); btn.disabled = true;
