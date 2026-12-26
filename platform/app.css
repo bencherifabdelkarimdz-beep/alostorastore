@@ -472,3 +472,5 @@ body:has(.pushbar) #toasts{bottom:calc(110px + env(safe-area-inset-bottom))}
 .sheet.bk .bkp img{width:100%;height:100%;max-width:none;margin:0;padding:0;border:0;border-radius:0;display:block}
 .bkw{color:#7a7566;text-align:center;font-size:.95rem}
 .bkf{display:flex;justify-content:space-between;gap:10px;font-size:.75rem;color:#7a7566;border-top:1px solid #e3ddcc;padding:5px 14px}
+/* كتاب الوحدة أولا */
+.uref{margin:6px 0 20px}.uref h2{display:flex;align-items:center;gap:8px;font-size:1.15rem;margin:0 0 10px}.uref .grid{grid-template-columns:1fr}.uref .card{border:2px solid #dba13f!important}

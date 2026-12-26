@@ -574,14 +574,17 @@ function wirePlan() {
 /* ---------- صفحة الوحدة: دروس، تمارين وسلاسل، بكالوريا، ومحتوى التوزيع السنوي ---------- */
 const UTABS = [['lesson', 'الدروس'], ['ex', 'التمارين'], ['bac', 'البكالوريا']];
 const UEMPTY = { lesson: 'لم يُنشر درس في هذه الوحدة بعد.', ex: 'لم تُنشر تمارين في هذه الوحدة بعد.', bac: 'لم تُنشر مواضيع بكالوريا في هذه الوحدة بعد.' };
+// كتاب الوحدة يظهر أولا فوق كل الأقسام ليكون مرجعا، وفي الفصلين إن امتدت الوحدة عليهما
+const isRef = (t) => t.kind === 'lesson' && /^كتاب الأستاذ/.test(t.title || '');
+const unitBooks = (k) => (S.topics || []).filter((t) => isRef(t) && whereIs(t).unit === k);
 function viewUnit(term, k) {
   const name = unitTitle(k, term), keys = unitKeys(term);
   if (!S.topics) return viewDash();
   if (!name || !(TERMS[term] || term === 'other')) { location.hash = '#/'; return; }
   if (term !== 'other' || keys.length) S.term = term;
   const L = inUnit(term, k), u = findUnit(cur(), k, term), sc = scopeOf(S.profile.level, S.profile.stream, k), done = getDone(), fav = getFav();
-  const of = (ty) => L.filter((t) => whereIs(t).type === ty), id = term + '/' + k, tabs = k === 'exams' ? [] : UTABS;
-  const tab = S.utab[id] || (tabs.find(([ty]) => of(ty).length) || ['lesson'])[0], show = tabs.length ? of(tab) : L;
+  const books = k === 'mix' ? [] : unitBooks(k), of = (ty) => L.filter((t) => whereIs(t).type === ty && !books.includes(t)), id = term + '/' + k, tabs = k === 'exams' ? [] : UTABS;
+  const tab = S.utab[id] || (tabs.find(([ty]) => of(ty).length) || ['lesson'])[0], show = tabs.length ? of(tab) : L, empty = tab === 'lesson' && books.length ? 'درس هذه الوحدة في كتابها أعلاه.' : UEMPTY[tab];
   const other = TERM_KEYS.find((t) => t !== term && findUnit(cur(), k, t));
   const i = keys.indexOf(k), step = (j, lab) => (keys[j] ? `<a class="btn" href="#/unit/${term}/${keys[j]}"><small>${lab}</small> ${esc(unitTitle(keys[j], term))}</a>` : '<span></span>');
   root.innerHTML = `${top()}
@@ -589,8 +592,9 @@ function viewUnit(term, k) {
    <div class="vh"><a class="btn sm" href="#/">${ic('back', 16)} ${termTitle(term)}</a>
     <h1>${esc(name)}</h1>
     <p class="umeta">${[u ? weeksText(u) + (u.w ? ' من التوزيع السنوي' : '') : '', SCOPE_NAMES[sc] || ''].filter(Boolean).map((x) => `<span class="chip">${x}</span>`).join(' ')}${L.length ? ` <span class="chip">أنجزت ${L.filter((t) => done.has(t.id)).length} من ${L.length}</span>` : ''}</p></div>
+   ${books.length ? `<section class="uref"><h2>${ic('book', 20)} كتاب الوحدة، مرجعك الأول</h2><div class="grid">${books.map((t) => card(t, done, fav)).join('')}</div></section>` : ''}
    ${tabs.length ? `<div class="utabs">${tabs.map(([ty, t]) => `<button class="${ty === tab ? 'on' : ''}" aria-pressed="${ty === tab}" data-act="utab" data-k="${ty}">${t} <b>${of(ty).length}</b></button>`).join('')}</div>` : ''}
-   ${show.length ? `<div class="grid">${show.map((t) => card(t, done, fav)).join('')}</div>` : `<div class="empty uempty">${UEMPTY[tab]}</div>`}
+   ${show.length ? `<div class="grid">${show.map((t) => card(t, done, fav)).join('')}</div>` : `<div class="empty uempty">${empty}</div>`}
    ${u && u.items.length ? `<section class="prog"><h2>${u.w ? 'محتوى الوحدة حسب التوزيع السنوي' : 'محتوى الوحدة'}</h2><ol>${u.items.map((x) => `<li>${renderRich(x)}</li>`).join('')}</ol>${other ? `<p class="meta"><a href="#/unit/${other}/${k}">${TERM_KEYS.indexOf(other) > TERM_KEYS.indexOf(term) ? 'تتواصل هذه الوحدة في ' : 'بدأت هذه الوحدة في '}${TERMS[other]}</a></p>` : ''}</section>` : ''}
    <div class="nav2">${step(i - 1, 'السابقة:')}${step(i + 1, 'التالية:')}</div>
   </main>${footer()}`;
@@ -808,7 +812,7 @@ function viewTopic(id) {
   localStorage.setItem('alostora_last_' + S.user.uid, id);
   const fav = getFav().has(id);
   const w = whereIs(t), sib = all.filter((x) => { const y = whereIs(x); return y.term === w.term && y.unit === w.unit && y.type === w.type; }), si = sib.indexOf(t);
-  const prev = sib[si - 1], next = sib[si + 1], lesson = t.kind === 'lesson', hasSol = !(lesson || t.hwOf) || t.solution || t.solutionUrl;
+  const prev = sib[si - 1], next = sib[si + 1], lesson = t.kind === 'lesson', inBook = !!bookOf(renderRich(t.statement)), hasSol = !(lesson || t.hwOf || inBook) || t.solution || t.solutionUrl; // كتاب التمارين فيه حلوله
   root.innerHTML = `${demoBar()}${header(`${topNav()}<span class="chip who">${esc(S.profile.name)}</span>${logoutBtn}`)}
   <main class="wrap">
    <div class="vh"><a class="btn sm noprint" href="${unitHref(t)}">${ic('back', 16)} ${esc(unitTitle(whereIs(t).unit, whereIs(t).term))}</a>
@@ -818,7 +822,7 @@ function viewTopic(id) {
      ${hasSol ? `<button class="btn ${showSol ? 'on' : ''}" data-act="tab" data-t="sol">${ic('book')} الحل المفصّل ${unlocked && !todo ? '' : ic('lock', 15)}</button>` : ''}
      <span class="sp"></span>
      <button class="btn" data-act="fav">${ic('star')} ${fav ? 'في المفضلة' : 'أضف للمفضلة'}</button>
-     ${lesson ? '' : `<button class="btn" data-act="exam">${ic('timer')} وضع الاختبار</button>`}
+     ${lesson || inBook ? '' : `<button class="btn" data-act="exam">${ic('timer')} وضع الاختبار</button>`}
      <button class="btn" data-act="done">${ic('check')} ${done.has(id) ? 'تمّت مراجعته' : 'علّمه كمُنجَز'}</button></div>
    ${hw ? `<a class="promo hwb noprint" href="#/hw/${encodeURIComponent(hw.id)}"><div><b>📬 واجب منزلي من الأستاذ</b><span>${esc(hw.message)}</span></div><span class="btn sm pri">${hwReqs(hw).length ? '✓ أرسلتَ حلك' : 'أرسل حلك'}</span></a>` : ''}
    ${t.hwOf && !hasSol ? '<p class="meta noprint">الحل غير مرفق بهذا الواجب. ينشره الأستاذ لاحقًا، ويصلك إشعار عند نشره.</p>' : ''}
