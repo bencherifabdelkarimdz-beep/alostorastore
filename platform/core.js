@@ -165,7 +165,7 @@ export const arErr = (e) => AUTH_ERRORS[e && (e.code || e.message)] || (e && e.m
 
 /* ---------- خلفية Firebase ---------- */
 async function firebaseBackend() {
-  const base = 'https://www.gstatic.com/firebasejs/10.14.1/';
+  const base = './vendor/firebase/'; // نسخة 10.14.1 محفوظة في المستودع: أسرع، ولا تتوقف المنصة على مواقع خارجية
   const [{ initializeApp, deleteApp }, A, S] = await Promise.all([
     import(base + 'firebase-app.js'), import(base + 'firebase-auth.js'), import(base + 'firebase-firestore.js')
   ]);

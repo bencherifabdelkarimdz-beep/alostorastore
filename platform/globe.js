@@ -153,6 +153,8 @@
   function kick() { if (!raf && S.on) { last = 0; raf = requestAnimationFrame(frame); } }
   function frame(t) {
     raf = 0; if (!S.on) return;
+    // مظهر الورق يخفي الكرة خارج وضع الاستكشاف، فلا نرسمها كي لا تستهلك البطارية والمعالج
+    if (!S.explore && document.documentElement.classList.contains('waraq')) return;
     var dt = last ? Math.min(.05, (t - last) / 1000) : .016; last = t; tm += dt;
     acc += dt; if (++nfr === 90) { if (acc / 90 > .05 && !S.explore) { frozen = true; sync(); } else if (acc / 90 > .03) lowq = true; else if (acc / 90 < .02) lowq = false; acc = 0; nfr = 0; }
     update(dt); draw();

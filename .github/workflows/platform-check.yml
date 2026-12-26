@@ -1,0 +1,47 @@
+# يجرّب المنصة على ويندوز وأندرويد وآيفون كلما تغيّرت، ببيانات وهمية ودون أي مفاتيح.
+name: فحص المنصة على الأجهزة
+on:
+  pull_request:
+    paths: ['platform/**', 'tests/**', '.github/workflows/platform-check.yml']
+  push:
+    branches: [main]
+    paths: ['platform/**', 'tests/**', '.github/workflows/platform-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: platform-check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    name: ويندوز (Edge وChrome)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --no-save --ignore-scripts playwright@1.63.0
+      - run: node tests/devices.js msedge
+      - run: node tests/devices.js chrome
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: windows, path: tests/out }
+  iphone:
+    name: آيفون (Safari في محاكي iOS)
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tests/ios.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: iphone, path: tests/out }
+  android:
+    name: أندرويد (Chrome في محاكي أندرويد)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tests/android.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: android, path: tests/out }
