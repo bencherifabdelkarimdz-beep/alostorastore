@@ -37,14 +37,14 @@ async function run() {
   const all = await backend.listAllTopics();
   const old = topics.flatMap((t) => all.filter((x) => !x.hwOf && x.title === t.title && x.level === t.level));
   if (old.length) return exists(old);
-  // «كل الشعب العلمية» لا تظهر للتلاميذ إلا بعد نشر قواعد Firestore الجديدة:
+  // «كل الشعب العلمية» و«رياضيات وتقني رياضي» لا تظهر للتلاميذ إلا بعد نشر قواعد Firestore الجديدة:
   // إن لم تُستعمل في أي موضوع بعد، ننشر نسخة لكل شعبة كي لا يختفي الموضوع
-  const sci = all.some((x) => x.stream === 'sci');
+  const sci = all.some((x) => x.stream === 'sci' || x.stream === 'mt'), SPLIT = { sci: ['sciences', 'maths', 'tech'], mt: ['maths', 'tech'] };
   const ids = [];
   try {
     for (const t of topics) {
       const { streams, ...rest } = t;
-      for (const st of streams.flatMap((s) => (s === 'sci' && !sci ? ['sciences', 'maths', 'tech'] : [s]))) ids.push(await backend.saveTopic({ ...rest, stream: st }));
+      for (const st of streams.flatMap((s) => (SPLIT[s] && !sci ? SPLIT[s] : [s]))) ids.push(await backend.saveTopic({ ...rest, stream: st }));
     }
   } catch (e) { // لا نترك الموضوع منشورا لبعض الشعب فقط
     for (const i of ids) { try { await backend.deleteTopic(i); } catch (er) { /* يبقى */ } }

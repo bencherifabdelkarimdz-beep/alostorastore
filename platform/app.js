@@ -1,6 +1,7 @@
 import { backend, STREAMS, LEVELS, KINDS, TERMS, LINKS, REQ_TYPES, REQ_LABEL, HW, isHwReq, COURSES, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, TRIAL_DAYS, UNIT_NAMES } from './core.js';
 import { curriculum, unitsIn, findUnit, place, scopeOf, SCOPE_NAMES, TERM_KEYS, weekAt, termAt, weeksText } from './curriculum.js';
 import { saveOffline, loadOffline, clearOffline } from './offline.js';
+import { bookOf, bookHtml, mountBook, pageJpeg } from './book.js';
 import { pushCard, pushSwitch, wirePush, refreshPush, leavePush } from './push.js';
 import { doInstall, installCard, canPrompt, inAppBar, installHtml, wireInstall, checkHtml, runCheck, adoptDevice, leaveInstall } from './install.js';
 
@@ -103,6 +104,8 @@ function lazyTypeset(doc) {
 const copyOf = () => { const p = S.profile || {}; return p.preview ? '' : (S.user && S.user.email) || p.email || p.name || ''; };
 /* عارض بشكل ورقة PDF: كل تمرين في صفحة مستقلة برأسها (الشعار + الختم) وتذييلها */
 function paperHtml(html, t) {
+  const bk = bookOf(html);
+  if (bk) return bookHtml(bk, copyOf());
   const vip = t.access === 'vip';
   const re = /<h[1-6][^>]*>(?:(?!<\/h[1-6]>)[\s\S])*?(?:تمرين|التمرين)/g;
   const idx = []; let m;
@@ -413,10 +416,12 @@ function pdfDialog(t) {
     try { await backend.checkVip(code); } catch (e) { btn.disabled = false; toast('كلمة السر غير صحيحة', 'err'); return; }
     try {
       pg.textContent = 'جارٍ تحميل أدوات الإنشاء…';
-      await Promise.all([loadScript('vendor/pdf/html2canvas.min.js'), loadScript('vendor/pdf/jspdf.umd.min.js')]);
+      const bk = bookOf(renderRich(S.vtab === 'sol' ? t.solution : t.statement));
+      await Promise.all([bk || loadScript('vendor/pdf/html2canvas.min.js'), loadScript('vendor/pdf/jspdf.umd.min.js')]);
       const { jsPDF } = window.jspdf;
       const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true, encryption: { userPassword: code, ownerPassword: code + '·' + Math.random().toString(36).slice(2), userPermissions: ['print'] } });
-      const sheets = [...document.querySelectorAll('#doc .sheet')];
+      for (let i = 1; bk && i <= bk.n; i++) { pg.textContent = `جارٍ إنشاء الصفحة ${i} من ${bk.n}…`; if (i > 1) pdf.addPage(); pdf.addImage(await pageJpeg(bk, i), 'JPEG', 0, 0, 210, 297); }
+      const sheets = bk ? [] : [...document.querySelectorAll('#doc .sheet')];
       for (let i = 0; i < sheets.length; i++) {
         pg.textContent = `جارٍ إنشاء الصفحة ${i + 1} من ${sheets.length}…`;
         await new Promise((r) => setTimeout(r, 30));
@@ -569,14 +574,17 @@ function wirePlan() {
 /* ---------- صفحة الوحدة: دروس، تمارين وسلاسل، بكالوريا، ومحتوى التوزيع السنوي ---------- */
 const UTABS = [['lesson', 'الدروس'], ['ex', 'التمارين'], ['bac', 'البكالوريا']];
 const UEMPTY = { lesson: 'لم يُنشر درس في هذه الوحدة بعد.', ex: 'لم تُنشر تمارين في هذه الوحدة بعد.', bac: 'لم تُنشر مواضيع بكالوريا في هذه الوحدة بعد.' };
+// كتاب الوحدة يظهر أولا فوق كل الأقسام ليكون مرجعا، وفي الفصلين إن امتدت الوحدة عليهما
+const isRef = (t) => t.kind === 'lesson' && /^كتاب الأستاذ/.test(t.title || '');
+const unitBooks = (k) => (S.topics || []).filter((t) => isRef(t) && whereIs(t).unit === k);
 function viewUnit(term, k) {
   const name = unitTitle(k, term), keys = unitKeys(term);
   if (!S.topics) return viewDash();
   if (!name || !(TERMS[term] || term === 'other')) { location.hash = '#/'; return; }
   if (term !== 'other' || keys.length) S.term = term;
   const L = inUnit(term, k), u = findUnit(cur(), k, term), sc = scopeOf(S.profile.level, S.profile.stream, k), done = getDone(), fav = getFav();
-  const of = (ty) => L.filter((t) => whereIs(t).type === ty), id = term + '/' + k, tabs = k === 'exams' ? [] : UTABS;
-  const tab = S.utab[id] || (tabs.find(([ty]) => of(ty).length) || ['lesson'])[0], show = tabs.length ? of(tab) : L;
+  const books = k === 'mix' ? [] : unitBooks(k), of = (ty) => L.filter((t) => whereIs(t).type === ty && !books.includes(t)), id = term + '/' + k, tabs = k === 'exams' ? [] : UTABS;
+  const tab = S.utab[id] || (tabs.find(([ty]) => of(ty).length) || ['lesson'])[0], show = tabs.length ? of(tab) : L, empty = tab === 'lesson' && books.length ? 'درس هذه الوحدة في كتابها أعلاه.' : UEMPTY[tab];
   const other = TERM_KEYS.find((t) => t !== term && findUnit(cur(), k, t));
   const i = keys.indexOf(k), step = (j, lab) => (keys[j] ? `<a class="btn" href="#/unit/${term}/${keys[j]}"><small>${lab}</small> ${esc(unitTitle(keys[j], term))}</a>` : '<span></span>');
   root.innerHTML = `${top()}
@@ -584,8 +592,9 @@ function viewUnit(term, k) {
    <div class="vh"><a class="btn sm" href="#/">${ic('back', 16)} ${termTitle(term)}</a>
     <h1>${esc(name)}</h1>
     <p class="umeta">${[u ? weeksText(u) + (u.w ? ' من التوزيع السنوي' : '') : '', SCOPE_NAMES[sc] || ''].filter(Boolean).map((x) => `<span class="chip">${x}</span>`).join(' ')}${L.length ? ` <span class="chip">أنجزت ${L.filter((t) => done.has(t.id)).length} من ${L.length}</span>` : ''}</p></div>
+   ${books.length ? `<section class="uref"><h2>${ic('book', 20)} كتاب الوحدة، مرجعك الأول</h2><div class="grid">${books.map((t) => card(t, done, fav)).join('')}</div></section>` : ''}
    ${tabs.length ? `<div class="utabs">${tabs.map(([ty, t]) => `<button class="${ty === tab ? 'on' : ''}" aria-pressed="${ty === tab}" data-act="utab" data-k="${ty}">${t} <b>${of(ty).length}</b></button>`).join('')}</div>` : ''}
-   ${show.length ? `<div class="grid">${show.map((t) => card(t, done, fav)).join('')}</div>` : `<div class="empty uempty">${UEMPTY[tab]}</div>`}
+   ${show.length ? `<div class="grid">${show.map((t) => card(t, done, fav)).join('')}</div>` : `<div class="empty uempty">${empty}</div>`}
    ${u && u.items.length ? `<section class="prog"><h2>${u.w ? 'محتوى الوحدة حسب التوزيع السنوي' : 'محتوى الوحدة'}</h2><ol>${u.items.map((x) => `<li>${renderRich(x)}</li>`).join('')}</ol>${other ? `<p class="meta"><a href="#/unit/${other}/${k}">${TERM_KEYS.indexOf(other) > TERM_KEYS.indexOf(term) ? 'تتواصل هذه الوحدة في ' : 'بدأت هذه الوحدة في '}${TERMS[other]}</a></p>` : ''}</section>` : ''}
    <div class="nav2">${step(i - 1, 'السابقة:')}${step(i + 1, 'التالية:')}</div>
   </main>${footer()}`;
@@ -798,21 +807,22 @@ function viewTopic(id) {
   }
   const hw = S.notes.find((n) => isHw(n) && n.topicId === id), todo = hw && !hwReqs(hw).length && !t.solOpen;
   const showSol = S.vtab === 'sol';
+  const bk = bookOf(renderRich(showSol ? t.solution : t.statement));
   const unlocked = !!S.shown[id] || getUnlocked().has(id) || !(t.quiz && t.quiz.length);
   localStorage.setItem('alostora_last_' + S.user.uid, id);
   const fav = getFav().has(id);
   const w = whereIs(t), sib = all.filter((x) => { const y = whereIs(x); return y.term === w.term && y.unit === w.unit && y.type === w.type; }), si = sib.indexOf(t);
-  const prev = sib[si - 1], next = sib[si + 1], lesson = t.kind === 'lesson', hasSol = !(lesson || t.hwOf) || t.solution || t.solutionUrl;
+  const prev = sib[si - 1], next = sib[si + 1], lesson = t.kind === 'lesson', inBook = !!bookOf(renderRich(t.statement)), hasSol = !(lesson || t.hwOf || inBook) || t.solution || t.solutionUrl; // كتاب التمارين فيه حلوله
   root.innerHTML = `${demoBar()}${header(`${topNav()}<span class="chip who">${esc(S.profile.name)}</span>${logoutBtn}`)}
   <main class="wrap">
    <div class="vh"><a class="btn sm noprint" href="${unitHref(t)}">${ic('back', 16)} ${esc(unitTitle(whereIs(t).unit, whereIs(t).term))}</a>
      <div class="tline"><span class="tag ${t.kind}">${KINDS[t.kind] || ''}</span> <span class="chip gold">${goldText(t)}</span>${w.term !== 'other' ? ` <span class="meta chip">${TERMS[w.term]}</span>` : ''}</div>
      <h1>${esc(t.title)}</h1><div class="titlestamp">${t.access === 'vip' ? STAMP : ''}${dateStamp(t)}</div></div>
-   <div class="vtabs"><button class="btn ${showSol ? '' : 'on'}" data-act="tab" data-t="st">${ic('file')} ${lesson ? 'الدرس' : 'نص الموضوع'}</button>
+   <div class="vtabs"><button class="btn ${showSol ? '' : 'on'}" data-act="tab" data-t="st">${ic('file')} ${bk && !showSol ? 'الكتاب' : lesson ? 'الدرس' : 'نص الموضوع'}</button>
      ${hasSol ? `<button class="btn ${showSol ? 'on' : ''}" data-act="tab" data-t="sol">${ic('book')} الحل المفصّل ${unlocked && !todo ? '' : ic('lock', 15)}</button>` : ''}
      <span class="sp"></span>
      <button class="btn" data-act="fav">${ic('star')} ${fav ? 'في المفضلة' : 'أضف للمفضلة'}</button>
-     ${lesson ? '' : `<button class="btn" data-act="exam">${ic('timer')} وضع الاختبار</button>`}
+     ${lesson || inBook ? '' : `<button class="btn" data-act="exam">${ic('timer')} وضع الاختبار</button>`}
      <button class="btn" data-act="done">${ic('check')} ${done.has(id) ? 'تمّت مراجعته' : 'علّمه كمُنجَز'}</button></div>
    ${hw ? `<a class="promo hwb noprint" href="#/hw/${encodeURIComponent(hw.id)}"><div><b>📬 واجب منزلي من الأستاذ</b><span>${esc(hw.message)}</span></div><span class="btn sm pri">${hwReqs(hw).length ? '✓ أرسلتَ حلك' : 'أرسل حلك'}</span></a>` : ''}
    ${t.hwOf && !hasSol ? '<p class="meta noprint">الحل غير مرفق بهذا الواجب. ينشره الأستاذ لاحقًا، ويصلك إشعار عند نشره.</p>' : ''}
@@ -820,19 +830,19 @@ function viewTopic(id) {
    ${showSol && todo ? `<div class="doc quiz" style="text-align:center"><h3>الحل يُفتح بعد أن ترسل حلك</h3><p class="meta">هذا الموضوع واجب منزلي. أرسل محاولتك للأستاذ أولًا.</p><a class="btn pri" style="width:auto" href="#/hw/${encodeURIComponent(hw.id)}">أرسل حلك</a></div>`
      : showSol && !unlocked ? quizHtml(t)
      : `<div class="pdfbar noprint"><button class="btn sm" data-act="zout" aria-label="تصغير">${ic('minus')}</button><b id="zl">${Math.round(S.zoom * 100)}%</b><button class="btn sm" data-act="zin" aria-label="تكبير">${ic('plus')}</button><span class="sp"></span><button class="btn sm pri" data-act="pdf">${ic('dl')} تحميل PDF محمي</button></div>
-     <article class="doc pdfview" id="doc" style="--z:${S.zoom}">${paperHtml(renderRich(showSol ? t.solution : t.statement), t) || '<p class="meta">لا يوجد محتوى نصي هنا.</p>'}
+     <article class="doc pdfview${bk ? ' bkdoc' : ''}" id="doc" style="--z:${S.zoom}">${paperHtml(renderRich(showSol ? t.solution : t.statement), t) || '<p class="meta">لا يوجد محتوى نصي هنا.</p>'}
         ${(showSol ? t.solutionUrl : t.statementUrl) ? `<p><a class="btn" target="_blank" rel="noopener" href="${esc(showSol ? t.solutionUrl : t.statementUrl)}">فتح الملف المرفق (PDF)</a></p>` : ''}</article>`}
    <div class="nav2 noprint">${next ? `<a class="btn" href="#/topic/${encodeURIComponent(next.id)}">← ${esc(next.title.slice(0, 30))}</a>` : '<span></span>'}${prev ? `<a class="btn" href="#/topic/${encodeURIComponent(prev.id)}">${esc(prev.title.slice(0, 30))} →</a>` : '<span></span>'}</div>
   </main>${footer()}`;
-  lazyTypeset(root.querySelector('#doc'));
+  if (bk && root.querySelector('#doc')) mountBook(root.querySelector('#doc'), bk); else lazyTypeset(root.querySelector('#doc'));
   if (showSol && !unlocked && !todo) typeset(root.querySelector('.quiz'));
   window.scrollTo(0, 0);
   startTimer(id);
   acts({
     logout: doLogout,
     tab: (el) => { S.vtab = el.dataset.t; viewTopic(id); },
-    zin: () => { S.zoom = Math.min(1.6, +(S.zoom + 0.1).toFixed(2)); viewTopic(id); },
-    zout: () => { S.zoom = Math.max(0.7, +(S.zoom - 0.1).toFixed(2)); viewTopic(id); },
+    zin: () => { if (bk) return bkZoom(0.2); S.zoom = Math.min(1.6, +(S.zoom + 0.1).toFixed(2)); viewTopic(id); },
+    zout: () => { if (bk) return bkZoom(-0.2); S.zoom = Math.max(0.7, +(S.zoom - 0.1).toFixed(2)); viewTopic(id); },
     pdf: () => pdfDialog(t),
     install: doInstall,
     fav: () => { const f = getFav(); f.has(id) ? f.delete(id) : f.add(id); setFav(f); viewTopic(id); },
@@ -843,6 +853,13 @@ function viewTopic(id) {
   });
 }
 
+// تكبير الكتاب دون إعادة رسم الصفحة: يبقى التلميذ في المكان الذي يقرؤه
+function bkZoom(d) {
+  const doc = root.querySelector('#doc'), top = doc.getBoundingClientRect().top, at = (innerHeight / 3 - top) / doc.offsetHeight;
+  S.zoom = Math.max(1, Math.min(2.4, +(Math.max(1, S.zoom) + d).toFixed(2)));
+  doc.style.setProperty('--z', S.zoom); root.querySelector('#zl').textContent = Math.round(S.zoom * 100) + '%';
+  if (at > 0) scrollBy(0, doc.getBoundingClientRect().top + at * doc.offsetHeight - innerHeight / 3);
+}
 function startTimer(id) {
   clearInterval(S.tmi);
   const el = root.querySelector('#tm');

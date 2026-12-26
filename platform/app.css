@@ -463,3 +463,14 @@ a.noteItem{color:inherit;text-decoration:none}a.noteItem span{text-decoration:un
 .pushbar small{display:block;color:#ffd9a0;margin-top:2px}.pushbar a{color:#ffd9a0}.pushbar .btn{white-space:nowrap}
 .pushp{text-align:start;max-width:none;margin-top:14px}.pushp h3{margin-top:0}.pushp .bar .btn{width:auto;margin:0}
 body:has(.pushbar) #toasts{bottom:calc(110px + env(safe-area-inset-bottom))}
+
+/* كتاب بصفحاته كما هي: التكبير يعرض الصفحة أوسع من الشاشة وتُسحب أفقيا */
+.doc.pdfview.bkdoc{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
+.bkdoc .sheet.bk{width:calc(100%*max(1,var(--z,1)));max-width:calc(860px*max(1,var(--z,1)));padding:0;min-height:0;font-size:1rem;line-height:1.6;contain-intrinsic-size:auto 1200px}
+.sheet.bk::before{display:none}
+.bkp{aspect-ratio:210/297;display:flex;align-items:center;justify-content:center;background:#fff;overflow:hidden}
+.sheet.bk .bkp img{width:100%;height:100%;max-width:none;margin:0;padding:0;border:0;border-radius:0;display:block}
+.bkw{color:#7a7566;text-align:center;font-size:.95rem}
+.bkf{display:flex;justify-content:space-between;gap:10px;font-size:.75rem;color:#7a7566;border-top:1px solid #e3ddcc;padding:5px 14px}
+/* كتاب الوحدة أولا */
+.uref{margin:6px 0 20px}.uref h2{display:flex;align-items:center;gap:8px;font-size:1.15rem;margin:0 0 10px}.uref .grid{grid-template-columns:1fr}.uref .card{border:2px solid #dba13f!important}
