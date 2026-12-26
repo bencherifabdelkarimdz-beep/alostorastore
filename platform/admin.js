@@ -1,4 +1,5 @@
 import { backend, COURSES, STREAMS, fitsStream, LEVELS, KINDS, TERMS, STATUS, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, REQ_LABEL, HW, UNIT_NAMES } from './core.js';
+import { curriculum, repStream, unitsIn, findUnit, place, scopeOf, SCOPE_NAMES, TERM_KEYS, termAt, weeksText } from './curriculum.js';
 
 const root = document.getElementById('app');
 const A = { reqs: null, user: null, isAdmin: false, ready: false, tab: 'req', users: null, topics: null, codes: null, fStatus: 'pending', fq: '', edit: null, send: null, hw: null, sols: [], openHw: new Set(), err: '', fl: 'all', fs: 'all' };
@@ -75,12 +76,12 @@ function viewMain() {
   const pend = A.users.filter((u) => u.status === 'pending').length;
   const nsol = A.sols.filter((r) => r.status === 'new').length;
   const nreq = (A.reqs || []).filter((r) => r.status === 'new').length;
-  const tabs = [['req', 'طلبات التسجيل'], ['top', 'المواضيع'], ['hw', 'الواجبات المنزلية'], ['subs', 'الاشتراكات والأكواد'], ['svc', 'طلبات الخدمات'], ['acc', 'الطلبات المقبولة ✅'], ['ov', 'نظرة عامة']];
+  const tabs = [['req', 'طلبات التسجيل'], ['cur', 'المنهج'], ['top', 'المواضيع'], ['hw', 'الواجبات المنزلية'], ['subs', 'الاشتراكات والأكواد'], ['svc', 'طلبات الخدمات'], ['acc', 'الطلبات المقبولة ✅'], ['ov', 'نظرة عامة']];
   root.innerHTML = `${demoBar()}${header('<a class="btn sm" href="./" target="_blank">صفحة التلاميذ</a><button class="btn sm" data-act="out">خروج</button>')}
   <main class="wrap"><div class="atabs">${tabs.map(([k, v]) => `<button class="${A.tab === k ? 'on' : ''}" data-act="tab" data-t="${k}">${v}${k === 'req' && pend ? `<b>${pend}</b>` : ''}${k === 'hw' && nsol ? `<b>${nsol}</b>` : ''}${k === 'svc' && nreq ? `<b>${nreq}</b>` : ''}</button>`).join('')}</div>
   <div id="pane"></div></main>`;
   bind({ out: () => backend.signOut(), tab: (el) => { A.tab = el.dataset.t; viewMain(); } });
-  ({ req: paneReq, top: paneTop, hw: paneHw, subs: paneSubs, svc: paneSvc, acc: paneAcc, ov: paneOv })[A.tab](root.querySelector('#pane'));
+  ({ req: paneReq, cur: paneCur, top: paneTop, hw: paneHw, subs: paneSubs, svc: paneSvc, acc: paneAcc, ov: paneOv })[A.tab](root.querySelector('#pane'));
 }
 
 function subRow(u) {
@@ -211,18 +212,64 @@ function paneReq(pane) {
   }));
 }
 
+/* ---------- المنهج: كل موضوع في مكانه من الفصل والوحدة ---------- */
+const SPECIAL = { mix: 'مواضيع شاملة لعدة وحدات', exams: 'الفروض والاختبارات' };
+const unitLabel = (cu, w) => SPECIAL[w.unit] || (findUnit(cu, w.unit, w.term) || findUnit(cu, w.unit) || {}).name || UNIT_NAMES[w.unit] || '';
+const termLabel = (k) => (k === 'other' ? 'مواضيع عامة' : TERMS[k]);
+// المكان الذي يراه التلميذ. موضوع الشعب المشتركة يُحسب بشعبة تمثلها
+const spot = (t) => { const st = repStream(t.stream, t.level), w = place(t, t.level, st); return termLabel(w.term) + '، ' + unitLabel(curriculum(t.level, st), w); };
+const unitOptions = (level, stream, sel, first) => {
+  const st = repStream(stream, level), cu = curriculum(level, st), seen = new Set(), opt = (k, n) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(n)}</option>`;
+  const groups = cu ? TERM_KEYS.map((T) => `<optgroup label="${TERMS[T]}">${unitsIn(cu, T).filter((x) => !seen.has(x.k) && seen.add(x.k)).map((x) => opt(x.k, x.name)).join('')}</optgroup>`).join('') : '';
+  const rest = Object.entries(UNIT_NAMES).filter(([k]) => !seen.has(k) && (!cu || k === sel)).map(([k, n]) => opt(k, n)).join('');
+  return `<option value="">${esc(first)}</option>${groups}${rest}`;
+};
+// شعبة الموضوع الجديد: مشتركة إن كانت الوحدة مشتركة. ولا نستعمل المشترك قبل أن يستعمله الأستاذ، لأنه يحتاج قواعد Firestore الجديدة
+const streamFor = (level, stream, k) => { const sc = scopeOf(level, stream, k); return level === '3as' && (sc === 'sci' || sc === 'mt') && A.topics.some((t) => ['sci', 'mt'].includes(t.stream)) ? sc : stream; };
+const blank = (o) => ({ title: '', level: '3as', stream: 'sciences', kind: 'exclusive', access: 'free', year: '2027', term: termAt(Date.now()), order: 0, published: false, statement: '', solution: '', statementUrl: '', solutionUrl: '', ...o });
+function paneCur(pane) {
+  const levels = Object.keys(LEVELS).filter((l) => ['sciences', 'st1'].some((s) => curriculum(l, s)));
+  if (!levels.includes(A.cl)) A.cl = '3as';
+  const streams = Object.keys(STREAMS).filter((s) => !['sci', 'mt', 'all'].includes(s) && curriculum(A.cl, s));
+  if (!streams.includes(A.cs)) A.cs = streams[0];
+  const cu = curriculum(A.cl, A.cs), L = A.topics.filter((t) => t.level === A.cl && !t.private && fitsStream(t.stream, A.cs)).map((t) => ({ t, w: place(t, A.cl, A.cs) }));
+  const num = (a, ty) => a.filter((x) => x.w.type === ty).length;
+  const row = (T, k, u) => { const a = L.filter((x) => x.w.term === T && x.w.unit === k), sc = u ? scopeOf(A.cl, A.cs, k) : '', open = A.co === T + k;
+    return `<div class="crow ${a.length ? '' : 'none'}"><button class="chead" aria-expanded="${open}" data-open="${T + k}"><b>${esc(unitLabel(cu, { term: T, unit: k }))}</b><small>${[u ? weeksText(u) : '', sc === 'mt' || sc === 'maths' ? SCOPE_NAMES[sc] : ''].filter(Boolean).join('، ')}</small></button>
+      <span class="cnum"><span>دروس <b>${num(a, 'lesson')}</b></span><span>تمارين <b>${num(a, 'ex') + num(a, 'exam')}</b></span><span>بكالوريا <b>${num(a, 'bac')}</b></span></span>
+      ${u ? `<span class="cadd"><button class="btn sm" data-add="lesson" data-t="${T}" data-k="${k}">+ درس</button><button class="btn sm" data-add="serie" data-t="${T}" data-k="${k}">+ تمارين</button></span>` : ''}
+      ${open ? `<ul class="clist">${a.length ? a.map(({ t }) => `<li><button data-edit="${t.id}">${esc(t.title)}</button> <small>${KINDS[t.kind] || ''}، ${STREAMS[t.stream] || ''}${t.published ? '' : '، مسودة'}</small></li>`).join('') : '<li><small>لا مواضيع في هذه الوحدة بعد.</small></li>'}</ul>` : ''}</div>`; };
+  pane.innerHTML = `<div class="bar"><select id="cl" aria-label="المستوى" style="max-width:220px">${levels.map((k) => `<option value="${k}" ${A.cl === k ? 'selected' : ''}>${LEVELS[k]}</option>`).join('')}</select>
+    <select id="cs" aria-label="الشعبة" style="max-width:260px">${streams.map((k) => `<option value="${k}" ${A.cs === k ? 'selected' : ''}>${STREAMS[k]}</option>`).join('')}</select></div>
+    <p class="help" style="margin:0 0 16px">هكذا يرى تلميذ هذه الشعبة منهجه، حسب التوزيع السنوي 2026-2027. اضغط على الوحدة لترى مواضيعها، ولنقل موضوع إلى وحدة أخرى غيّر وحدته من تبويب «المواضيع».</p>
+    ${[...TERM_KEYS, 'other'].map((T) => { const us = unitsIn(cu, T), have = new Set(L.filter((x) => x.w.term === T).map((x) => x.w.unit)), extra = [...have].filter((k) => !us.some((u) => u.k === k));
+      return us.length || extra.length ? `<section class="cterm"><h3>${termLabel(T)}</h3>${us.map((u) => row(T, u.k, u)).join('')}${extra.map((k) => row(T, k)).join('')}</section>` : ''; }).join('')}`;
+  pane.querySelector('#cl').addEventListener('change', (e) => { A.cl = e.target.value; viewMain(); });
+  pane.querySelector('#cs').addEventListener('change', (e) => { A.cs = e.target.value; viewMain(); });
+  pane.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => { const id = b.dataset.open; A.co = A.co === id ? '' : id; paneCur(pane); pane.querySelector(`[data-open="${id}"]`).focus(); }));
+  pane.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => { A.edit = { ...A.topics.find((t) => t.id === b.dataset.edit) }; render(); }));
+  pane.querySelectorAll('[data-add]').forEach((b) => b.addEventListener('click', () => { const { add, t, k } = b.dataset; A.edit = blank({ level: A.cl, stream: streamFor(A.cl, A.cs, k), kind: add, term: t, unit: k }); render(); }));
+}
+
 function paneTop(pane) {
   const rows = A.topics.filter((t) => (A.fl === 'all' || t.level === A.fl) && (A.fs === 'all' || t.stream === A.fs));
   pane.innerHTML = `<div class="bar"><button class="btn pri" style="width:auto;margin:0" data-act="new">+ موضوع جديد</button><button class="btn" data-act="imp">استيراد ملف JSON</button><button class="btn" data-act="syncv">مزامنة قفل الحصريات</button><button class="btn" data-act="tosci">تحويل المواضيع الحالية إلى كل الشعب العلمية</button><input type="file" id="impf" accept=".json" hidden>
    <select id="fl" style="max-width:180px"><option value="all">كل المستويات</option>${Object.entries(LEVELS).map(([k, v]) => `<option value="${k}" ${A.fl === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
    <select id="fs2" style="max-width:200px"><option value="all">كل الشعب</option>${Object.entries(STREAMS).filter(([k]) => k !== 'all').map(([k, v]) => `<option value="${k}" ${A.fs === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
    <div class="list">${rows.length ? rows.map((t) => `<div class="item"><div class="grow"><b>${esc(t.title)}</b>
-    <small><b class="gold">${LEVELS[t.level] || ''} · ${STREAMS[t.stream] || ''}${t.year ? ' · ' + esc(t.year) : ''}</b> · ${KINDS[t.kind] || ''}</small></div>
+    <small><b class="gold">${LEVELS[t.level] || ''} · ${STREAMS[t.stream] || ''}${t.year ? ' · ' + esc(t.year) : ''}</b> · ${KINDS[t.kind] || ''}</small>
+    <label class="uset">الوحدة <select data-unit="${t.id}">${unitOptions(t.level, t.stream, t.unit || '', 'تلقائي: ' + spot({ ...t, unit: '' }))}</select></label></div>
     <span class="st ${t.published ? 'approved' : 'pending'}">${t.published ? 'منشور' : 'مسودة'}</span>
     ${t.private ? '<span class="st pending">واجب خاص</span>' : ''}<button class="btn sm grn" data-act="hw" data-id="${t.id}">📬 أرسله كواجب</button>
     <button class="btn sm" data-act="edit" data-id="${t.id}">تعديل</button></div>`).join('') : '<div class="empty">لا مواضيع بعد. اضغط «موضوع جديد».</div>'}</div>`;
   pane.querySelector('#fl').addEventListener('change', (e) => { A.fl = e.target.value; viewMain(); });
   pane.querySelector('#fs2').addEventListener('change', (e) => { A.fs = e.target.value; viewMain(); });
+  pane.querySelectorAll('[data-unit]').forEach((x) => x.addEventListener('change', async () => {
+    const t = A.topics.find((y) => y.id === x.dataset.unit), old = t.unit || '';
+    x.disabled = true;
+    try { await backend.saveTopic({ id: t.id, unit: x.value }); t.unit = x.value; toast('يظهر الآن في: ' + spot(t)); } catch (e) { x.value = old; toast(arErr(e), 'err'); }
+    x.disabled = false;
+  }));
   pane.querySelector('[data-act=tosci]').addEventListener('click', async () => {
     const L = A.topics.filter((t) => t.level === '3as' && ['sciences', 'maths', 'tech'].includes(t.stream));
     if (!L.length) { toast('لا مواضيع لتحويلها'); return; }
@@ -243,7 +290,7 @@ function paneTop(pane) {
     } catch (er) { toast(arErr(er), 'err'); }
   });
   pane.querySelector('[data-act=new]').addEventListener('click', () => {
-    A.edit = { title: '', level: '3as', stream: 'sciences', kind: 'exclusive', access: 'free', year: '2027', term: 't1', order: 0, published: false, statement: '', solution: '', statementUrl: '', solutionUrl: '' };
+    A.edit = blank({});
     render();
   });
   pane.querySelectorAll('[data-act=hw]').forEach((b) => b.addEventListener('click', () => { const t = A.topics.find((x) => x.id === b.dataset.id); A.send = A.topics.filter((x) => x.title === t.title && x.level === t.level); render(); }));
@@ -379,7 +426,8 @@ function viewEditor() {
      <div><label>الشعبة</label><select name="stream">${Object.entries(STREAMS).map(([k, v]) => `<option value="${k}" ${t.stream === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div></div>
      <div class="row2"><div><label>النوع</label><select name="kind">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}" ${t.kind === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
      <div><label>الفصل</label><select name="term">${Object.entries(TERMS).map(([k, v]) => `<option value="${k}" ${(t.term || '') === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div></div>
-     <label>الوحدة (لتنظيم التصفّح حسب المنهج)</label><select name="unit"><option value="">— بدون وحدة —</option>${Object.entries(UNIT_NAMES).map(([k, v]) => `<option value="${k}" ${(t.unit || '') === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
+     <label>الوحدة</label><select name="unit"></select>
+     <p class="help" id="where" role="status"></p>
      <div class="row2"><div><label>السنة</label><input name="year" value="${esc(t.year || '')}"></div>
      <div><label>الترتيب (الأكبر يظهر أولًا)</label><input name="order" type="number" value="${t.order || 0}"></div></div>
      <label>نص الموضوع</label><textarea name="statement" id="st">${esc(t.statement || '')}</textarea>
@@ -402,6 +450,12 @@ function viewEditor() {
   let which = 'st';
   const draw = () => { pv.innerHTML = renderRich((which === 'st' ? f.statement : f.solution).value) || '<p class="help">اكتب شيئًا لتراه هنا.</p>'; typeset(pv); };
   draw();
+  // الوحدات تتبع المستوى والشعبة، والسطر تحتها يخبر أين يجد التلميذ الموضوع
+  const el = f.elements, where = () => { f.querySelector('#where').textContent = 'يظهر للتلميذ في: ' + spot({ title: el.title.value, level: el.level.value, stream: el.stream.value, kind: el.kind.value, term: el.term.value, unit: el.unit.value, access: el.access.value, course: el.course.value, section: t.section }); };
+  const fillUnits = (sel) => { el.unit.innerHTML = unitOptions(el.level.value, el.stream.value, sel, 'تلقائي من العنوان'); where(); };
+  fillUnits(t.unit || '');
+  ['level', 'stream'].forEach((k) => el[k].addEventListener('change', () => fillUnits(el.unit.value)));
+  f.addEventListener('input', where);
   let tm; f.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(draw, 250); });
   // الواجب: يتبع المستوى والشعبة والوصول المختارة في النموذج نفسه
   const hwon = f.querySelector('#hwon'), hwb = f.querySelector('#hwb'), save = f.querySelector('#save');

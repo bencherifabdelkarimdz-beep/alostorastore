@@ -1,5 +1,5 @@
-const V='alo-v20';
-const SHELL=['./','index.html','app.css','app.js','core.js','offline.js','firebase-config.js','manifest.webmanifest','logo-h.png','globe.js','globe.css','icon-192.png'];
+const V='alo-v21';
+const SHELL=['./','index.html','app.css','app.js','core.js','curriculum.js','offline.js','firebase-config.js','manifest.webmanifest','logo-h.png','globe.js','globe.css','icon-192.png'];
 const FB='https://www.gstatic.com/firebasejs/10.14.1/',KX='https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/';
 const LIBS=[FB+'firebase-app.js',FB+'firebase-auth.js',FB+'firebase-firestore.js',KX+'katex.min.js',KX+'contrib/auto-render.min.js','https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap'];
 // كل ملف وحده: تعثر ملف واحد لا يمنع حفظ البقية. وreload كي لا تختلط نسختان من ملفات المنصة

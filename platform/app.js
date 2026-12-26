@@ -1,8 +1,9 @@
-import { backend, STREAMS, LEVELS, KINDS, TERMS, LINKS, REQ_TYPES, REQ_LABEL, HW, isHwReq, COURSES, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, TRIAL_DAYS, UNIT_NAMES, UNIT_ORDER } from './core.js';
+import { backend, STREAMS, LEVELS, KINDS, TERMS, LINKS, REQ_TYPES, REQ_LABEL, HW, isHwReq, COURSES, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, TRIAL_DAYS, UNIT_NAMES } from './core.js';
+import { curriculum, unitsIn, findUnit, place, scopeOf, SCOPE_NAMES, TERM_KEYS, weekAt, termAt, weeksText } from './curriculum.js';
 import { saveOffline, loadOffline, clearOffline } from './offline.js';
 
 const root = document.getElementById('app');
-const S = { user: null, profile: null, topics: null, kind: 'all', term: 'all', unit: 'all', sec: 'topics', q: '', tab: 'in', ready: false, vtab: 'st', shown: {}, busy: false, err: '', loadingTopics: false, zoom: 1, notes: [], reqs: [], offline: false, offNow: 0 };
+const S = { user: null, profile: null, topics: null, kind: 'all', term: '', q: '', utab: {}, route: '', homeY: 0, tab: 'in', ready: false, vtab: 'st', shown: {}, busy: false, err: '', loadingTopics: false, zoom: 1, notes: [], reqs: [], offline: false, offNow: 0 };
 const demo = backend.mode === 'demo';
 const sub = (p) => subInfo(p, S.offline ? S.offNow : Date.now());
 const OFF_MSG = 'لا يوجد اتصال بالإنترنت. اتصل ثم أعد المحاولة.';
@@ -64,6 +65,10 @@ const IC = {
   minus: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M8 11h6"/>',
   book: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5M9 7h6"/>',
   bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/>',
+  home: '<path d="M4 11 12 4l8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+  inbox: '<path d="M4 13 6.5 5h11L20 13v6H4z"/><path d="M4 13h5l1 3h4l1-3h5"/>',
+  chat: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
   shield: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/>'
 };
 const ic = (n, s = 18) => `<svg class="ic" viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
@@ -141,15 +146,19 @@ if ('serviceWorker' in navigator) { // قد ينتهي تحميل الصفحة �
 const header = (right) => `<header class="top"><div class="wrap">
   <a class="brand" href="#/"><img class="logo-badge logo-wide" src="logo-h.png" alt="Alostoramath — الأستاذ بن شريف عبد الكريم" height="58"><span class="brandtxt"><b>منصة الأسطورة</b></span></a>
   <span class="sp"></span>${right || ''}</div></header>`;
-const topNav = () => `${S.notes.some(isHw) ? `<a class="btn sm" href="#/homework">واجباتي${hwTodo().length ? ` <b class="nb">${hwTodo().length}</b>` : ''}</a>` : ''}<a class="btn sm" href="#/services">الخدمات</a><button class="btn sm" id="inst" data-act="install" hidden>ثبّت التطبيق</button>`;
+const NAV = [['#/', 'home', 'برنامجي'], ['#/all', 'search', 'كل المواضيع'], ['#/homework', 'inbox', 'واجباتي'], ['#/services', 'chat', 'الخدمات']];
+const navOn = (h) => { const r = location.hash || '#/'; return h === '#/' ? /^#\/(unit\/.*)?$/.test(r) : r.startsWith(h); };
+const navLinks = (n) => NAV.map(([h, i, t]) => `<a href="${h}" ${navOn(h) ? 'aria-current="page"' : ''}>${ic(i, n)}<span>${t}</span>${h === '#/homework' && hwTodo().length ? `<b class="nb">${hwTodo().length}</b>` : ''}</a>`).join('');
+const topNav = () => `<nav class="topnav" aria-label="أقسام المنصة">${navLinks(18)}</nav><button class="btn sm" id="inst" data-act="install" ${installEv ? '' : 'hidden'}>ثبّت التطبيق</button>`;
 const offBar = () => (S.offline ? `<div class="demo offbar">📴 أنت دون إنترنت: تقرأ مواضيعك المحفوظة على هذا الجهاز حتى ${fmtDate(S.offUntil)} <button class="btn sm" onclick="window.__on()">أعد الاتصال</button></div>` : '');
 const demoBar = () => offBar() + (S.profile && S.profile.preview
   ? `<div class="demo" style="background:#14325a;color:#cfe6ff;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap">معاينة المشرف: ترى المنصة كما يراها التلميذ. شعبة التلميذ:
      <select onchange="window.__pv(this.value)" style="width:auto;padding:4px 8px">${['sciences', 'maths', 'tech'].map((k) => `<option value="${k}" ${S.profile.stream === k ? 'selected' : ''}>${STREAMS[k]}</option>`).join('')}</select>
      <a class="btn sm" href="admin.html" style="margin:0">العودة للوحة المشرف</a></div>`
   : demo ? '<div class="demo">وضع تجريبي: البيانات وهمية ومحفوظة في متصفحك فقط</div>' : '');
-window.__pv = (st) => { S.profile.stream = st; S.profile.vipTopics = []; S.topics = null; render(); };
-const footer = () => `<div class="foot"><span class="motto">الأسطورة مر من هنا، أفسحوا الطريق</span><span class="pw">تحيات أبو حرب أسيد في العالم الموازي</span>${socials()}© 2026 الأستاذ بن شريف عبد الكريم · <a href="../">متجر الأسطورة</a></div>`;
+window.__pv = (st) => { S.profile.stream = st; if (/^#\/unit\//.test(location.hash)) location.hash = '#/'; S.profile.vipTopics = []; S.topics = null; render(); };
+// شريط سفلي ثابت على الهاتف. خارج الرأس كي لا يقيّده تمويه الرأس
+const footer = () => `${S.profile && S.profile.status === 'approved' && S.topics ? `<nav class="botnav" aria-label="أقسام المنصة">${navLinks(22)}</nav>` : ''}<div class="foot"><span class="motto">الأسطورة مر من هنا، أفسحوا الطريق</span><span class="pw">تحيات أبو حرب أسيد في العالم الموازي</span>${socials()}© 2026 الأستاذ بن شريف عبد الكريم · <a href="../">متجر الأسطورة</a></div>`;
 const logoutBtn = '<button class="btn sm" data-act="logout">خروج</button>';
 
 function deviceId() {
@@ -202,7 +211,7 @@ async function boot(u) {
 window.__on = () => { if (S.user) boot(S.user); };
 window.addEventListener('online', () => { if (S.offline || S.noNet) window.__on(); });
 backend.onAuth(boot);
-window.addEventListener('hashchange', render);
+window.addEventListener('hashchange', () => { if (S.route === '#/') S.homeY = window.scrollY; render(); });
 
 async function render() {
   if (!S.ready) return;
@@ -233,6 +242,11 @@ async function render() {
     S.loadingTopics = false;
     return render();
   }
+  // صفحة جديدة تبدأ من أعلاها، والعودة إلى البرنامج ترجع إلى حيث كان التلميذ
+  if (S.route !== h) { S.route = h; setTimeout(() => window.scrollTo(0, h === '#/' ? S.homeY : 0), 0); }
+  if (h === '#/all') return viewAll();
+  const um = h.match(/^#\/unit\/(\w+)\/(\w+)$/);
+  if (um) return viewUnit(um[1], um[2]);
   if (h === '#/services') return viewServices();
   if (h === '#/subscribe') return viewSubscribe();
   if (h === '#/homework') return viewHomework();
@@ -433,47 +447,31 @@ async function reqVip() {
 }
 
 
-// التعرّف التلقائي على وحدة الموضوع من عنوانه (لتنظيم المواضيع الحالية بلا عمل يدوي)
-const guessUnit = (s) => {
-  s = s || '';
-  if (/الأسية\s*واللوغا|اللوغا[^ ]*\s*والأسية|أسية ولوغ/.test(s)) return UNIT_NAMES.explog;
-  if (/لوغاريتم|اللوغاريتمي|نيبير|\bln\b/i.test(s)) return UNIT_NAMES.log;
-  if (/أسّية|أسية|الأسّية|دالة أسّ?ية|exp/i.test(s)) return UNIT_NAMES.exp;
-  if (/المركبة|الأعداد العقدية|عقدي|complex/i.test(s)) return UNIT_NAMES.complex;
-  if (/الحساب التكاملي|التكامل|تكاملي|الدوال الأصلية|الأصلية/.test(s)) return UNIT_NAMES.primint;
-  if (/متتالي/.test(s)) return UNIT_NAMES.seq;
-  if (/احتمال|الاحتمالات/.test(s)) return UNIT_NAMES.proba;
-  if (/الإحصاء|إحصاء|التعديل الخطي|السحب/.test(s)) return UNIT_NAMES.stat;
-  if (/الهندسة في الفضاء|الهندسة الفضائية|في الفضاء|المستوي|الأشعة|جداء سلّمي|جداء سلمي/.test(s)) return UNIT_NAMES.space;
-  if (/تفاضلية|معادلة تفاضلية/.test(s)) return UNIT_NAMES.diff;
-  if (/النهايات|الاستمرار|الاشتقاق|اشتقاق|دراسة دالة|دراسة الدوال|تغيّرات|تغيرات دالة/.test(s)) return UNIT_NAMES.deriv;
-  return '';
-};
-const sectionOf = (t) => {
-  if (t.private) return '📬 واجباتي المنزلية';
-  if (t.unit && UNIT_NAMES[t.unit]) return UNIT_NAMES[t.unit];
-  if (t.section) return t.section;
-  if (t.stream === 'mt') return '🎯 خاص بشعبتي الرياضيات والتقني رياضي';
-  const s = t.title || '';
-  if (t.stream === 'maths' && /الوسيطية/.test(s)) return '🎯 الدوال الوسيطية — خاص بشعبة الرياضيات';
-  const g = guessUnit(s);
-  if (g) return g;
-  if (/السلسلة 0|دوال لا بدّ منها/.test(s)) return UNIT_NAMES.explog;
-  if (/دورة الفصل الأول/.test(s)) return 'دورة الفصل الأول وجميع أفكاره';
-  if (/جميع أفكار الفصل الأول/.test(s)) return 'نماذج جميع أفكار الفصل الأول';
-  if (t.access === 'course') return COURSES[t.course || 'functions'] || 'دورة حصرية';
-  const tm = TERMS[t.term || ''];
-  return tm && tm !== 'غير محدد' ? 'مواضيع ' + tm : 'مواضيع أخرى';
-};
-const UNIT_RANK = new Map(UNIT_ORDER.map((k, i) => [UNIT_NAMES[k], i]));
-const sections = (list) => { const m = new Map(); list.forEach((t) => { const k = sectionOf(t); if (!m.has(k)) m.set(k, []); m.get(k).push(t); }); return [...m.entries()].sort((a, b) => (UNIT_RANK.has(a[0]) ? UNIT_RANK.get(a[0]) : 100) - (UNIT_RANK.has(b[0]) ? UNIT_RANK.get(b[0]) : 100)); };
+/* ---------- مكان الموضوع في المنهج: الفصل ثم الوحدة ثم النوع (curriculum.js) ---------- */
+const placed = new WeakMap();
+const whereIs = (t) => { const key = S.profile.level + S.profile.stream; let v = placed.get(t); if (!v || v.key !== key) { v = { key, ...place(t, S.profile.level, S.profile.stream) }; placed.set(t, v); } return v; };
+const cur = () => curriculum(S.profile.level, S.profile.stream);
+const SPECIAL = { mix: 'مواضيع شاملة لعدة وحدات', exams: 'الفروض والاختبارات' };
+const unitTitle = (k, term) => SPECIAL[k] || (findUnit(cur(), k, term) || findUnit(cur(), k) || {}).name || UNIT_NAMES[k] || '';
+const termTitle = (k) => (k === 'other' ? 'مواضيع عامة' : TERMS[k]);
+const unitHref = (t) => { const w = whereIs(t); return `#/unit/${w.term}/${w.unit}`; };
+const whereText = (t) => { const w = whereIs(t); return w.term === 'other' ? unitTitle(w.unit) : termTitle(w.term) + '، ' + unitTitle(w.unit, w.term); };
+const inUnit = (term, k) => (S.topics || []).filter((t) => { const w = whereIs(t); return w.term === term && w.unit === k; });
+// وحدات الفصل بترتيب التوزيع السنوي، ثم أي وحدة لها مواضيع ولم ترد فيه، ثم الشامل والاختبارات
+function unitKeys(term) {
+  const base = unitsIn(cur(), term).map((x) => x.k), used = new Set((S.topics || []).map(whereIs).filter((w) => w.term === term).map((w) => w.unit));
+  return [...base, ...Object.keys(UNIT_NAMES).filter((k) => used.has(k) && !base.includes(k)), ...Object.keys(SPECIAL).filter((k) => used.has(k))];
+}
+const count = (n, [one, two, few, many]) => (n === 1 ? one : n === 2 ? two : n <= 10 ? n + ' ' + few : n + ' ' + many);
+const N = { lesson: ['درس واحد', 'درسان', 'دروس', 'درسًا'], ex: ['سلسلة واحدة', 'سلسلتان', 'سلاسل', 'سلسلة'], bac: ['موضوع بكالوريا', 'موضوعا بكالوريا', 'مواضيع بكالوريا', 'موضوع بكالوريا'], exam: ['موضوع واحد', 'موضوعان', 'مواضيع', 'موضوعًا'] };
+const countText = (L) => ['lesson', 'ex', 'bac', 'exam'].map((k) => { const n = L.filter((t) => whereIs(t).type === k).length; return n ? count(n, N[k]) : ''; }).filter(Boolean).join('، ');
 // الشعبة والمستوى والسنة بالأصفر الذهبي
 const goldText = (t) => [STREAMS[t.stream], LEVELS[t.level], t.year].filter(Boolean).map((x) => esc(String(x))).join(' · ');
 const card = (t, done, fav) => `<a class="card" href="#/topic/${encodeURIComponent(t.id)}">
         ${done.has(t.id) ? '<span class="done">✓</span>' : ''}${fav.has(t.id) ? '<span class="favmark">⭐</span>' : ''}
-        <span class="tag ${t.kind}">${KINDS[t.kind] || ''}</span>${t.stream === 'mt' ? ' <span class="tag" style="background:#10263f;color:#9fd0ff">رياضيات · تقني</span>' : ''}${pubVip(t) ? ' ' + STAMP : ''}${t.locked ? ' <span class="tag" style="background:#3a1216;color:#ffb4b4">' + ic('lock', 13) + ' مقفل</span>' : ''}
+        <span class="tag ${t.kind}">${KINDS[t.kind] || ''}</span>${t.private ? ' <span class="tag exclusive">واجب خاص</span>' : ''}${pubVip(t) ? ' ' + STAMP : ''}${t.locked ? ' <span class="tag" style="background:#3a1216;color:#ffb4b4">' + ic('lock', 13) + ' مقفل</span>' : ''}
         <h3>${esc(t.title)}</h3>
-        <div class="meta gold">${goldText(t)}</div>${t.term ? `<div class="meta">${TERMS[t.term] || ''}</div>` : ''}</a>`;
+        <div class="meta gold">${goldText(t)}</div><div class="meta">${whereText(t)}</div></a>`;
 
 /* ---------- أشبال الأسطورة + الانضباط + ذكّرني ---------- */
 const CUBS = [['قندوز لينة', ''], ['بوكرابيلة يحي', 'BAC 2026 · علوم تجريبية'], ['بريشي نورهان', 'BAC 2026 · رياضيات'], ['قندوسي وائل', 'BAC 2026 · علوم تجريبية'], ['بشلاغم نورهان', 'BAC 2023 · علوم تجريبية'], ['قادة آسيا', 'BAC 2026 · علوم تجريبية']];
@@ -510,55 +508,117 @@ const disciplineBlock = () => `<section class="disc"><div><h3>${ic('shield', 20)
   <div class="remind"><b>⏰ ذكّرني بتمرين اليوم</b><span>تنبيهات تحفيزية تصلك بعد 5 د ثم 10 د ثم ساعة ثم ساعتين ثم 3 ساعات من فتحك للمنصة.</span>
   <button class="btn ${remOn() ? '' : 'pri'}" style="width:auto" data-act="remind">${remOn() ? 'إيقاف التذكير' : 'فعّل التذكير'}</button></div></section>`;
 
+/* ---------- برنامج السنة: ثلاثة فصول، وفي كل فصل وحداته ---------- */
+const HUES = ['#e8b84a', '#4fc3a1', '#6aa9ff', '#ff8fa3', '#b79cff', '#ffa94d', '#5ad1e6', '#9be564'];
+const hue = (i) => HUES[i % HUES.length];
+// الوحدة التي وصل إليها التوزيع السنوي اليوم
+const nowUnit = (term) => { const w = weekAt(Date.now()); return termAt(Date.now()) === term ? (unitsIn(cur(), term).filter((x) => x.w && x.w[0] <= w && w <= x.w[1]).pop() || {}).k : ''; };
+function planHtml() {
+  const all = S.topics || [], done = getDone();
+  const terms = [...TERM_KEYS, ...(all.some((t) => whereIs(t).term === 'other') ? ['other'] : [])];
+  if (!terms.includes(S.term)) S.term = cur() ? termAt(Date.now()) : terms.find((k) => all.some((t) => whereIs(t).term === k)) || 't1';
+  const T = S.term, keys = unitKeys(T), here = nowUnit(T), units = unitsIn(cur(), T).filter((x) => x.w);
+  return `<section id="plan" class="plan" aria-labelledby="plan-h"><h2 id="plan-h">برنامج السنة</h2>
+    <div class="terms3" role="tablist" aria-label="الفصول">${terms.map((k) => { const n = all.filter((t) => whereIs(t).term === k).length; return `<button role="tab" id="tab-${k}" aria-selected="${k === T}" aria-controls="units" tabindex="${k === T ? 0 : -1}" data-act="term" data-k="${k}"><b>${termTitle(k)}</b><small>${S.topics ? (n ? count(n, N.exam) : 'لا مواضيع بعد') : '…'}</small></button>`; }).join('')}</div>
+    ${units.length ? `<div class="strip" aria-hidden="true">${units.map((x) => `<i class="${x.k === here ? 'here' : ''}" style="--c:${hue(keys.indexOf(x.k))};flex-grow:${x.w[1] - x.w[0] + 1}"></i>`).join('')}</div>` : ''}
+    <div class="units" id="units" role="tabpanel" aria-labelledby="tab-${T}">${!S.topics ? '<div class="skel"></div><div class="skel"></div><div class="skel"></div>' : keys.length ? keys.map((k, i) => {
+      const L = inUnit(T, k), u = findUnit(cur(), k, T), d = L.filter((t) => done.has(t.id)).length, sc = scopeOf(S.profile.level, S.profile.stream, k), sp = SPECIAL[k];
+      return `<a class="urow ${L.length ? '' : 'none'} ${k === here ? 'here' : ''}" style="--c:${hue(i)}" href="#/unit/${T}/${k}"><span class="uno">${sp ? ic(k === 'mix' ? 'book' : 'timer', 18) : i + 1}</span>
+        <span class="ub"><b>${esc(unitTitle(k, T))}</b><small>${[k === here ? '<em>الوحدة الحالية</em>' : '', u ? weeksText(u) : '', sc === 'mt' || sc === 'maths' ? `<em class="only">${SCOPE_NAMES[sc]}</em>` : ''].filter(Boolean).join(' ')}</small></span>
+        <span class="uc">${L.length ? `${countText(L)}<small>أنجزت ${d} من ${L.length}</small>` : '<small>لا مواضيع بعد</small>'}</span></a>`; }).join('') : '<div class="empty">لم تُضف مواضيع لهذا الفصل بعد.</div>'}</div></section>`;
+}
+
 /* ---------- لوحة التلميذ ---------- */
+const doInstall = () => installEv ? installEv.prompt() : (isIos() ? toast('اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية»') : toast('افتح قائمة Chrome ⋮ ثم اختر «تثبيت التطبيق»'));
+const top = () => `${demoBar()}${header(`${topNav()}<span class="chip who">${esc(S.profile.name)}</span>${logoutBtn}`)}`;
 function viewDash() {
-  const p = S.profile, done = getDone();
-  const all = S.topics || [];
-  const q = S.q.trim().toLowerCase();
-  const isEx = (t) => t.kind === 'devoir' || t.kind === 'test';
-  const exMode = S.sec === 'exams';
-  const exCount = all.filter(isEx).length;
-  const list = all.filter((t) => (exMode ? isEx(t) : !isEx(t)) && (S.kind === 'all' || (S.kind === 'fav' ? getFav().has(t.id) : t.kind === S.kind)) && (S.term === 'all' || (t.term || '') === S.term) && (exMode || S.unit === 'all' || sectionOf(t) === S.unit) && (!q || (t.title + ' ' + (t.year || '')).toLowerCase().includes(q)));
-  const unitChips = exMode ? [] : UNIT_ORDER.map((k) => UNIT_NAMES[k]).filter((nm) => all.some((t) => !isEx(t) && sectionOf(t) === nm));
-  const pct = all.length ? Math.round((all.filter((t) => done.has(t.id)).length / all.length) * 100) : 0;
-  const kinds = exMode ? ['all', 'devoir', 'test'] : ['all', 'fav', ...Object.keys(KINDS).filter((k) => k !== 'devoir' && k !== 'test')];
+  const p = S.profile, done = getDone(), all = S.topics || [];
+  const nDone = all.filter((t) => done.has(t.id)).length, pct = all.length ? Math.round((nDone / all.length) * 100) : 0;
   const st = touchStreak(), xp = st.xp || 0, fav = getFav(), lastId = localStorage.getItem('alostora_last_' + S.user.uid);
-  const lastT = all.find((t) => t.id === lastId);
-  root.innerHTML = `${demoBar()}${header(`${topNav()}<span class="chip">${esc(p.name)}</span>${logoutBtn}`)}
+  const lastT = all.find((t) => t.id === lastId), fresh = all.filter((t) => t.createdAt && !done.has(t.id) && t.id !== lastId).slice(0, 3);
+  root.innerHTML = `${top()}
   <main class="wrap">
-   <div class="toplogo"><img class="logo-badge" src="logo-h.png" alt="Alostoramath — الأستاذ بن شريف عبد الكريم"></div>
    <section class="greet">
      <div class="ring" style="--p:${pct}"><span>${pct}%</span></div>
      <div><h2>السلام عليكم، هنيئًا لك أول خطوات النجاح</h2><p class="bism">بسم الله بدأنا ....</p>
-       <p><span class="chip gold">${LEVELS[p.level] || ''}</span> <span class="chip gold">${STREAMS[p.stream] || ''}</span></p>
+       <p><b>${esc(p.name)}</b> <span class="chip gold">${LEVELS[p.level] || ''}</span> <span class="chip gold">${STREAMS[p.stream] || ''}</span></p>
        <div class="gstats"><span class="chip">🔥 ${st.streak || 1} يوم متتالٍ</span><span class="chip">⭐ ${xp} نقطة</span><span class="chip">🏅 المستوى ${Math.floor(xp / 100) + 1}</span></div>
-       <p>${S.topics ? `أنجزتَ ${all.filter((t) => done.has(t.id)).length} من ${all.length} موضوعًا` : 'جارٍ تحميل مواضيعك…'}</p></div>
+       <p>${S.topics ? `أنجزتَ ${nDone} من ${all.length} موضوعًا` : 'جارٍ تحميل مواضيعك…'}</p></div>
    </section>
-   ${notesBox()}
    ${hwBanner()}
    ${subBanner(p)}
-   ${honorBoard()}${disciplineBlock()}
-   ${installCard()}
+   ${notesBox()}
    ${lastT ? `<a class="continue" href="#/topic/${encodeURIComponent(lastT.id)}"><span>تابع من حيث توقفت</span><b>${esc(lastT.title)}</b></a>` : ''}
+   ${planHtml()}
+   ${fresh.length ? `<section class="fresh"><h2>آخر ما أُضيف</h2><div class="grid">${fresh.map((t) => card(t, done, fav)).join('')}</div></section>` : ''}
    ${vipBanner()}
    ${courseBanner(p)}
+   ${honorBoard()}${disciplineBlock()}
+   ${installCard()}
    <div class="promo"><div><b>خدمات خاصة بتلاميذ الأستاذ</b><span>حصة خاصة عن بُعد · نسخة من المؤلفات · خطة عمل لوحدة الدوال</span></div><a class="btn pri" style="width:auto;margin:0" href="#/services">اطلب الآن</a></div>
-   <div class="maintabs"><button class="${exMode ? '' : 'on'}" data-act="sec" data-k="topics">📚 المواضيع والسلاسل</button><button class="${exMode ? 'on' : ''}" data-act="sec" data-k="exams">📝 الفروض والاختبارات${exCount ? ' (' + exCount + ')' : ''}</button></div>
-   <div class="bar"><input id="q" type="search" placeholder="ابحث في المواضيع…" value="${esc(S.q)}">
-     <div class="kinds">${kinds.map((k) => `<button class="${S.kind === k ? 'on' : ''}" data-act="kind" data-k="${k}">${k === 'all' ? 'الكل' : k === 'fav' ? '⭐ المفضلة' : KINDS[k]}</button>`).join('')}</div></div>
-   ${exMode ? '' : `<div class="kinds terms"><span class="meta">الفصل:</span>${['all', 't1', 't2', 't3'].map((k) => `<button class="${S.term === k ? 'on' : ''}" data-act="term" data-k="${k}">${k === 'all' ? 'كل الفصول' : TERMS[k]}${k === 'all' ? '' : ' (' + all.filter((t) => (t.term || '') === k).length + ')'}</button>`).join('')}</div>`}
-   ${unitChips.length ? `<div class="kinds units"><span class="meta">الوحدة:</span><button class="${S.unit === 'all' ? 'on' : ''}" data-act="unit" data-k="all">كل الوحدات</button>${unitChips.map((nm) => `<button class="${S.unit === nm ? 'on' : ''}" data-act="unit" data-k="${esc(nm)}">${esc(nm)}</button>`).join('')}</div>` : ''}
-   <div id="grid">${
-     !S.topics ? '<div class="grid"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>'
-     : exMode ? ['t1', 't2', 't3', ''].map((tk, si) => { const items = list.filter((t) => (t.term || '') === tk); if (!items.length && tk === '') return ''; return `<details class="secb c${si % 8}" open><summary><span class="sn">${si + 1}</span><b>${tk ? 'فروض واختبارات ' + TERMS[tk] : 'فروض واختبارات أخرى'}</b><span class="cnt">${items.length}</span></summary>${items.length ? `<div class="grid">${items.map((t) => card(t, done, fav)).join('')}</div>` : '<div class="empty">ستُضاف قريبًا.</div>'}</details>`; }).join('')
-     : list.length ? sections(list).map(([name, items], si) => `<details class="secb c${si % 8}" open><summary><span class="sn">${si + 1}</span><b>${esc(name)}</b><span class="cnt">${items.length}</span></summary><div class="grid">${items.map((t) => card(t, done, fav)).join('')}</div></details>`).join('')
-     : `<div class="empty">${all.length ? 'لا نتائج مطابقة.' : 'لم تُضف مواضيع لشعبتك بعد، سيعلمك الأستاذ عند نشرها.'}</div>`
-   }</div>
   </main>${footer()}`;
   armReminders();
-  acts({ remind: toggleRemind, reqvip: reqVip, reqcourse: reqCourse, logout: doLogout, install: () => installEv ? installEv.prompt() : (isIos() ? toast('اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية»') : toast('افتح قائمة Chrome ⋮ ثم اختر «تثبيت التطبيق»')), kind: (el) => { S.kind = el.dataset.k; viewDash(); }, term: (el) => { S.term = el.dataset.k; viewDash(); }, unit: (el) => { S.unit = el.dataset.k; viewDash(); }, sec: (el) => { S.sec = el.dataset.k; S.kind = 'all'; S.unit = 'all'; viewDash(); } });
-  const qi = root.querySelector('#q');
-  qi.addEventListener('input', () => { S.q = qi.value; const pos = qi.selectionStart; viewDash(); const n = root.querySelector('#q'); n.focus(); n.setSelectionRange(pos, pos); });
+  acts({ remind: toggleRemind, reqvip: reqVip, reqcourse: reqCourse, logout: doLogout, install: doInstall });
+  wirePlan();
+}
+function wirePlan() {
+  const box = root.querySelector('#plan');
+  const pick = (k, focus) => { S.term = k; box.outerHTML = planHtml(); wirePlan(); if (focus) root.querySelector('#tab-' + k).focus(); };
+  const tabs = [...box.querySelectorAll('[role=tab]')];
+  tabs.forEach((b, i) => {
+    b.addEventListener('click', () => pick(b.dataset.k, true));
+    b.addEventListener('keydown', (e) => { const d = { ArrowLeft: 1, ArrowRight: -1 }[e.key]; if (d) { e.preventDefault(); pick(tabs[(i + d + tabs.length) % tabs.length].dataset.k, true); } });
+  });
+}
+
+/* ---------- صفحة الوحدة: دروس، تمارين وسلاسل، بكالوريا، ومحتوى التوزيع السنوي ---------- */
+const UTABS = [['lesson', 'الدروس'], ['ex', 'التمارين'], ['bac', 'البكالوريا']];
+const UEMPTY = { lesson: 'لم يُنشر درس في هذه الوحدة بعد.', ex: 'لم تُنشر تمارين في هذه الوحدة بعد.', bac: 'لم تُنشر مواضيع بكالوريا في هذه الوحدة بعد.' };
+function viewUnit(term, k) {
+  const name = unitTitle(k, term), keys = unitKeys(term);
+  if (!S.topics) return viewDash();
+  if (!name || !(TERMS[term] || term === 'other')) { location.hash = '#/'; return; }
+  if (term !== 'other' || keys.length) S.term = term;
+  const L = inUnit(term, k), u = findUnit(cur(), k, term), sc = scopeOf(S.profile.level, S.profile.stream, k), done = getDone(), fav = getFav();
+  const of = (ty) => L.filter((t) => whereIs(t).type === ty), id = term + '/' + k, tabs = k === 'exams' ? [] : UTABS;
+  const tab = S.utab[id] || (tabs.find(([ty]) => of(ty).length) || ['lesson'])[0], show = tabs.length ? of(tab) : L;
+  const other = TERM_KEYS.find((t) => t !== term && findUnit(cur(), k, t));
+  const i = keys.indexOf(k), step = (j, lab) => (keys[j] ? `<a class="btn" href="#/unit/${term}/${keys[j]}"><small>${lab}</small> ${esc(unitTitle(keys[j], term))}</a>` : '<span></span>');
+  root.innerHTML = `${top()}
+  <main class="wrap unit" style="--c:${hue(Math.max(0, i))}">
+   <div class="vh"><a class="btn sm" href="#/">${ic('back', 16)} ${termTitle(term)}</a>
+    <h1>${esc(name)}</h1>
+    <p class="umeta">${[u ? weeksText(u) + (u.w ? ' من التوزيع السنوي' : '') : '', SCOPE_NAMES[sc] || ''].filter(Boolean).map((x) => `<span class="chip">${x}</span>`).join(' ')}${L.length ? ` <span class="chip">أنجزت ${L.filter((t) => done.has(t.id)).length} من ${L.length}</span>` : ''}</p></div>
+   ${tabs.length ? `<div class="utabs">${tabs.map(([ty, t]) => `<button class="${ty === tab ? 'on' : ''}" aria-pressed="${ty === tab}" data-act="utab" data-k="${ty}">${t} <b>${of(ty).length}</b></button>`).join('')}</div>` : ''}
+   ${show.length ? `<div class="grid">${show.map((t) => card(t, done, fav)).join('')}</div>` : `<div class="empty uempty">${UEMPTY[tab]}</div>`}
+   ${u && u.items.length ? `<section class="prog"><h2>${u.w ? 'محتوى الوحدة حسب التوزيع السنوي' : 'محتوى الوحدة'}</h2><ol>${u.items.map((x) => `<li>${renderRich(x)}</li>`).join('')}</ol>${other ? `<p class="meta"><a href="#/unit/${other}/${k}">${TERM_KEYS.indexOf(other) > TERM_KEYS.indexOf(term) ? 'تتواصل هذه الوحدة في ' : 'بدأت هذه الوحدة في '}${TERMS[other]}</a></p>` : ''}</section>` : ''}
+   <div class="nav2">${step(i - 1, 'السابقة:')}${step(i + 1, 'التالية:')}</div>
+  </main>${footer()}`;
+  typeset(root.querySelector('.prog'));
+  acts({ logout: doLogout, install: doInstall, utab: (el) => { S.utab[id] = el.dataset.k; viewUnit(term, k); const b = root.querySelector('.utabs .on'); if (b) b.focus(); } });
+}
+
+/* ---------- كل المواضيع: بحث وتصفية ---------- */
+function viewAll() {
+  const all = S.topics || [], kinds = ['all', 'fav', ...Object.keys(KINDS).filter((k) => all.some((t) => t.kind === k))];
+  if (!kinds.includes(S.kind)) S.kind = 'all';
+  root.innerHTML = `${top()}
+  <main class="wrap"><div class="vh"><h1>كل المواضيع</h1></div>
+   <div class="bar"><input id="q" type="search" aria-label="ابحث بالعنوان أو الوحدة أو السنة" placeholder="ابحث بالعنوان أو الوحدة أو السنة" value="${esc(S.q)}">
+    <div class="kinds">${kinds.map((k) => `<button class="${S.kind === k ? 'on' : ''}" aria-pressed="${S.kind === k}" data-k="${k}">${k === 'all' ? 'الكل' : k === 'fav' ? '⭐ المفضلة' : KINDS[k]}</button>`).join('')}</div></div>
+   <p class="meta" id="qn" role="status"></p><div class="grid" id="grid"></div></main>${footer()}`;
+  const flat = (s) => String(s).toLowerCase().replace(/[\u064B-\u0652]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه');
+  const draw = () => {
+    const done = getDone(), fav = getFav(), ws = flat(S.q).split(/\s+/).filter(Boolean);
+    const L = all.filter((t) => (S.kind === 'all' || (S.kind === 'fav' ? fav.has(t.id) : t.kind === S.kind)) && ws.every((w) => flat(t.title + ' ' + (t.year || '') + ' ' + whereText(t)).includes(w)));
+    root.querySelector('#grid').innerHTML = L.map((t) => card(t, done, fav)).join('');
+    root.querySelector('#qn').textContent = L.length ? count(L.length, N.exam) : !all.length ? 'لم تُضف مواضيع لشعبتك بعد.' : S.kind === 'fav' && !fav.size ? 'لا مواضيع في المفضلة. افتح موضوعًا واضغط «أضف للمفضلة».' : 'لا نتائج. جرّب كلمة أخرى أو اختر «الكل».';
+  };
+  draw();
+  const q = root.querySelector('#q');
+  q.addEventListener('input', () => { S.q = q.value; draw(); });
+  root.querySelectorAll('.kinds button').forEach((b) => b.addEventListener('click', () => { S.kind = b.dataset.k; root.querySelectorAll('.kinds button').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); draw(); }));
+  acts({ logout: doLogout, install: doInstall });
 }
 
 /* ---------- خانة إشعارات التلميذ: ما الذي تم قبوله/فتحه ---------- */
@@ -576,7 +636,7 @@ function hwBanner() {
   const n = L[0];
   return `<a class="promo hwb" href="#/hw/${encodeURIComponent(n.id)}"><div><b>📬 ${n.read ? 'واجب منزلي ينتظر حلك' : 'وصلك واجب منزلي جديد'}: ${esc(n.title)}</b><span>${esc(n.message)}</span></div><span class="btn pri">افتح الواجب</span></a>${L.length > 1 ? `<p class="meta" style="margin:-6px 6px 14px"><a href="#/homework">لديك ${L.length} واجبات لم ترسل حلها</a></p>` : ''}`;
 }
-const pageHead = (back, title) => `${demoBar()}${header(`${topNav()}<span class="chip">${esc(S.profile.name)}</span>${logoutBtn}`)}<main class="wrap"><div class="vh"><a class="btn sm" href="${back}">${ic('back', 16)} ${back === '#/' ? 'الرئيسية' : 'واجباتي'}</a><h1 style="margin-top:14px">${title}</h1>`;
+const pageHead = (back, title) => `${demoBar()}${header(`${topNav()}<span class="chip who">${esc(S.profile.name)}</span>${logoutBtn}`)}<main class="wrap"><div class="vh"><a class="btn sm" href="${back}">${ic('back', 16)} ${back === '#/' ? 'برنامجي' : 'واجباتي'}</a><h1 style="margin-top:14px">${title}</h1>`;
 function viewHomework() {
   const L = S.notes.filter(isHw);
   root.innerHTML = `${pageHead('#/', 'واجباتي المنزلية')}</div>
@@ -670,7 +730,7 @@ function wireRedeem() {
 function viewSubscribe() {
   const p = S.profile;
   root.innerHTML = `${demoBar()}${header(`${topNav()}<span class="chip">${esc(p.name)}</span>${logoutBtn}`)}
-   <main class="wrap"><div class="vh"><a class="btn sm" href="#/">${ic('back', 16)} الرئيسية</a><h1 style="margin-top:14px">الاشتراك</h1></div>
+   <main class="wrap"><div class="vh"><a class="btn sm" href="#/">${ic('back', 16)} برنامجي</a><h1 style="margin-top:14px">الاشتراك</h1></div>
    ${subBanner(p)}
    ${subWall('في منصة الأسطورة')}</main>${footer()}`;
   wireRedeem();
@@ -683,8 +743,8 @@ function viewTopic(id) {
   if (S.curTopic !== id) { S.curTopic = id; S.vtab = 'st'; }
   const t = all[i], done = getDone();
   if (t.locked) {
-    root.innerHTML = `${demoBar()}${header(`${topNav()}<span class="chip">${esc(S.profile.name)}</span>${logoutBtn}`)}
-    <main class="wrap"><div class="vh"><a class="btn sm noprint" href="#/">${ic('back', 16)} كل المواضيع</a>
+    root.innerHTML = `${demoBar()}${header(`${topNav()}<span class="chip who">${esc(S.profile.name)}</span>${logoutBtn}`)}
+    <main class="wrap"><div class="vh"><a class="btn sm noprint" href="${unitHref(t)}">${ic('back', 16)} ${esc(unitTitle(whereIs(t).unit, whereIs(t).term))}</a>
      <h1 style="margin-top:14px">${esc(t.title)}</h1>${STAMP}</div>
      <div class="panel" style="max-width:520px;margin:24px auto;text-align:center">
       <div style="font-size:2.4em;line-height:1">${ic('lock', 44)}</div>
@@ -697,8 +757,8 @@ function viewTopic(id) {
   }
   const sb = sub(S.profile);
   if (!sb.active && !S.profile.preview) {
-    root.innerHTML = `${demoBar()}${header(`${topNav()}<span class="chip">${esc(S.profile.name)}</span>${logoutBtn}`)}
-    <main class="wrap"><div class="vh"><a class="btn sm noprint" href="#/">${ic('back', 16)} كل المواضيع</a>
+    root.innerHTML = `${demoBar()}${header(`${topNav()}<span class="chip who">${esc(S.profile.name)}</span>${logoutBtn}`)}
+    <main class="wrap"><div class="vh"><a class="btn sm noprint" href="${unitHref(t)}">${ic('back', 16)} ${esc(unitTitle(whereIs(t).unit, whereIs(t).term))}</a>
      <h1 style="margin-top:14px">${esc(t.title)}</h1></div>
      ${subWall('لفتح هذا الموضوع وكامل المنصة')}</main>${footer()}`;
     wireRedeem();
@@ -709,17 +769,18 @@ function viewTopic(id) {
   const unlocked = !!S.shown[id] || getUnlocked().has(id) || !(t.quiz && t.quiz.length);
   localStorage.setItem('alostora_last_' + S.user.uid, id);
   const fav = getFav().has(id);
-  const prev = all[i - 1], next = all[i + 1];
-  root.innerHTML = `${demoBar()}${header(`${topNav()}<span class="chip">${esc(S.profile.name)}</span>${logoutBtn}`)}
+  const w = whereIs(t), sib = all.filter((x) => { const y = whereIs(x); return y.term === w.term && y.unit === w.unit && y.type === w.type; }), si = sib.indexOf(t);
+  const prev = sib[si - 1], next = sib[si + 1], lesson = t.kind === 'lesson', hasSol = !lesson || t.solution || t.solutionUrl;
+  root.innerHTML = `${demoBar()}${header(`${topNav()}<span class="chip who">${esc(S.profile.name)}</span>${logoutBtn}`)}
   <main class="wrap">
-   <div class="vh"><a class="btn sm noprint" href="#/">${ic('back', 16)} كل المواضيع</a>
-     <div style="margin-top:14px"><span class="tag ${t.kind}">${KINDS[t.kind] || ''}</span> <span class="chip gold">${goldText(t)}</span>${t.term ? ` <span class="meta chip">${TERMS[t.term] || ''}</span>` : ''}</div>
+   <div class="vh"><a class="btn sm noprint" href="${unitHref(t)}">${ic('back', 16)} ${esc(unitTitle(whereIs(t).unit, whereIs(t).term))}</a>
+     <div style="margin-top:14px"><span class="tag ${t.kind}">${KINDS[t.kind] || ''}</span> <span class="chip gold">${goldText(t)}</span>${w.term !== 'other' ? ` <span class="meta chip">${TERMS[w.term]}</span>` : ''}</div>
      <h1>${esc(t.title)}</h1><div class="titlestamp">${t.access === 'vip' ? STAMP : ''}${dateStamp(t)}</div></div>
-   <div class="vtabs"><button class="btn ${showSol ? '' : 'on'}" data-act="tab" data-t="st">${ic('file')} نص الموضوع</button>
-     <button class="btn ${showSol ? 'on' : ''}" data-act="tab" data-t="sol">${ic('book')} الحل المفصّل ${unlocked && !todo ? '' : ic('lock', 15)}</button>
+   <div class="vtabs"><button class="btn ${showSol ? '' : 'on'}" data-act="tab" data-t="st">${ic('file')} ${lesson ? 'الدرس' : 'نص الموضوع'}</button>
+     ${hasSol ? `<button class="btn ${showSol ? 'on' : ''}" data-act="tab" data-t="sol">${ic('book')} الحل المفصّل ${unlocked && !todo ? '' : ic('lock', 15)}</button>` : ''}
      <span class="sp"></span>
      <button class="btn" data-act="fav">${ic('star')} ${fav ? 'في المفضلة' : 'أضف للمفضلة'}</button>
-     <button class="btn" data-act="exam">${ic('timer')} وضع الاختبار</button>
+     ${lesson ? '' : `<button class="btn" data-act="exam">${ic('timer')} وضع الاختبار</button>`}
      <button class="btn" data-act="done">${ic('check')} ${done.has(id) ? 'تمّت مراجعته' : 'علّمه كمُنجَز'}</button></div>
    ${hw ? `<a class="promo hwb noprint" href="#/hw/${encodeURIComponent(hw.id)}"><div><b>📬 واجب منزلي من الأستاذ</b><span>${esc(hw.message)}</span></div><span class="btn sm pri">${todo ? 'أرسل حلك' : '✓ أرسلتَ حلك'}</span></a>` : ''}
    ${S.timer && S.timer.id === id ? '<div class="timerbar">⏱ الوقت المتبقي: <b id="tm">--:--:--</b> <button class="btn sm" data-act="stopt">إيقاف</button></div>' : ''}
@@ -789,7 +850,7 @@ function gradeQuiz(t) {
 async function viewServices() {
   const p = S.profile;
   root.innerHTML = `${demoBar()}${header(`${topNav()}<span class="chip">${esc(p.name)}</span>${logoutBtn}`)}
-  <main class="wrap"><div class="vh"><a class="btn sm" href="#/">← الرئيسية</a><h1>خدمات الأستاذ لتلاميذه</h1><p class="meta">اختر الخدمة واكتب طلبك، وسيتواصل معك الأستاذ بعد مراجعته.</p></div>
+  <main class="wrap"><div class="vh"><a class="btn sm" href="#/">${ic('back', 16)} برنامجي</a><h1>خدمات الأستاذ لتلاميذه</h1><p class="meta">اختر الخدمة واكتب طلبك، وسيتواصل معك الأستاذ بعد مراجعته.</p></div>
   <div class="svc">${Object.entries(REQ_TYPES).map(([k, v]) => `<form class="panel" data-type="${k}"><h3 style="margin-top:0;color:var(--gold)">${{ course: '🔓', zoom: '🎥', books: '📚', plan: '🗺️' }[k] || '📩'} ${v}</h3>
     <p class="meta">${{ course: 'اطلب من الأستاذ فتح مواضيع الدورة الحصرية لحسابك، ويصلك إشعار عند فتحها.', zoom: 'حصة فردية أو لمجموعة صغيرة عبر زوم، تحدد فيها الدرس والوقت المناسب.', books: 'اطلب نسخة من مجلات الأستاذ وسلاسله وكتبه، واذكر العنوان الذي تريده.', plan: 'اذكر الوحدة (مثلًا الدوال الأسية واللوغاريتمية) ومستواك، فتصلك خطة عمل ومنهجية دراسة.' }[k] || ''}</p>
     <label>رسالتك</label><textarea name="message" required minlength="6" placeholder="${{ course: 'اسمك، والدورة التي تريد فتحها…', zoom: 'الدرس المطلوب، الأيام والساعات المناسبة…', books: 'عنوان المجلة أو الكتاب المطلوب…', plan: 'الوحدة التي تريد خطة لها ومستواك الحالي…' }[k] || 'اكتب طلبك…'}"></textarea>

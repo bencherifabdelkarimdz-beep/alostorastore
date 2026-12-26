@@ -119,7 +119,7 @@
   fab.addEventListener('click', function () { panel.hidden = !panel.hidden; });
   cta.addEventListener('click', function () {
     S.explore = false; S.focus = -1; sync(); location.hash = '#/';
-    setTimeout(function () { var v = document.querySelector('.vipb,.grid'); if (v && v.scrollIntoView) v.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 500);
+    setTimeout(function () { var v = document.querySelector('#plan,.grid'); if (v && v.scrollIntoView) v.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 500);
   });
   back.addEventListener('click', function () { S.explore = false; sync(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && S.explore) { S.explore = false; sync(); } });
