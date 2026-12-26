@@ -21,7 +21,7 @@ adb shell am set-debug-app --persistent com.android.chrome
 adb shell dumpsys package com.android.chrome | grep -m1 versionName || true
 node tests/wait-report.js & P=$!
 sleep 2
-adb shell am start -a android.intent.action.VIEW -d "http://localhost:8124/alostorastore/platform/?ci" com.android.chrome
+adb shell am start -a android.intent.action.VIEW -d "http://localhost:8124/alostorastore/platform/?ci=offline#/" com.android.chrome
 R=0; wait $P || R=$?
 adb exec-out screencap -p > tests/out/android.png || true
 adb emu kill || true

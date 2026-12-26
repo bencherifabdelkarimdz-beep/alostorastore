@@ -7,7 +7,7 @@ ID=$(xcrun simctl list devices available -j | node -e '
 xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
 node tests/wait-report.js & P=$!
 sleep 2
-for _ in 1 2 3; do xcrun simctl openurl "$ID" "http://localhost:8124/alostorastore/platform/?ci" && break; sleep 10; done
+for _ in 1 2 3; do xcrun simctl openurl "$ID" "http://localhost:8124/alostorastore/platform/?ci=offline#/" && break; sleep 10; done
 R=0; wait $P || R=$?
 xcrun simctl io "$ID" screenshot tests/out/iphone.png || true
 exit $R

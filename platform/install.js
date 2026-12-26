@@ -98,7 +98,9 @@ export function wireInstall(root) {
 
 /* ---------- فحص الجهاز ---------- */
 const browser = () => { const m = [[/Edg(?:A|iOS)?\/(\d+)/, 'Edge'], [/SamsungBrowser\/(\d+)/, 'Samsung Internet'], [/OPR\/(\d+)/, 'Opera'], [/(?:Firefox|FxiOS)\/(\d+)/, 'Firefox'], [/(?:Chrome|CriOS)\/(\d+)/, 'Chrome'], [/Version\/(\d+)[\d.]* .*Safari/, 'Safari']]; for (const [r, n] of m) { const x = UA.match(r); if (x) return `${n} ${x[1]}`; } return 'متصفح غير معروف'; };
-const system = () => (IOS ? (/iPad|Macintosh/.test(UA) ? 'آيباد' : 'آيفون') + ((UA.match(/OS (\d+)[_\d]* like/) || [])[1] ? ' iOS ' + UA.match(/OS (\d+)/)[1] : '') : ANDROID ? 'أندرويد ' + ((UA.match(/Android (\d+)/) || [])[1] || '') : /Windows/.test(UA) ? 'ويندوز' : /Mac/.test(UA) ? 'ماك' : /Linux|CrOS/.test(UA) ? 'لينكس' : 'نظام غير معروف').trim();
+// منذ الإصدار 26 يكتب Safari رقم نظام قديما ثابتا، والرقم الصحيح في Version
+const iosV = () => { const v = +(UA.match(/Version\/(\d+)/) || [])[1], o = +(UA.match(/OS (\d+)[_\d]* like/) || [])[1], n = v >= 26 ? v : o; return n ? ' iOS ' + n : ''; };
+const system = () => (IOS ? (/iPad|Macintosh/.test(UA) ? 'آيباد' : 'آيفون') + iosV() : ANDROID ? 'أندرويد ' + ((UA.match(/Android (\d+)/) || [])[1] || '') : /Windows/.test(UA) ? 'ويندوز' : /Mac/.test(UA) ? 'ماك' : /Linux|CrOS/.test(UA) ? 'لينكس' : 'نظام غير معروف').trim();
 const within = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), ms))]);
 const reach = (u) => within(fetch(u, { mode: 'no-cors', cache: 'no-store', credentials: 'omit' }), 9000);
 // كل فحص يعيد [الحالة، النتيجة، ما يفعله التلميذ]. الحالات: ok سليم، warn يعمل مع نقص، bad معطل
@@ -119,9 +121,10 @@ const CHECKS = [
   }, 'المتصفح يمنع الحفظ. اخرج من وضع التصفح الخفي ثم أعد الفحص.'],
   ['القراءة دون إنترنت', async () => {
     if (!('serviceWorker' in navigator)) return ['bad', 'غير مدعومة', 'استعمل Chrome أو Edge أو Safari محدَّثًا.'];
-    await within(navigator.serviceWorker.ready, 12000);
+    const soon = ['warn', 'يكتمل الحفظ الآن', 'أبق المنصة مفتوحة دقيقة وأنت متصل، ثم أعد الفحص.'];
+    try { await within(navigator.serviceWorker.ready, 12000); } catch (e) { const g = await navigator.serviceWorker.getRegistration(); if (g && (g.installing || g.waiting)) return soon; throw e; }
     const has = await Promise.all(['app.js', 'vendor/katex/katex.min.js', 'vendor/firebase/firebase-firestore.js'].map((u) => caches.match(new URL(u, location.href).href)));
-    return has.every(Boolean) ? ['ok', 'جاهزة'] : ['warn', 'لم يكتمل الحفظ', 'أبق المنصة مفتوحة دقيقة وأنت متصل، ثم أعد الفحص.'];
+    return has.every(Boolean) ? ['ok', 'جاهزة'] : soon;
   }, 'حدّث المتصفح، ثم أعد الفحص.'],
   ['عرض المعادلات', async () => { await document.fonts.ready; if (!window.katex) throw 0; const h = window.katex.renderToString('\\int_0^1 e^{x}\\,dx=e-1'); return ['ok', `<span dir="ltr">${h}</span>`, '', 'تعمل']; }, 'أعد تحميل الصفحة وأنت متصل.'],
   ['الإشعارات', async () => (!('Notification' in window) ? ['warn', 'غير متاحة هنا', IOS ? 'على الآيفون تعمل بعد تثبيت التطبيق.' : 'ثبّت التطبيق أو حدّث المتصفح.'] : Notification.permission === 'granted' ? ['ok', 'مفعّلة'] : Notification.permission === 'denied' ? ['warn', 'ممنوعة', 'اسمح بها من إعدادات المتصفح لهذا الموقع.'] : ['warn', 'غير مفعّلة بعد', 'فعّلها من زر «فعّل التذكير» في برنامجك.'])]
