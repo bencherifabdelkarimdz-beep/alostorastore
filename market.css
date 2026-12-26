@@ -90,3 +90,17 @@ footer{border-top:1px solid var(--line);padding:22px 0 36px;color:var(--mute);fo
 .cmp tr:last-child td{border-bottom:0}
 .tbl{overflow-x:auto}
 .salam{margin:0 0 14px;padding:10px 16px;border-inline-start:4px solid var(--gold);background:var(--soft);border-radius:10px;font-weight:700;font-size:20px;line-height:1.7;width:fit-content}.salam b{display:block;color:var(--gold)}
+/* ---- معاينة واجهة البرنامج (توضيح مبني بـ CSS) ---- */
+.uiprev{display:flex;flex-direction:column;align-items:center;gap:8px}
+.uiwin{width:100%;max-width:360px;background:#0f1a22;border:1px solid #203240;border-radius:16px;overflow:hidden;box-shadow:0 18px 44px rgba(0,0,0,.28);direction:rtl}
+.uibar{display:flex;align-items:center;gap:7px;padding:10px 14px;background:#13222c;border-bottom:1px solid #203240;color:#cfe3f0;font-size:13.5px;font-weight:600}
+.uibar .dot{width:10px;height:10px;border-radius:50%;flex:none}.uibar .r{background:#ef5f5f}.uibar .y{background:#e9b949}.uibar .g{background:#49c17a}.uibar b{margin-inline-start:auto;font-weight:600}
+.uibody{padding:16px 16px 18px;background:radial-gradient(120% 90% at 50% 0,#14232e,#0f1a22)}
+.uinum{display:flex;align-items:center;justify-content:center;gap:10px;background:#0b141a;border:1px solid #223542;border-radius:12px;padding:12px;color:#eaf4fb;font-family:var(--display);font-size:30px;letter-spacing:2px;direction:ltr}
+.uinum .op{font-family:var(--body);font-size:13px;font-weight:700;color:#0b141a;background:#e9b949;border-radius:999px;padding:3px 10px;letter-spacing:0}
+.uiamt{text-align:center;color:#9fd8b6;font-size:15px;margin:10px 0 12px}.uiamt b{color:#eaf4fb;font-size:20px;font-family:var(--display)}
+.uikeys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.uikeys button{all:unset;text-align:center;background:#16262f;border:1px solid #223542;border-radius:10px;padding:12px 0;color:#eaf4fb;font-size:19px;font-weight:600;cursor:default}
+.uikeys .ok{background:#1f6f4a;border-color:#1f6f4a;color:#fff}
+.uicap{margin:0;color:var(--mute);font-size:13px}
+@media(max-width:760px){.uiwin{max-width:320px;margin:0 auto}}
