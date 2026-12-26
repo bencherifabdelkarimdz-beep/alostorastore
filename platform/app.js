@@ -55,6 +55,7 @@ const getUnlocked = () => { try { return new Set(JSON.parse(localStorage.getItem
 /* شعار الأستاذ قبل كل تمرين (ليس علامة مائية)؛ وإن لم توجد عناوين تمارين فثلاث مرات في الوسط */
 const IC = {
   lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  open: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.6-2"/>',
   key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.3-9.3M17 6l3 3M14 9l2 2"/>',
   file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
   check: '<path d="m5 12 5 5 9-10"/>',
@@ -134,7 +135,7 @@ if ('serviceWorker' in navigator) { // قد ينتهي تحميل الصفحة �
 const header = (right) => `<header class="top"><div class="wrap">
   <a class="brand" href="#/"><img class="logo-badge logo-wide" src="logo-h.png" alt="Alostoramath — الأستاذ بن شريف عبد الكريم" height="58"><span class="brandtxt"><b>منصة الأسطورة</b></span></a>
   <span class="sp"></span>${right || ''}</div></header>`;
-const NAV = [['#/', 'home', 'برنامجي'], ['#/all', 'search', 'كل المواضيع'], ['#/homework', 'inbox', 'واجباتي'], ['#/services', 'chat', 'الخدمات']];
+const NAV = [['#/', 'home', 'برنامجي'], ['#/all', 'search', 'كل المواضيع'], ['#/mine', 'open', 'المفتوحة لي'], ['#/homework', 'inbox', 'واجباتي'], ['#/services', 'chat', 'الخدمات']];
 const navOn = (h) => { const r = location.hash || '#/'; return h === '#/' ? /^#\/(unit\/.*)?$/.test(r) : r.startsWith(h); };
 const navLinks = (n) => NAV.map(([h, i, t]) => `<a href="${h}" ${navOn(h) ? 'aria-current="page"' : ''}>${ic(i, n)}<span>${t}</span>${h === '#/homework' && hwTodo().length ? `<b class="nb">${hwTodo().length}</b>` : ''}</a>`).join('');
 const topNav = () => `<nav class="topnav" aria-label="أقسام المنصة">${navLinks(18)}</nav><button class="btn sm" id="inst" data-act="install" ${canPrompt() ? '' : 'hidden'}>ثبّت التطبيق</button>`;
@@ -168,11 +169,12 @@ function watchNotes() {
     const fresh = ns.filter((n) => !n.read && !told.has(n.id));
     fresh.forEach((n) => { told.add(n.id); toast(n.text, isHw(n) ? 'ok' : ''); if (!isHw(n)) backend.markRead(n.id).catch(() => {}); });
     if (S.topics) saveOffline(uid, S);
-    // وصل واجب والمنصة مفتوحة: نعيد قراءة المواضيع لأن الواجب قد يفتح موضوعًا جديدًا
-    if (S.topics && ns.some((n) => !before.has(n.id) && ((isHw(n) && !S.topics.some((t) => t.id === n.topicId && !t.locked)) || (!n.read && /^📖/.test(n.text))))) {
+    // وصل واجب أو قبول أو فتح والمنصة مفتوحة: نعيد قراءة المواضيع كي لا تبقى مقفلة أمام التلميذ حتى يعيد فتح المنصة
+    const at = /^#\/topic\/(.+)$/.exec(location.hash), shut = () => !!at && (S.topics || []).some((t) => t.id === decodeURIComponent(at[1]) && t.locked), was = shut();
+    if (S.topics && ns.some((n) => !before.has(n.id) && (isHw(n) ? !S.topics.some((t) => t.id === n.topicId && !t.locked) : !n.read))) {
       try { const pr = await backend.getProfile(uid), tp = await backend.listTopicsForStudent(pr); S.profile = pr; S.topics = tp; saveOffline(uid, S); } catch (e) { /* عند الزيارة التالية */ }
     }
-    if (/^#\/(homework)?$/.test(location.hash || '#/') && !typing()) render();
+    if ((/^#\/(homework|mine)?$/.test(location.hash || '#/') || (was && !shut())) && !typing()) render();
   });
 }
 const quick = (p, t = 9000) => Promise.race([p, new Promise((_, no) => setTimeout(() => no({ code: 'unavailable' }), t))]);
@@ -235,6 +237,7 @@ async function render() {
   // صفحة جديدة تبدأ من أعلاها، والعودة إلى البرنامج ترجع إلى حيث كان التلميذ
   if (S.route !== h) { S.route = h; setTimeout(() => window.scrollTo(0, h === '#/' ? S.homeY : 0), 0); }
   if (h === '#/all') return viewAll();
+  if (h === '#/mine') return viewMine();
   const um = h.match(/^#\/unit\/(\w+)\/(\w+)$/);
   if (um) return viewUnit(um[1], um[2]);
   if (h === '#/services') return viewServices();
@@ -369,7 +372,7 @@ function viewComplete() {
 const hasCourse = (p) => (p.courses || []).length > 0;
 function courseBanner(p) {
   const own = (p.courses || []).filter((c) => COURSES[c]), rest = Object.keys(COURSES).filter((c) => !own.includes(c));
-  const ok = own.length ? `<div class="promo" style="border-color:var(--green)"><div><b>${ic('check')} دوراتك المفتوحة</b><span>${own.map((c) => esc(COURSES[c])).join(' · ')} — مواضيعها الحصرية تظهر في القائمة أدناه.</span></div></div>` : '';
+  const ok = own.length ? `<div class="promo" style="border-color:var(--green)"><div><b>${ic('check')} دوراتك المفتوحة</b><span>${own.map((c) => esc(COURSES[c])).join(' · ')}</span></div><a class="btn" style="margin:0" href="#/mine">شاهد مواضيعها</a></div>` : '';
   if (!rest.length) return ok;
   return ok + `<div class="promo"><div><b>${ic('lock')} دورات حصرية</b><span>${rest.map((c) => esc(COURSES[c])).join(' · ')}. اطلب الفتح من الأستاذ، أو ادعُه ليفتحها بحضورك.</span></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" style="width:auto;margin:0" data-act="reqcourse">اطلب الفتح من الأستاذ</button></div></div>`;
@@ -533,6 +536,7 @@ function viewDash() {
    ${hwBanner()}
    ${subBanner(p)}
    ${notesBox()}
+   ${mineBox(done, fav)}
    ${lastT ? `<a class="continue" href="#/topic/${encodeURIComponent(lastT.id)}"><span>تابع من حيث توقفت</span><b>${esc(lastT.title)}</b></a>` : ''}
    ${planHtml()}
    ${fresh.length ? `<section class="fresh"><h2>آخر ما أُضيف</h2><div class="grid">${fresh.map((t) => card(t, done, fav)).join('')}</div></section>` : ''}
@@ -583,6 +587,36 @@ function viewUnit(term, k) {
   acts({ logout: doLogout, install: doInstall, utab: (el) => { S.utab[id] = el.dataset.k; viewUnit(term, k); const b = root.querySelector('.utabs .on'); if (b) b.focus(); } });
 }
 
+/* ---------- المواضيع المفتوحة لك: كل ما يستطيع التلميذ فتحه الآن، مجموعا في مكان واحد ---------- */
+// ما فتحه الأستاذ لهذا التلميذ أولا، ثم المفتوح لكل المقبولين
+function mineGroups() {
+  const open = (S.topics || []).filter((t) => !t.locked), own = (S.profile.courses || []).filter((c) => COURSES[c]), of = (c) => open.filter((t) => t.access === 'course' && (t.course || 'functions') === c);
+  return [
+    { h: 'حصريات الأسطورة', L: open.filter(pubVip) },
+    ...own.map((c) => ({ h: COURSES[c], L: of(c), none: 'هذه الدورة مفتوحة لك، ولم يُنشر فيها موضوع لشعبتك بعد.' })),
+    { h: 'واجبات خاصة بك', L: open.filter((t) => t.private) },
+    { h: 'مفتوحة لكل تلميذ مقبول', L: open.filter((t) => t.access !== 'vip' && t.access !== 'course') }
+  ].filter((g) => g.L.length || g.none);
+}
+const mineNone = () => `<div class="empty">حسابك مقبول، ولم يفتح لك الأستاذ أي موضوع بعد. ستجد هنا كل موضوع يفتحه لك.${lockedVip().length ? '<br><button class="btn pri" style="width:auto" data-act="reqvip">اطلب فتح الحصريات</button>' : ''}</div>`;
+function mineBox(done, fav) {
+  if (!S.topics) return '';
+  const L = mineGroups().flatMap((g) => g.L);
+  return `<section class="mine" aria-labelledby="mine-h"><div class="mineh"><h2 id="mine-h">${ic('open', 22)} المواضيع المفتوحة لك${L.length ? ` <b class="minen">${L.length}</b>` : ''}</h2>${L.length ? '<a class="btn sm" href="#/mine">اعرضها كلها</a>' : ''}</div>
+   ${L.length ? `<div class="grid">${L.slice(0, 3).map((t) => card(t, done, fav)).join('')}</div>` : mineNone()}</section>`;
+}
+function viewMine() {
+  if (!S.topics) return viewDash();
+  const G = mineGroups(), n = G.reduce((s, g) => s + g.L.length, 0), done = getDone(), fav = getFav();
+  root.innerHTML = `${top()}
+  <main class="wrap mine"><div class="vh"><h1>المواضيع المفتوحة لك</h1><p class="meta">${n ? `هذه المواضيع التي قُبلت لمعاينتها (${n}). اضغط أي عنوان لفتحه.` : ''}</p></div>
+   ${sub(S.profile).active ? '' : subBanner(S.profile)}
+   ${n ? '' : mineNone()}
+   ${G.map((g) => `<section><h2>${esc(g.h)}</h2>${g.L.length ? `<div class="grid">${g.L.map((t) => card(t, done, fav)).join('')}</div>` : `<p class="meta">${g.none}</p>`}</section>`).join('')}
+   ${n && lockedVip().length ? vipBanner() : ''}</main>${footer()}`;
+  acts({ logout: doLogout, install: doInstall, reqvip: reqVip });
+}
+
 /* ---------- كل المواضيع: بحث وتصفية ---------- */
 function viewAll() {
   const all = S.topics || [], kinds = ['all', 'fav', ...Object.keys(KINDS).filter((k) => all.some((t) => t.kind === k))];
@@ -611,7 +645,8 @@ function notesBox() {
   const L = (S.notes || []).filter((n) => !isHw(n)).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 5);
   if (!L.length) return '';
   return `<div class="notesbox"><div class="nbh"><b>🔔 إشعاراتك</b><span class="meta">آخر ما تم قبوله وفتحه لك</span></div>
-   ${L.map((n) => `<div class="noteItem"><span class="nok">✓</span><div class="grow"><span>${esc(n.text)}</span><small class="meta">${fmtDate(n.createdAt)}</small></div></div>`).join('')}</div>`;
+   ${L.map((n) => `<div class="noteItem"><span class="nok">✓</span><div class="grow"><span>${esc(n.text)}</span><small class="meta">${fmtDate(n.createdAt)}</small></div></div>`).join('')}
+   <a class="btn sm" href="#/mine">شاهد المواضيع المفتوحة لك</a></div>`;
 }
 
 /* ---------- واجباتي المنزلية ---------- */

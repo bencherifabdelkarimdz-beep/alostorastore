@@ -84,7 +84,7 @@ function bindOpen(list) {
     const us = (await backend.listUsers()).filter((u) => u.status === 'approved');
     if (!confirm(`سيُفتح هذا الموضوع وحده لـ ${us.length} تلميذًا مقبولًا. متابعة؟`)) return;
     page('⏳', 'جارٍ الفتح', '');
-    for (const u of us) await backend.setVipTopics(u.uid, ids);
+    for (const u of us) { await backend.setVipTopics(u.uid, ids); await backend.notify(u.uid, 'فتح لك الأستاذ موضوعًا جديدًا 🎉 تجده في «المفتوحة لي».').catch(() => {}); }
     page('🔓', `فُتح الموضوع لـ ${us.length} تلميذًا`, `${links}<p class="help">من تقبله لاحقًا تفتحه له من لوحة المشرف.</p>`);
   }));
 }
