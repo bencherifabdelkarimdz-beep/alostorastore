@@ -135,7 +135,7 @@ if ('serviceWorker' in navigator) { // قد ينتهي تحميل الصفحة �
 const header = (right) => `<header class="top"><div class="wrap">
   <a class="brand" href="#/"><img class="logo-badge logo-wide" src="logo-h.png" alt="Alostoramath — الأستاذ بن شريف عبد الكريم" height="58"><span class="brandtxt"><b>منصة الأسطورة</b></span></a>
   <span class="sp"></span>${right || ''}</div></header>`;
-const NAV = [['#/', 'home', 'برنامجي'], ['#/all', 'search', 'كل المواضيع'], ['#/mine', 'open', 'المفتوحة لي'], ['#/homework', 'inbox', 'واجباتي'], ['#/services', 'chat', 'الخدمات']];
+const NAV = [['#/', 'home', 'برنامجي'], ['#/mine', 'open', 'حصرياتي'], ['#/all', 'search', 'كل المواضيع'], ['#/homework', 'inbox', 'واجباتي'], ['#/services', 'chat', 'الخدمات']];
 const navOn = (h) => { const r = location.hash || '#/'; return h === '#/' ? /^#\/(unit\/.*)?$/.test(r) : r.startsWith(h); };
 const navLinks = (n) => NAV.map(([h, i, t]) => `<a href="${h}" ${navOn(h) ? 'aria-current="page"' : ''}>${ic(i, n)}<span>${t}</span>${h === '#/homework' && hwTodo().length ? `<b class="nb">${hwTodo().length}</b>` : ''}</a>`).join('');
 const topNav = () => `<nav class="topnav" aria-label="أقسام المنصة">${navLinks(18)}</nav><button class="btn sm" id="inst" data-act="install" ${canPrompt() ? '' : 'hidden'}>ثبّت التطبيق</button>`;
@@ -159,7 +159,7 @@ const hwReqs = (n) => S.reqs.filter((r) => r.type === HW + n.id);
 const hwTodo = () => S.notes.filter((n) => isHw(n) && !hwReqs(n).length);
 const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
 const told = new Set();
-let stopNotes = null;
+let stopNotes = null, stopWait = null;
 function watchNotes() {
   const uid = S.user.uid;
   stopNotes = backend.watchNotifications(uid, async (ns) => {
@@ -187,6 +187,7 @@ async function goOffline() {
 }
 async function boot(u) {
   if (stopNotes) { stopNotes(); stopNotes = null; }
+  if (stopWait) { stopWait(); stopWait = null; }
   Object.assign(S, { user: u, profile: null, topics: null, notes: [], reqs: [], offline: false, noNet: '' });
   if (u) {
     try {
@@ -331,14 +332,24 @@ function viewAuth() {
   });
 }
 
+// من ينتظر القبول تُفتح له المنصة وحدها عند وصول إشعار القبول
+function waitAccept() {
+  if (stopWait || S.offline) return;
+  const uid = S.user.uid;
+  stopWait = backend.watchNotifications(uid, async (ns) => {
+    if (!ns.length) return;
+    try { const p = await backend.getProfile(uid); if (S.user && S.user.uid === uid && p && p.status === 'approved') boot(S.user); } catch (e) { /* زر «تحقّق من القبول» */ }
+  });
+}
 /* بعد التسجيل: تهنئة باسم المسجَّل، ثم ما ينتظره */
 function viewWelcome() {
   root.innerHTML = `${demoBar()}${header(logoutBtn)}
   <main class="wrap"><section class="welcome"><img class="logo-badge" src="logo-h.png" alt="الأستاذ بن شريف عبد الكريم">
    <p class="w1">تهانينا</p><h1>${esc(S.profile.name)}</h1><p class="w2">مرحبًا بك مع أشبال الأسطورة</p>
-   <div class="w3"><b>طلبك وصل، وهو الآن عند الأستاذ</b><span>عندما يقبله تفتح لك دروس وتمارين ${esc(STREAMS[S.profile.stream] || 'شعبتك')}، ${LEVELS[S.profile.level] || ''}. أعد زيارة هذه الصفحة لاحقًا.</span></div>
+   <div class="w3"><b>طلبك وصل، وهو الآن عند الأستاذ</b><span>عندما يقبله تفتح لك دروس وتمارين ${esc(STREAMS[S.profile.stream] || 'شعبتك')}، ${LEVELS[S.profile.level] || ''}. تُفتح المنصة هنا وحدها عند قبوله.</span></div>
    <button class="btn pri" data-act="refresh">تحقّق من القبول</button></section></main>${footer()}`;
   acts({ logout: doLogout, refresh: window.__on });
+  waitAccept();
 }
 
 function viewState(icon, title, text) {
@@ -369,14 +380,6 @@ function viewComplete() {
 }
 
 /* ---------- دورة الدوال الحصرية ---------- */
-const hasCourse = (p) => (p.courses || []).length > 0;
-function courseBanner(p) {
-  const own = (p.courses || []).filter((c) => COURSES[c]), rest = Object.keys(COURSES).filter((c) => !own.includes(c));
-  const ok = own.length ? `<div class="promo" style="border-color:var(--green)"><div><b>${ic('check')} دوراتك المفتوحة</b><span>${own.map((c) => esc(COURSES[c])).join(' · ')}</span></div><a class="btn" style="margin:0" href="#/mine">شاهد مواضيعها</a></div>` : '';
-  if (!rest.length) return ok;
-  return ok + `<div class="promo"><div><b>${ic('lock')} دورات حصرية</b><span>${rest.map((c) => esc(COURSES[c])).join(' · ')}. اطلب الفتح من الأستاذ، أو ادعُه ليفتحها بحضورك.</span></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" style="width:auto;margin:0" data-act="reqcourse">اطلب الفتح من الأستاذ</button></div></div>`;
-}
 const lockedVip = () => (S.topics || []).filter((t) => t.access === 'vip' && t.locked);
 const pubVip = (t) => t.access === 'vip' && !t.private;
 function vipBanner() {
@@ -424,10 +427,6 @@ function pdfDialog(t) {
   });
 }
 // الفتح لا يتم على جهاز التلميذ. التلميذ يرسل طلبًا، والأستاذ يفتح من لوحته بحسابه.
-async function reqCourse() {
-  try { await sendReq({ uid: S.user.uid, name: S.profile.name, email: S.user.email, phone: S.profile.phone || '', type: 'course', message: 'أرجو فتح دورة الدوال الحصرية لحسابي' }); toast('✅ تم إرسال طلبك بنجاح — بعد قبوله من الأستاذ سيصلك إشعار ويُفتح لك الموضوع', 'ok'); }
-  catch (e) { toast(arErr(e), 'err'); }
-}
 async function reqVip() {
   try { await sendReq({ uid: S.user.uid, name: S.profile.name, email: S.user.email, phone: S.profile.phone || '', type: 'vip', message: 'أرجو فتح المواضيع الحصرية لحسابي' }); toast('✅ تم إرسال طلبك بنجاح — بعد قبوله من الأستاذ سيصلك إشعار ويُفتح لك الموضوع', 'ok'); }
   catch (e) { toast(arErr(e), 'err'); }
@@ -523,31 +522,32 @@ function viewDash() {
   const p = S.profile, done = getDone(), all = S.topics || [];
   const nDone = all.filter((t) => done.has(t.id)).length, pct = all.length ? Math.round((nDone / all.length) * 100) : 0;
   const st = touchStreak(), xp = st.xp || 0, fav = getFav(), lastId = localStorage.getItem('alostora_last_' + S.user.uid);
-  const lastT = all.find((t) => t.id === lastId), fresh = all.filter((t) => t.createdAt && !done.has(t.id) && t.id !== lastId).slice(0, 3);
+  const lastT = all.find((t) => t.id === lastId);
   root.innerHTML = `${top()}
   <main class="wrap">
    <section class="greet">
      <div class="ring" style="--p:${pct}"><span>${pct}%</span></div>
      <div><h2>السلام عليكم، هنيئًا لك أول خطوات النجاح</h2><p class="bism">بسم الله بدأنا ....</p>
        <p><b>${esc(p.name)}</b> <span class="chip gold">${LEVELS[p.level] || ''}</span> <span class="chip gold">${STREAMS[p.stream] || ''}</span></p>
-       <div class="gstats"><span class="chip">🔥 ${st.streak || 1} يوم متتالٍ</span><span class="chip">⭐ ${xp} نقطة</span><span class="chip">🏅 المستوى ${Math.floor(xp / 100) + 1}</span></div>
        <p>${S.topics ? `أنجزتَ ${nDone} من ${all.length} موضوعًا` : 'جارٍ تحميل مواضيعك…'}</p></div>
    </section>
-   ${hwBanner()}
-   ${subBanner(p)}
+   ${sub(p).active ? '' : subBanner(p)}
+   ${latestBox()}
    ${notesBox()}
+   ${hwBanner()}
    ${mineBox(done, fav)}
    ${lastT ? `<a class="continue" href="#/topic/${encodeURIComponent(lastT.id)}"><span>تابع من حيث توقفت</span><b>${esc(lastT.title)}</b></a>` : ''}
    ${planHtml()}
-   ${fresh.length ? `<section class="fresh"><h2>آخر ما أُضيف</h2><div class="grid">${fresh.map((t) => card(t, done, fav)).join('')}</div></section>` : ''}
-   ${vipBanner()}
-   ${courseBanner(p)}
-   ${honorBoard()}${disciplineBlock()}
+   ${sub(p).active ? subBanner(p) : ''}
+   ${lockedVip().length ? vipBanner() : ''}
    ${installCard()}
-   <div class="promo"><div><b>خدمات خاصة بتلاميذ الأستاذ</b><span>حصة خاصة عن بُعد · نسخة من المؤلفات · خطة عمل لوحدة الدوال</span></div><a class="btn pri" style="width:auto;margin:0" href="#/services">اطلب الآن</a></div>
+   <details class="more" ${S.more ? 'open' : ''}><summary>نقاطك وتذكير المراجعة</summary>
+    <div class="gstats"><span class="chip">🔥 ${st.streak || 1} يوم متتالٍ</span><span class="chip">⭐ ${xp} نقطة</span><span class="chip">🏅 المستوى ${Math.floor(xp / 100) + 1}</span></div>${disciplineBlock()}</details>
+   ${honorBoard()}
   </main>${footer()}`;
   armReminders();
-  acts({ remind: toggleRemind, reqvip: reqVip, reqcourse: reqCourse, logout: doLogout, install: doInstall });
+  root.querySelector('.more').addEventListener('toggle', (e) => { S.more = e.target.open; });
+  acts({ remind: toggleRemind, reqvip: reqVip, logout: doLogout, install: doInstall });
   wirePlan();
 }
 function wirePlan() {
@@ -588,31 +588,37 @@ function viewUnit(term, k) {
 }
 
 /* ---------- المواضيع المفتوحة لك: كل ما يستطيع التلميذ فتحه الآن، مجموعا في مكان واحد ---------- */
+const MINE = 'مواضيعك الحصرية الخاصة بك';
 // ما فتحه الأستاذ لهذا التلميذ أولا، ثم المفتوح لكل المقبولين
 function mineGroups() {
   const open = (S.topics || []).filter((t) => !t.locked), own = (S.profile.courses || []).filter((c) => COURSES[c]), of = (c) => open.filter((t) => t.access === 'course' && (t.course || 'functions') === c);
   return [
     { h: 'حصريات الأسطورة', L: open.filter(pubVip) },
-    ...own.map((c) => ({ h: COURSES[c], L: of(c), none: 'هذه الدورة مفتوحة لك، ولم يُنشر فيها موضوع لشعبتك بعد.' })),
+    ...own.map((c) => ({ h: COURSES[c], L: of(c) })),
     { h: 'واجبات خاصة بك', L: open.filter((t) => t.private) },
     { h: 'مفتوحة لكل تلميذ مقبول', L: open.filter((t) => t.access !== 'vip' && t.access !== 'course') }
-  ].filter((g) => g.L.length || g.none);
+  ].filter((g) => g.L.length);
 }
-const mineNone = () => `<div class="empty">حسابك مقبول، ولم يفتح لك الأستاذ أي موضوع بعد. ستجد هنا كل موضوع يفتحه لك.${lockedVip().length ? '<br><button class="btn pri" style="width:auto" data-act="reqvip">اطلب فتح الحصريات</button>' : ''}</div>`;
+const mineNone = () => `<div class="empty">حسابك مقبول، ولم يفتح لك الأستاذ أي موضوع حصري بعد. ستجد هنا كل موضوع يفتحه لك.${lockedVip().length ? '<br><button class="btn pri" style="width:auto" data-act="reqvip">اطلب فتح الحصريات</button>' : ''}</div>`;
+// آخر موضوع نُشر، في مقدمة الصفحة
+function latestBox() {
+  const at = (t) => t.stampAt || t.createdAt || 0, t = (S.topics || []).filter((x) => !x.locked && !x.private && at(x)).sort((a, b) => at(b) - at(a))[0];
+  return t ? `<a class="latest" href="#/topic/${encodeURIComponent(t.id)}"><span class="lt">آخر موضوع منشور <small>${fmtDate(at(t))}</small></span><b>${esc(t.title)}</b><span class="btn pri">افتح الموضوع</span></a>` : '';
+}
 function mineBox(done, fav) {
   if (!S.topics) return '';
-  const L = mineGroups().flatMap((g) => g.L);
-  return `<section class="mine" aria-labelledby="mine-h"><div class="mineh"><h2 id="mine-h">${ic('open', 22)} المواضيع المفتوحة لك${L.length ? ` <b class="minen">${L.length}</b>` : ''}</h2>${L.length ? '<a class="btn sm" href="#/mine">اعرضها كلها</a>' : ''}</div>
-   ${L.length ? `<div class="grid">${L.slice(0, 3).map((t) => card(t, done, fav)).join('')}</div>` : mineNone()}</section>`;
+  const L = mineGroups().flatMap((g) => g.L).filter((t) => t.access === 'vip' || t.access === 'course');
+  return `<section class="mine" aria-labelledby="mine-h"><div class="mineh"><h2 id="mine-h">${MINE}${L.length ? ` <b class="minen">${L.length}</b>` : ''}</h2></div>
+   ${L.length ? `<div class="grid">${L.slice(0, 3).map((t) => card(t, done, fav)).join('')}</div>${L.length > 3 ? `<a class="btn" href="#/mine">اعرضها كلها (${L.length})</a>` : ''}` : mineNone()}</section>`;
 }
 function viewMine() {
   if (!S.topics) return viewDash();
   const G = mineGroups(), n = G.reduce((s, g) => s + g.L.length, 0), done = getDone(), fav = getFav();
   root.innerHTML = `${top()}
-  <main class="wrap mine"><div class="vh"><h1>المواضيع المفتوحة لك</h1><p class="meta">${n ? `هذه المواضيع التي قُبلت لمعاينتها (${n}). اضغط أي عنوان لفتحه.` : ''}</p></div>
+  <main class="wrap mine"><div class="vh"><h1>${MINE}</h1><p class="meta">${n ? 'اضغط أي موضوع لفتحه.' : ''}</p></div>
    ${sub(S.profile).active ? '' : subBanner(S.profile)}
    ${n ? '' : mineNone()}
-   ${G.map((g) => `<section><h2>${esc(g.h)}</h2>${g.L.length ? `<div class="grid">${g.L.map((t) => card(t, done, fav)).join('')}</div>` : `<p class="meta">${g.none}</p>`}</section>`).join('')}
+   ${G.map((g) => `<section><h2>${esc(g.h)}</h2><div class="grid">${g.L.map((t) => card(t, done, fav)).join('')}</div></section>`).join('')}
    ${n && lockedVip().length ? vipBanner() : ''}</main>${footer()}`;
   acts({ logout: doLogout, install: doInstall, reqvip: reqVip });
 }
@@ -642,11 +648,11 @@ function viewAll() {
 
 /* ---------- خانة إشعارات التلميذ: ما الذي تم قبوله/فتحه ---------- */
 function notesBox() {
-  const L = (S.notes || []).filter((n) => !isHw(n)).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 5);
+  const L = (S.notes || []).filter((n) => !isHw(n)).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 6);
   if (!L.length) return '';
-  return `<div class="notesbox"><div class="nbh"><b>🔔 إشعاراتك</b><span class="meta">آخر ما تم قبوله وفتحه لك</span></div>
-   ${L.map((n) => `<div class="noteItem"><span class="nok">✓</span><div class="grow"><span>${esc(n.text)}</span><small class="meta">${fmtDate(n.createdAt)}</small></div></div>`).join('')}
-   <a class="btn sm" href="#/mine">شاهد المواضيع المفتوحة لك</a></div>`;
+  const row = (n) => `<${n.topicId ? `a href="#/topic/${encodeURIComponent(n.topicId)}"` : 'div'} class="noteItem"><span class="nok">✓</span><div class="grow"><span>${esc(n.text)}</span><small class="meta">${fmtDate(n.createdAt)}</small></div></${n.topicId ? 'a' : 'div'}>`;
+  return `<div class="notesbox"><div class="nbh"><b>🔔 إشعاراتك</b></div>${row(L[0])}
+   ${L.length > 1 ? `<details><summary>إشعارات سابقة (${L.length - 1})</summary>${L.slice(1).map(row).join('')}</details>` : ''}</div>`;
 }
 
 /* ---------- واجباتي المنزلية ---------- */
