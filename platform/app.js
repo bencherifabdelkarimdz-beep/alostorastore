@@ -433,6 +433,22 @@ async function reqVip() {
 }
 
 
+// التعرّف التلقائي على وحدة الموضوع من عنوانه (لتنظيم المواضيع الحالية بلا عمل يدوي)
+const guessUnit = (s) => {
+  s = s || '';
+  if (/الأسية\s*واللوغا|اللوغا[^ ]*\s*والأسية|أسية ولوغ/.test(s)) return UNIT_NAMES.explog;
+  if (/لوغاريتم|اللوغاريتمي|نيبير|\bln\b/i.test(s)) return UNIT_NAMES.log;
+  if (/أسّية|أسية|الأسّية|دالة أسّ?ية|exp/i.test(s)) return UNIT_NAMES.exp;
+  if (/المركبة|الأعداد العقدية|عقدي|complex/i.test(s)) return UNIT_NAMES.complex;
+  if (/الحساب التكاملي|التكامل|تكاملي|الدوال الأصلية|الأصلية/.test(s)) return UNIT_NAMES.primint;
+  if (/متتالي/.test(s)) return UNIT_NAMES.seq;
+  if (/احتمال|الاحتمالات/.test(s)) return UNIT_NAMES.proba;
+  if (/الإحصاء|إحصاء|التعديل الخطي|السحب/.test(s)) return UNIT_NAMES.stat;
+  if (/الهندسة في الفضاء|الهندسة الفضائية|في الفضاء|المستوي|الأشعة|جداء سلّمي|جداء سلمي/.test(s)) return UNIT_NAMES.space;
+  if (/تفاضلية|معادلة تفاضلية/.test(s)) return UNIT_NAMES.diff;
+  if (/النهايات|الاستمرار|الاشتقاق|اشتقاق|دراسة دالة|دراسة الدوال|تغيّرات|تغيرات دالة/.test(s)) return UNIT_NAMES.deriv;
+  return '';
+};
 const sectionOf = (t) => {
   if (t.private) return '📬 واجباتي المنزلية';
   if (t.unit && UNIT_NAMES[t.unit]) return UNIT_NAMES[t.unit];
@@ -440,8 +456,9 @@ const sectionOf = (t) => {
   if (t.stream === 'mt') return '🎯 خاص بشعبتي الرياضيات والتقني رياضي';
   const s = t.title || '';
   if (t.stream === 'maths' && /الوسيطية/.test(s)) return '🎯 الدوال الوسيطية — خاص بشعبة الرياضيات';
-  if (/السلسلة 0|دوال لا بدّ منها|الأسية واللوغاريتمية/.test(s)) return 'الدوال الأسية واللوغاريتمية';
-  if (/المتتاليات/.test(s)) return 'المتتاليات';
+  const g = guessUnit(s);
+  if (g) return g;
+  if (/السلسلة 0|دوال لا بدّ منها/.test(s)) return UNIT_NAMES.explog;
   if (/دورة الفصل الأول/.test(s)) return 'دورة الفصل الأول وجميع أفكاره';
   if (/جميع أفكار الفصل الأول/.test(s)) return 'نماذج جميع أفكار الفصل الأول';
   if (t.access === 'course') return COURSES[t.course || 'functions'] || 'دورة حصرية';
