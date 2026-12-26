@@ -1,1 +1,77 @@
-{"name": "منصة الأسطورة BAC", "short_name": "الأسطورة BAC", "start_url": "./", "scope": "./", "display": "standalone", "dir": "rtl", "lang": "ar", "background_color": "#050b12", "theme_color": "#050b12", "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"}, {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}, {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}], "id": "./", "categories": ["education"], "orientation": "portrait", "shortcuts": [{"name": "كل المواضيع", "url": "./#/all", "icons": [{"src": "icon-192.png", "sizes": "192x192"}]}, {"name": "واجباتي", "url": "./#/homework", "icons": [{"src": "icon-192.png", "sizes": "192x192"}]}]}
+{
+ "name": "منصة الأسطورة BAC",
+ "short_name": "الأسطورة BAC",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "dir": "rtl",
+ "lang": "ar",
+ "background_color": "#eef4f0",
+ "theme_color": "#ffffff",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icon-maskable-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ],
+ "id": "./",
+ "categories": [
+  "education"
+ ],
+ "shortcuts": [
+  {
+   "name": "كل المواضيع",
+   "url": "./#/all",
+   "icons": [
+    {
+     "src": "icon-192.png",
+     "sizes": "192x192"
+    }
+   ]
+  },
+  {
+   "name": "واجباتي",
+   "url": "./#/homework",
+   "icons": [
+    {
+     "src": "icon-192.png",
+     "sizes": "192x192"
+    }
+   ]
+  }
+ ],
+ "description": "مواضيع بكالوريا رياضيات بحلولها المفصلة حسب الشعبة والفصل، من الأستاذ بن شريف عبد الكريم.",
+ "launch_handler": {
+  "client_mode": "navigate-existing"
+ },
+ "screenshots": [
+  {
+   "src": "shot-phone.png",
+   "sizes": "824x1648",
+   "type": "image/png",
+   "form_factor": "narrow",
+   "label": "برنامج السنة على الهاتف"
+  },
+  {
+   "src": "shot-wide.png",
+   "sizes": "1280x800",
+   "type": "image/png",
+   "form_factor": "wide",
+   "label": "برنامج السنة على الحاسوب"
+  }
+ ]
+}

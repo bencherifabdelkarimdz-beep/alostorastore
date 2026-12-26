@@ -45,7 +45,8 @@ async function warm(topics) {
   if (!('serviceWorker' in navigator) || !window.caches) return;
   try {
     await navigator.serviceWorker.ready;
-    const urls = new Set(performance.getEntriesByType('resource').map((r) => r.name).filter((u) => /^https:\/\/(cdn\.jsdelivr\.net|fonts\.(googleapis|gstatic)\.com|www\.gstatic\.com)\//.test(u)));
+    const urls = new Set(performance.getEntriesByType('resource').map((r) => r.name).filter((u) => u.startsWith(new URL('vendor/', location.href).href)));
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); // كي لا يحذف النظام المواضيع المحفوظة عند امتلاء الجهاز
     topics.filter((t) => !t.locked).forEach((t) => { for (const m of ((t.statement || '') + (t.solution || '')).matchAll(/!\[[^\]]*\]\((https:\/\/[^)\s]+)\)/g)) if (m[1].startsWith(location.origin)) urls.add(m[1]); });
     for (const u of urls) if (!(await caches.match(u))) await fetch(u, { mode: 'cors', credentials: 'omit' }).catch(() => {});
   } catch (e) { /* تُحمَّل عند فتح الموضوع */ }
