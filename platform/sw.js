@@ -1,9 +1,10 @@
-const V='alo-v26',L='alo-lib-1';
-const SHELL=['./','index.html','app.css','app.js','core.js','curriculum.js','theme.css','install.js','push.js','badge-96.png','install.css','offline.js','book.js','firebase-config.js','manifest.webmanifest','logo-h.png','globe.js','globe.css','icon-192.png'];
+const V='alo-v27',L='alo-lib-1';
+const SHELL=['./','index.html','app.css','app.js','core.js','curriculum.js','theme.css','look.css','khatm.png','install.js','push.js','badge-96.png','install.css','offline.js','book.js','firebase-config.js','manifest.webmanifest','logo-h.png','globe.js','globe.css','icon-192.png'];
 // المكتبات والخطوط لا تتغير: تُحفظ مرة واحدة ولا يعاد تحميلها مع كل تحديث. عند ترقية مكتبة ارفع رقم L
 const LIBS=['firebase/firebase-app.js','firebase/firebase-auth.js','firebase/firebase-firestore.js','firebase/firebase-messaging.js','katex/katex.min.js','katex/katex.min.css','katex/contrib/auto-render.min.js','cairo/cairo.css',
   ...['arabic','latin'].flatMap(s=>[400,600,800].map(w=>`cairo/cairo-${s}-${w}-normal.woff2`)),
-  ...['AMS-Regular','Caligraphic-Regular','Main-Bold','Main-Italic','Main-Regular','Math-Italic','Size1-Regular','Size2-Regular','Size3-Regular','Size4-Regular'].map(f=>`katex/fonts/KaTeX_${f}.woff2`)].map(u=>'vendor/'+u);
+  ...['AMS-Regular','Caligraphic-Regular','Main-Bold','Main-Italic','Main-Regular','Math-Italic','Size1-Regular','Size2-Regular','Size3-Regular','Size4-Regular'].map(f=>`katex/fonts/KaTeX_${f}.woff2`),
+  ...['reem-kufi-arabic-700','noto-naskh-arabic-arabic-400','noto-naskh-arabic-arabic-700','playpen-sans-arabic-arabic-400','playpen-sans-arabic-arabic-700'].map(f=>`khutut/${f}-normal.woff2`)].map(u=>'vendor/'+u);
 // صفحات الكتب مثلها: لا تتغير، فتُحفظ كل صفحة قرأها التلميذ ولا تُحمَّل مرتين
 const isLib=u=>u.origin===location.origin&&/\/platform\/(vendor|books)\//.test(u.pathname);
 // كل ملف وحده: تعثر ملف واحد لا يمنع حفظ البقية. وreload كي لا تختلط نسختان من ملفات المنصة
@@ -16,7 +17,7 @@ self.addEventListener('install',e=>{
 });
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('alo-')&&x!==V&&x!==L).map(x=>caches.delete(x))).then(d=>d.length)).then(async n=>{await self.clients.claim();if(!n)return;
   // تحديث وصل: صفحات التصفح تُفتح بالنسخة الجديدة فورا بدل انتظار فتح المنصة مرتين. لا نمس لوحة المشرف ولا موضوعا أو واجبا مفتوحا
-  for(const c of await self.clients.matchAll({type:'window'})){const u=new URL(c.url);if(/\/platform\/(index\.html)?$/.test(u.pathname)&&/^(#\/(mine|all|unit\/.*)?)?$/.test(u.hash))c.navigate(c.url).catch(()=>{});}}));});
+  for(const c of await self.clients.matchAll({type:'window'})){const u=new URL(c.url);if(/\/platform\/(index\.html)?$/.test(u.pathname)&&/^(#\/(mine|all|plan|me|unit\/.*)?)?$/.test(u.hash))c.navigate(c.url).catch(()=>{});}}));});
 self.addEventListener('fetch',e=>{
   if(e.request.method!=='GET')return;
   const u=new URL(e.request.url);

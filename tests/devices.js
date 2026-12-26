@@ -21,13 +21,13 @@ const SETS = IOS ? { 'iphone-se': D['iPhone SE'], 'iphone-15': D['iPhone 15'], i
       say(!r.errors.length, name, 'دون أخطاء ' + r.errors.join(' | '));
       const e = [...ext].filter((h) => !/^(firestore|identitytoolkit)\.googleapis\.com$/.test(h)); say(!e.length, name, 'لا طلبات لمواقع خارجية ' + e.join(' '));
       await p.screenshot({ path: path.join(OUT, `${which}-${name}-check.png`) });
-      for (const h of ['', 'install']) { await p.evaluate((x) => { location.hash = '#/' + x; }, h); await p.waitForSelector(h ? '#isteps' : '.urow'); await p.waitForTimeout(400); await p.screenshot({ path: path.join(OUT, `${which}-${name}-${h || 'home'}.png`) }); }
+      for (const h of ['', 'install']) { await p.evaluate((x) => { location.hash = '#/' + x; }, h); await p.waitForSelector(h ? '#isteps' : '.today'); await p.waitForTimeout(400); await p.screenshot({ path: path.join(OUT, `${which}-${name}-${h || 'home'}.png`) }); }
       if (!IOS) { // WebKit في Playwright لا يشغّل Service Worker دون اتصال
-        await p.goto(U); await p.evaluate(() => navigator.serviceWorker.ready); await p.reload(); await p.waitForSelector('.urow');
+        await p.goto(U); await p.evaluate(() => navigator.serviceWorker.ready); await p.reload(); await p.waitForSelector('.today');
         const cdp = await c.newCDPSession(p), er = (await cdp.send('Page.getInstallabilityErrors')).installabilityErrors.filter((x) => x.errorId !== 'in-incognito');
         say(!er.length, name, 'قابلة للتثبيت ' + JSON.stringify(er));
         const mf = await cdp.send('Page.getAppManifest'); say(!mf.errors.length, name, 'ملف التطبيق سليم ' + JSON.stringify(mf.errors));
-        await c.setOffline(true); await p.reload(); await p.waitForSelector('.urow', { timeout: 15000 });
+        await c.setOffline(true); await p.reload(); await p.waitForSelector('.today .tile', { timeout: 15000 }); await p.evaluate(() => { location.hash = '#/plan'; }); await p.waitForSelector('.urow');
         await p.click('.urow:not(.none)'); await p.click('.card'); await p.waitForSelector('.sheet .katex'); 
         say(await p.evaluate(async () => (await Promise.all([document.fonts.load('16px Cairo', 'أ'), document.fonts.load('16px KaTeX_Main', 'x')])).every((l) => l.length && l.every((x) => x.status === 'loaded'))), name, 'تعمل دون إنترنت بخطوطها ومعادلاتها');
       }

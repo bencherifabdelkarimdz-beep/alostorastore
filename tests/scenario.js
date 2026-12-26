@@ -8,18 +8,18 @@
   const step = async (n, f) => { const t = performance.now(); if (FULL) fetch('/log?' + encodeURIComponent(n), { method: 'POST' }).catch(() => {}); try { await f(); await sleep(250); const w = document.documentElement.scrollWidth; if (w > innerWidth + 1) throw new Error(`عرض زائد ${w} > ${innerWidth}`); out.steps.push([true, n, Math.round(performance.now() - t)]); } catch (e) { out.steps.push([false, n, e.message]); } };
   const go = (h) => { location.hash = h; };
   if (saved) {
-    await step('إعادة الفتح دون إنترنت', () => { go('#/'); return till('.urow', 'الوحدات'); });
+    await step('إعادة الفتح دون إنترنت', () => { go('#/'); return till('.today .tile', 'درس اليوم'); });
     await step('قراءة موضوع دون إنترنت', async () => {
-      (await till('.urow:not(.none)', 'وحدة')).click(); (await till('.card', 'المواضيع')).click(); await till('.sheet .katex', 'المعادلات');
+      go('#/plan'); (await till('.urow:not(.none)', 'وحدة')).click(); (await till('.card', 'المواضيع')).click(); await till('.sheet .katex', 'المعادلات');
       // load يطلب الخط فعلا وينتظره، أما check فقد يسبق بدء تحميله على جهاز بطيء
-      for (const [f, s] of [['16px Cairo', 'أ'], ['16px KaTeX_Main', 'x']]) { const l = await document.fonts.load(f, s); if (!l.length || l.some((x) => x.status !== 'loaded')) throw new Error('خط ناقص: ' + f); }
+      for (const [f, s] of [['16px Cairo', 'أ'], ['16px KaTeX_Main', 'x'], ['16px Naskh', 'أ'], ['16px Yad', 'أ'], ['700 16px Kufi', 'أ']]) { const l = await document.fonts.load(f, s); if (!l.length || l.some((x) => x.status !== 'loaded')) throw new Error('خط ناقص: ' + f); }
     });
     return send();
   }
   await step('فتح المنصة وظهور الدخول', () => till('#f [name=email]', 'الدخول'));
   await step('صفحة التثبيت', async () => { go('#/install'); await till('#isteps li', 'الخطوات'); });
-  await step('الدخول بحساب تلميذ', async () => { go('#/'); await till('#f', 'النموذج'); localStorage.setItem('alo-follow-u_sci', '1'); $('#f').email.value = 'tilmidh@demo.dz'; $('#f').password.value = 'demo123'; $('#f button.pri').click(); await till('.urow', 'الوحدات'); });
-  await step('فتح وحدة', async () => { (await till('.urow:not(.none)', 'وحدة فيها مواضيع')).click(); await till('.card', 'المواضيع'); });
+  await step('الدخول بحساب تلميذ', async () => { go('#/'); await till('#f', 'النموذج'); localStorage.setItem('alo-follow-u_sci', '1'); $('#f').email.value = 'tilmidh@demo.dz'; $('#f').password.value = 'demo123'; $('#f button.pri').click(); await till('.today .tile', 'درس اليوم'); });
+  await step('فتح وحدة', async () => { go('#/plan'); (await till('.urow:not(.none)', 'وحدة فيها مواضيع')).click(); await till('.card', 'المواضيع'); });
   await step('فتح موضوع وعرض معادلاته', async () => { $('.card').click(); await till('.sheet .katex', 'المعادلات'); });
   await step('البحث في كل المواضيع', async () => { go('#/all'); await till('#q', 'البحث'); });
   await step('الواجبات', async () => { go('#/homework'); await till(() => /#\/homework/.test(location.hash) && $('main'), 'الواجبات'); });

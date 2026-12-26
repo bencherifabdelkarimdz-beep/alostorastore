@@ -1,4 +1,5 @@
 import { backend, COURSES, STREAMS, fitsStream, LEVELS, KINDS, TERMS, STATUS, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, REQ_LABEL, HW, UNIT_NAMES, announce } from './core.js?v=publish4';
+import { TEMPLATES, PHRASES, holes } from './templates.js';
 import { pushPane, resumePush } from './push-send.js';
 import { curriculum, repStream, unitsIn, findUnit, place, scopeOf, SCOPE_NAMES, TERM_KEYS, termAt, weeksText } from './curriculum.js';
 
@@ -529,45 +530,64 @@ const textToQuiz = (s) => String(s || '').split(/\n\s*\n/).map((b) => b.split('\
 });
 
 /* ---------- محرر الموضوع ---------- */
+/* موضوع جديد أو تعديله، في ثلاث خطوات: القالب ثم المحتوى ثم النشر. النموذج واحد، وكل خطوة تُظهر قسمها */
 function viewEditor() {
-  const t = A.edit;
+  const t = A.edit, live = !!(t.id && t.published);
+  const opts = (o, cur) => Object.entries(o).map(([k, v]) => `<option value="${k}" ${cur === k ? 'selected' : ''}>${esc(v)}</option>`).join('');
   root.innerHTML = `${demoBar()}${header('<button class="btn sm" data-act="back">← رجوع</button>')}
-  <main class="wrap"><h2 style="margin:24px 0 6px">${t.id ? 'تعديل الموضوع' : 'موضوع جديد'}</h2>
-   <div class="editor"><form id="f" class="panel">
-     <label>العنوان</label><input name="title" required value="${esc(t.title)}">
-     <div class="row2"><div><label>المستوى</label><select name="level">${Object.entries(LEVELS).map(([k, v]) => `<option value="${k}" ${t.level === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
-     <div><label>الشعبة</label><select name="stream">${Object.entries(STREAMS).map(([k, v]) => `<option value="${k}" ${t.stream === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div></div>
-     <div class="row2"><div><label>النوع</label><select name="kind">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}" ${t.kind === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
-     <div><label>الفصل</label><select name="term">${Object.entries(TERMS).map(([k, v]) => `<option value="${k}" ${(t.term || '') === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div></div>
+  <main class="wrap ed"><div class="edh"><h1 class="kuf">${t.id ? 'تعديل الموضوع' : 'موضوع جديد'}</h1>
+   <nav class="steps" aria-label="خطوات النشر">${['القالب', 'المحتوى', 'النشر'].map((x, i) => (t.id && !i ? '' : `<button type="button" data-act="step" data-n="${i + 1}">${t.id ? '' : i + 1 + '. '}${x}</button>`)).join('')}</nav></div>
+   <form id="f" novalidate><div class="editor"><div class="edl">
+   <section data-s="1"><h2>اختر قالبًا، والهيكل يُكتب وحده</h2>
+     <div class="tpls">${TEMPLATES.map((x) => `<button type="button" class="tpl" data-act="tpl" data-id="${x.id}" style="--c:${x.c}"><b class="kuf">${x.name}</b><span>${x.use}</span></button>`).join('')}</div>
+     <div class="edb"><button type="button" class="btn pri" data-act="use">ابدأ بهذا القالب</button><button type="button" class="btn" data-act="empty">صفحة فارغة</button></div></section>
+   <section data-s="2"><label>العنوان</label><input name="title" value="${esc(t.title)}">
+     <div class="row2"><div><label>المستوى</label><select name="level">${opts(LEVELS, t.level)}</select></div>
+     <div><label>الشعبة</label><select name="stream">${opts(STREAMS, t.stream)}</select></div></div>
      <label>الوحدة</label><select name="unit"></select>
      <p class="help" id="where" role="status"></p>
+     <label>نص الموضوع</label><textarea name="statement" id="st">${esc(t.statement || '')}</textarea>
+     <label>الحل المفصّل</label><textarea name="solution" id="so" placeholder="اكتب الحل، أو أدرج عبارة جاهزة من الأسفل">${esc(t.solution || '')}</textarea>
+     <div class="phr"><b>عبارات جاهزة بصياغتك، تُضاف إلى الحل حيث تقف</b>${PHRASES.map(([n], i) => `<button type="button" data-act="phr" data-i="${i}">+ ${n}</button>`).join('')}</div>
+     <details><summary>كيف أكتب الرياضيات والعناوين؟</summary><p class="help">الرياضيات بين <code>$ $</code> داخل السطر و <code>$$ $$</code> في سطر مستقل. العناوين <code># عنوان</code>، القوائم <code>- نقطة</code> أو <code>1. نقطة</code>، الخط الغليظ <code>**نص**</code>.</p></details>
+     <details><summary>خيارات إضافية: النوع، الفصل، ملفات PDF، أسئلة الاستعداد</summary>
+     <div class="row2"><div><label>النوع</label><select name="kind">${opts(KINDS, t.kind)}</select></div>
+     <div><label>الفصل</label><select name="term">${opts(TERMS, t.term || '')}</select></div></div>
      <div class="row2"><div><label>السنة</label><input name="year" value="${esc(t.year || '')}"></div>
      <div><label>الترتيب (الأكبر يظهر أولًا)</label><input name="order" type="number" value="${t.order || 0}"></div></div>
-     <label>نص الموضوع</label><textarea name="statement" id="st">${esc(t.statement || '')}</textarea>
-     <p class="help">الرياضيات بين <code>$ $</code> داخل السطر و <code>$$ $$</code> في سطر مستقل. العناوين <code># عنوان</code>، القوائم <code>- نقطة</code> أو <code>1. نقطة</code>، الخط الغليظ <code>**نص**</code>.</p>
-     <label>الحل المفصّل</label><textarea name="solution" id="so">${esc(t.solution || '')}</textarea>
-     <label>أسئلة الاستعداد قبل إظهار الحل (اختياري، ويُفضَّل 5)</label><textarea name="quiz" id="qz" style="min-height:180px">${esc(quizToText(t.quiz))}</textarea>
-     <p class="help">كل سؤال في كتلة: السطر الأول السؤال، ثم الخيارات كلٌّ في سطر، وضع <code>*</code> قبل الخيار الصحيح. افصل بين الأسئلة بسطر فارغ.</p>
-     <div class="row2"><div><label>رابط ملف الموضوع PDF (اختياري)</label><input name="statementUrl" dir="ltr" value="${esc(t.statementUrl || '')}"></div>
-     <div><label>رابط ملف الحل PDF (اختياري)</label><input name="solutionUrl" dir="ltr" value="${esc(t.solutionUrl || '')}"></div></div>
-     <label>الوصول</label><select name="access"><option value="free" ${(t.access || 'free') === 'free' ? 'selected' : ''}>مجاني (لكل تلميذ مقبول)</option><option value="course" ${t.access === 'course' ? 'selected' : ''}>🔒 حصري لدورة (تفتحها أنت للتلميذ)</option><option value="vip" ${t.access === 'vip' && !t.private ? 'selected' : ''}>🔐 حصريات الأسطورة (لمن قبلته)</option><option value="private" ${t.private && t.access === 'vip' ? 'selected' : ''}>📬 واجب خاص (لا يراه إلا من ترسله إليهم)</option></select>
-     <label>الدورة (إن كان الوصول «حصري لدورة»)</label><select name="course">${Object.entries(COURSES).map(([k, v]) => `<option value="${k}" ${(t.course || 'functions') === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>
-     <label style="display:flex;gap:10px;align-items:center;margin-top:18px;color:var(--text)"><input type="checkbox" name="published" ${t.published ? 'checked' : ''}> منشور (يراه التلاميذ المقبولون)</label>
-     <label id="annl" class="chk"><input type="checkbox" id="ann" ${t.published ? '' : 'checked'}> 🔔 عند النشر: افتحه لكل التلاميذ المقبولين وأرسل إليهم إشعارًا</label>
+     <div class="row2"><div><label>رابط ملف الموضوع PDF</label><input name="statementUrl" dir="ltr" value="${esc(t.statementUrl || '')}"></div>
+     <div><label>رابط ملف الحل PDF</label><input name="solutionUrl" dir="ltr" value="${esc(t.solutionUrl || '')}"></div></div>
+     <label>أسئلة الاستعداد قبل إظهار الحل (يُفضَّل 5)</label><textarea name="quiz" id="qz" style="min-height:180px">${esc(quizToText(t.quiz))}</textarea>
+     <p class="help">كل سؤال في كتلة: السطر الأول السؤال، ثم الخيارات كلٌّ في سطر، وضع <code>*</code> قبل الخيار الصحيح. افصل بين الأسئلة بسطر فارغ.</p></details>
+     <div class="edb"><button type="button" class="btn pri" data-act="step" data-n="3">التالي: النشر</button></div></section>
+   <section data-s="3"><label>من يراه</label><select name="access"><option value="free" ${(t.access || 'free') === 'free' ? 'selected' : ''}>كل تلميذ مقبول</option><option value="course" ${t.access === 'course' ? 'selected' : ''}>🔒 حصري لدورة (تفتحها أنت للتلميذ)</option><option value="vip" ${t.access === 'vip' && !t.private ? 'selected' : ''}>🔐 حصريات الأسطورة (لمن قبلته)</option><option value="private" ${t.private && t.access === 'vip' ? 'selected' : ''}>📬 واجب خاص (لا يراه إلا من ترسله إليهم)</option></select>
+     <div id="crs"><label>الدورة</label><select name="course">${opts(COURSES, t.course || 'functions')}</select></div>
+     <input type="checkbox" name="published" ${t.published ? 'checked' : ''} hidden>
+     <label id="annl" class="chk" ${live ? 'hidden' : ''}><input type="checkbox" id="ann" ${t.published ? '' : 'checked'}> 🔔 عند النشر: افتحه لكل التلاميذ المقبولين وأرسل إليهم إشعارًا</label>
      <div class="hwbox"><label class="chk big"><input type="checkbox" id="hwon"> 📬 أرسله كواجب منزلي</label><div id="hwb" hidden></div></div>
-     <button class="btn pri" id="save">حفظ</button>
-     ${t.id ? '<button type="button" class="btn red" style="width:100%;margin-top:10px" data-act="del">حذف الموضوع</button>' : ''}
-   </form>
+     <p class="note" id="miss" role="status" hidden></p>
+     <div class="edb"><button class="btn pri" id="save"></button><button class="btn" id="draft" value="draft">${live ? 'احفظه وأخفِه عن التلاميذ' : 'احفظه مسودة'}</button></div>
+     ${t.id ? '<button type="button" class="btn red" data-act="del">حذف الموضوع</button>' : ''}</section>
+   </div>
    <div class="sticky"><div class="vtabs"><button type="button" class="btn on" data-act="pv" data-w="st">معاينة النص</button><button type="button" class="btn" data-act="pv" data-w="so">معاينة الحل</button></div>
-     <article class="doc pv" id="pv"></article></div></div></main>`;
+     <article class="doc pv" id="pv"></article></div></div></form></main>`;
   const f = root.querySelector('#f'), pv = root.querySelector('#pv');
   let which = 'st';
-  const draw = () => { pv.innerHTML = renderRich((which === 'st' ? f.statement : f.solution).value) || '<p class="help">اكتب شيئًا لتراه هنا.</p>'; typeset(pv); };
-  draw();
+  let step = t.id ? 2 : 1, pick = TEMPLATES.find((x) => x.kind === t.kind && t.kind !== 'exclusive') || TEMPLATES[0];
+  const draw = () => { const v = step === 1 ? pick.body : (which === 'st' ? f.statement : f.solution).value, h = step === 1 ? pick.eg : f.title.value;
+    pv.innerHTML = `<img src="logo-h.png" alt="" class="pvl"><h3 class="pvt">${esc(h)}</h3>` + (renderRich(v) || '<p class="help">اكتب شيئًا لتراه هنا.</p>'); typeset(pv); };
+  const show = (n) => { step = n; f.querySelectorAll('[data-s]').forEach((x) => { x.hidden = +x.dataset.s !== n; });
+    root.querySelectorAll('.steps button').forEach((b) => (+b.dataset.n === n ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current')));
+    root.querySelectorAll('.tpl').forEach((b) => b.setAttribute('aria-pressed', b.dataset.id === pick.id));
+    root.querySelector('.vtabs').hidden = n === 1; const m = holes(f.statement.value), q = f.querySelector('#miss'); q.hidden = !m; q.textContent = `بقي ${m === 1 ? 'فراغ واحد' : m === 2 ? 'فراغان' : m + (m > 10 ? ' فراغًا' : ' فراغات')} في نص الموضوع لم تكتبه بعد.`; draw(); };
+  const start = (x) => { const s = f.statement.value.trim(); if (s && !TEMPLATES.some((y) => y.body === s) && !confirm('سيُستبدل النص الذي كتبته بهيكل القالب. هل تتابع؟')) return;
+    f.statement.value = x ? x.body : ''; if (!f.title.value.trim() || TEMPLATES.some((y) => y.title === f.title.value)) f.title.value = x ? x.title : ''; f.title.placeholder = x ? 'مثال: ' + x.eg : '';
+    if (x && !t.unit) f.elements.kind.value = x.kind; where(); show(2); scrollTo(0, 0); f.title.focus(); };
   // الوحدات تتبع المستوى والشعبة، والسطر تحتها يخبر أين يجد التلميذ الموضوع
   const el = f.elements, where = () => { f.querySelector('#where').textContent = 'يظهر للتلميذ في: ' + spot({ title: el.title.value, level: el.level.value, stream: el.stream.value, kind: el.kind.value, term: el.term.value, unit: el.unit.value, access: el.access.value, course: el.course.value, section: t.section }); };
   const fillUnits = (sel) => { el.unit.innerHTML = unitOptions(el.level.value, el.stream.value, sel, 'تلقائي من العنوان'); where(); };
   fillUnits(t.unit || '');
+  const crs = () => { f.querySelector('#crs').hidden = el.access.value !== 'course'; }; el.access.addEventListener('change', crs); crs();
   ['level', 'stream'].forEach((k) => el[k].addEventListener('change', () => fillUnits(el.unit.value)));
   f.addEventListener('input', where);
   let tm; f.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(draw, 250); });
@@ -575,23 +595,34 @@ function viewEditor() {
   const hwon = f.querySelector('#hwon'), hwb = f.querySelector('#hwb'), save = f.querySelector('#save');
   let hw = null;
   const cur = () => { const a = f.elements.access.value; return [{ id: t.id, statement: f.statement.value, solution: f.solution.value, statementUrl: f.statementUrl.value.trim(), solutionUrl: f.solutionUrl.value.trim(), published: f.published.checked, level: f.elements.level.value, stream: f.elements.stream.value, access: a === 'private' ? 'vip' : a, course: f.elements.course.value }]; };
-  const label = (n) => { save.textContent = hwon.checked ? (n ? 'حفظ وإرسال الواجب إلى ' + n : 'حفظ وإرسال الواجب') : 'حفظ'; };
+  const label = (n) => { save.textContent = hwon.checked ? (n ? 'حفظ وإرسال الواجب إلى ' + n : 'حفظ وإرسال الواجب') : live ? 'احفظ التعديلات' : 'انشر الموضوع'; f.querySelector('#draft').hidden = hwon.checked; };
+  label(); show(step);
   hwon.addEventListener('change', () => {
     hwb.hidden = !hwon.checked;
-    if (hwon.checked) { if (!t.id && f.elements.access.value === 'free') f.elements.access.value = 'private'; if (hw) hw.draw(); else hw = hwBox(hwb, cur, label); } else label();
+    if (hwon.checked) { if (!t.id && f.elements.access.value === 'free') { f.elements.access.value = 'private'; crs(); } if (hw) hw.draw(); else hw = hwBox(hwb, cur, label); } else label();
   });
   ['level', 'stream', 'access', 'course', 'published', 'statement', 'solution', 'statementUrl', 'solutionUrl'].forEach((k) => f.elements[k].addEventListener('change', () => { if (hw && hwon.checked) hw.draw(); }));
+  const tabs = () => root.querySelectorAll('[data-act=pv]').forEach((b) => b.classList.toggle('on', b.dataset.w === which));
+  ['statement', 'solution'].forEach((k) => f[k].addEventListener('focus', () => { which = k === 'solution' ? 'so' : 'st'; tabs(); draw(); }));
   bind({
     back: () => { A.edit = null; render(); },
-    pv: (el) => { which = el.dataset.w; root.querySelectorAll('[data-act=pv]').forEach((b) => b.classList.toggle('on', b === el)); draw(); },
+    step: (b) => { show(+b.dataset.n); scrollTo(0, 0); },
+    tpl: (b) => { pick = TEMPLATES.find((x) => x.id === b.dataset.id); show(1); },
+    use: () => start(pick), empty: () => start(null),
+    phr: (b) => { const o = f.solution, a = o.selectionStart, p = PHRASES[+b.dataset.i][1]; o.setRangeText((a && !/\s$/.test(o.value.slice(0, a)) ? '\n' : '') + p, a, o.selectionEnd, 'end'); o.focus(); which = 'so'; tabs(); draw(); },
+    pv: (el) => { which = el.dataset.w; tabs(); draw(); },
     del: async () => { if (!confirm('حذف هذا الموضوع نهائيًا؟')) return; try { await backend.deleteTopic(t.id); A.edit = null; await loadTopics(); toast('حُذف الموضوع'); render(); } catch (e) { toast(arErr(e), 'err'); } }
   });
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (!e.submitter && step !== 3) return; // زر Enter في حقل لا ينشر
+    const draft = !!e.submitter && e.submitter.id === 'draft';
+    f.published.checked = hwon.checked ? !!t.published : !draft;
     const d = Object.fromEntries(new FormData(f));
     const topic = { ...(t.id ? { id: t.id } : {}), title: d.title.trim(), level: d.level, stream: d.stream, kind: d.kind, access: d.access === 'private' ? 'vip' : d.access || 'free', private: d.access === 'private', ...(d.access === 'course' ? { course: d.course || 'functions' } : {}), term: d.term, unit: d.unit || '', year: d.year.trim(), order: Number(d.order) || 0,
       statement: d.statement, solution: d.solution, quiz: textToQuiz(d.quiz), statementUrl: d.statementUrl.trim(), solutionUrl: d.solutionUrl.trim(), published: !!d.published || (hwon.checked && !hw.opts().noSol) };
-    if (!topic.title) return toast('اكتب عنوان الموضوع', 'err');
+    if (!topic.title || TEMPLATES.some((x) => x.title.trim() === topic.title)) { show(2); f.title.focus(); return toast('اكتب عنوان الموضوع', 'err'); }
+    if (!draft && holes(topic.statement)) { show(2); f.statement.focus(); return toast('أكمل الفراغات في نص الموضوع قبل نشره، أو احفظه مسودة', 'err'); }
     const us = hwon.checked ? hw.users() : null, msg = us && hw.message();
     if (us && !us.length) return toast('اختر من يصله الواجب', 'err');
     if (us && !msg) return toast('اكتب الرسالة التي تصل إلى التلاميذ', 'err');
@@ -600,7 +631,7 @@ function viewEditor() {
     save.disabled = true;
     try { topic.id = await backend.saveTopic(topic); } catch (er) { toast(arErr(er), 'err'); save.disabled = false; return; }
     A.edit = null;
-    try { if (us) await sendHw([topic], us, msg, o); else if (ann) { const n = await announce(topic, await backend.listUsers()); toast(n ? `نُشر الموضوع، وفُتح لـ ${n} من تلاميذك المقبولين ووصلهم إشعار` : 'نُشر الموضوع. لا تلميذ مقبولًا في هذه الشعبة بعد.', 'ok'); } else toast('تم الحفظ'); } catch (er) { if (ann) toast('نُشر الموضوع، لكن لم يكتمل فتحه للتلاميذ: ' + arErr(er), 'err'); else { toast('حُفظ الموضوع، لكن لم يُرسل الواجب: ' + arErr(er), 'err'); A.send = [topic]; } }
+    try { if (us) await sendHw([topic], us, msg, o); else if (ann) { const n = await announce(topic, await backend.listUsers()); toast(n ? `نُشر الموضوع، وفُتح لـ ${n} من تلاميذك المقبولين ووصلهم إشعار` : 'نُشر الموضوع. لا تلميذ مقبولًا في هذه الشعبة بعد.', 'ok'); } else toast(topic.published ? 'حُفظ الموضوع، والتلاميذ يرونه' : 'حُفظ مسودة، لا يراه التلاميذ'); } catch (er) { if (ann) toast('نُشر الموضوع، لكن لم يكتمل فتحه للتلاميذ: ' + arErr(er), 'err'); else { toast('حُفظ الموضوع، لكن لم يُرسل الواجب: ' + arErr(er), 'err'); A.send = [topic]; } }
     await Promise.all([loadTopics(), loadUsers()]); render();
   });
 }
