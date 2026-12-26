@@ -6,7 +6,7 @@ import { pushCard, pushSwitch, wirePush, refreshPush, leavePush } from './push.j
 import { doInstall, installCard, canPrompt, inAppBar, installHtml, wireInstall, checkHtml, runCheck, adoptDevice, leaveInstall } from './install.js';
 
 const root = document.getElementById('app');
-const S = { user: null, profile: null, topics: null, kind: 'all', term: '', q: '', utab: {}, route: '', homeY: 0, tab: 'in', ready: false, vtab: 'st', shown: {}, busy: false, err: '', loadingTopics: false, zoom: 1, notes: [], reqs: [], offline: false, offNow: 0 };
+const S = { user: null, profile: null, topics: null, kind: 'all', q: '', utab: {}, route: '', homeY: 0, tab: 'in', ready: false, vtab: 'st', shown: {}, busy: false, err: '', loadingTopics: false, zoom: 1, notes: [], reqs: [], offline: false, offNow: 0 };
 const demo = backend.mode === 'demo';
 const sub = (p) => subInfo(p, S.offline ? S.offNow : Date.now());
 const OFF_MSG = 'لا يوجد اتصال بالإنترنت. اتصل ثم أعد المحاولة.';
@@ -69,6 +69,11 @@ const IC = {
   minus: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M8 11h6"/>',
   book: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5M9 7h6"/>',
   bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/>',
+  cal: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>',
+  pen: '<path d="m4 20 1-5L16 4l4 4L9 19z"/>',
+  cap: '<path d="m2 9 10-5 10 5-10 5z"/><path d="M6 11v5c3 3 9 3 12 0v-5"/>',
+  fwd: '<path d="m15 5-7 7 7 7"/>',
   home: '<path d="M4 11 12 4l8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
   inbox: '<path d="M4 13 6.5 5h11L20 13v6H4z"/><path d="M4 13h5l1 3h4l1-3h5"/>',
@@ -116,7 +121,7 @@ function paperHtml(html, t) {
   const n = parts.length;
   const ds = dateStamp(t), who = copyOf();
   const head = `<div class="sh-head"><img src="logo-h.png" alt="الأسطورة" decoding="async">${vip ? STAMP : ''}</div>`;
-  return parts.map((p, i) => `<section class="sheet">${head}${i === 0 ? `<h2 class="sh-title">${esc(t.title)}</h2>${ds ? `<div class="sh-stampline">${ds}</div>` : ''}` : ''}<div class="sh-body">${p.replace(/<h[345]>\s*(التمرين\s*\d+)\s*(?:—|-)?\s*([\s\S]*?)<\/h[345]>/, (x, a, b) => '<div class="exh"><span class="exn">' + a + '</span><span class="exs">' + b + '</span></div>')}</div><div class="sh-sign">${SEAL}<img src="logo-h.png" alt="" decoding="async"></div>
+  return parts.map((p, i) => `<section class="sheet">${head}${i === 0 ? `<h2 class="sh-title">${esc(t.title)}</h2>${ds ? `<div class="sh-stampline">${ds}</div>` : ''}` : ''}<div class="sh-body">${p.replace(/<h[345]>\s*(التمرين\s*\d+)\s*(?:—|-)?\s*([\s\S]*?)<\/h[345]>/, (x, a, b) => '<div class="exh"><span class="exn">' + a + '</span><span class="exs">' + b + '</span></div>')}</div><div class="sh-sign">${SEAL}<img class="khatm" src="khatm.png" alt="ختم alostoramath" decoding="async"></div>
     <div class="sh-foot"><span>${who ? `نسخة <bdi dir="ltr">${esc(who)}</bdi>` : 'Alostoramath'}</span><span>صفحة <bdi dir="ltr">${i + 1} / ${n}</bdi></span></div></section>`).join('');
 }
 function withLogos(html, vip) {
@@ -139,10 +144,11 @@ if ('serviceWorker' in navigator) { // قد ينتهي تحميل الصفحة �
 const header = (right) => `<header class="top"><div class="wrap">
   <a class="brand" href="#/"><img class="logo-badge logo-wide" src="logo-h.png" alt="Alostoramath — الأستاذ بن شريف عبد الكريم" height="58"><span class="brandtxt"><b>منصة الأسطورة</b></span></a>
   <span class="sp"></span>${right || ''}</div></header>`;
-const NAV = [['#/', 'home', 'برنامجي'], ['#/mine', 'open', 'حصرياتي'], ['#/all', 'search', 'كل المواضيع'], ['#/homework', 'inbox', 'واجباتي'], ['#/services', 'chat', 'الخدمات']];
-const navOn = (h) => { const r = location.hash || '#/'; return h === '#/' ? /^#\/(unit\/.*)?$/.test(r) : r.startsWith(h); };
-const navLinks = (n) => NAV.map(([h, i, t]) => `<a href="${h}" ${navOn(h) ? 'aria-current="page"' : ''}>${ic(i, n)}<span>${t}</span>${h === '#/homework' && hwTodo().length ? `<b class="nb">${hwTodo().length}</b>` : ''}</a>`).join('');
+const NAV = [['#/', 'home', 'اليوم'], ['#/plan', 'cal', 'البرنامج'], ['#/mine', 'open', 'حصرياتي'], ['#/all', 'search', 'كل المواضيع'], ['#/me', 'user', 'حسابي']];
+const navOn = (h) => { const r = location.hash || '#/'; return h === '#/' ? r === '#/' : h === '#/plan' ? /^#\/(plan|unit)/.test(r) : h === '#/me' ? /^#\/(me|homework|hw|services|subscribe)/.test(r) : r.startsWith(h); };
+const navLinks = (n) => NAV.map(([h, i, t]) => `<a href="${h}" ${navOn(h) ? 'aria-current="page"' : ''}>${ic(i, n)}<span>${t}</span>${h === '#/me' && hwTodo().length ? `<b class="nb">${hwTodo().length}</b>` : ''}</a>`).join('');
 const topNav = () => `<nav class="topnav" aria-label="أقسام المنصة">${navLinks(18)}</nav><button class="btn sm" id="inst" data-act="install" ${canPrompt() ? '' : 'hidden'}>ثبّت التطبيق</button>`;
+const top = () => `${demoBar()}${header(topNav())}`;
 const offBar = () => (S.offline ? `<div class="demo offbar">📴 أنت دون إنترنت: تقرأ مواضيعك المحفوظة على هذا الجهاز حتى ${fmtDate(S.offUntil)} <button class="btn sm" onclick="window.__on()">أعد الاتصال</button></div>` : '');
 const demoBar = () => offBar() + (S.profile && S.profile.preview
   ? `<div class="demo" style="background:#14325a;color:#cfe6ff;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap">معاينة المشرف: ترى المنصة كما يراها التلميذ. شعبة التلميذ:
@@ -151,6 +157,7 @@ const demoBar = () => offBar() + (S.profile && S.profile.preview
   : demo ? '<div class="demo">وضع تجريبي: البيانات وهمية ومحفوظة في متصفحك فقط</div>' : '');
 window.__pv = (st) => { S.profile.stream = st; if (/^#\/unit\//.test(location.hash)) location.hash = '#/'; S.profile.vipTopics = []; S.topics = null; render(); };
 // شريط سفلي ثابت على الهاتف. خارج الرأس كي لا يقيّده تمويه الرأس
+// في صفحة الموضوع يحل شريط أدوات القراءة محل شريط الأقسام على الهاتف
 const footer = () => `${S.profile && S.profile.status === 'approved' && S.topics ? `<nav class="botnav" aria-label="أقسام المنصة">${navLinks(22)}</nav>` : ''}<div class="foot"><span class="motto">الأسطورة مر من هنا، أفسحوا الطريق</span><span class="pw">تحيات أبو حرب أسيد في العالم الموازي</span>${socials()}© 2026 الأستاذ بن شريف عبد الكريم · <a href="../">متجر الأسطورة</a> · <a href="#/install">تثبيت التطبيق</a> · <a href="#/check">فحص الجهاز</a></div>`;
 const logoutBtn = '<button class="btn sm" data-act="logout">خروج</button>';
 
@@ -178,7 +185,7 @@ function watchNotes() {
     if (S.topics && ns.some((n) => !before.has(n.id) && (isHw(n) ? !S.topics.some((t) => t.id === n.topicId && !t.locked) : !n.read))) {
       try { const pr = await backend.getProfile(uid), tp = await backend.listTopicsForStudent(pr); S.profile = pr; S.topics = tp; saveOffline(uid, S); } catch (e) { /* عند الزيارة التالية */ }
     }
-    if ((/^#\/(homework|mine)?$/.test(location.hash || '#/') || (was && !shut())) && !typing()) render();
+    if ((/^#\/(homework|mine|plan|me)?$/.test(location.hash || '#/') || (was && !shut())) && !typing()) render();
   });
 }
 const quick = (p, t = 9000) => Promise.race([p, new Promise((_, no) => setTimeout(() => no({ code: 'unavailable' }), t))]);
@@ -242,6 +249,8 @@ async function render() {
   }
   // صفحة جديدة تبدأ من أعلاها، والعودة إلى البرنامج ترجع إلى حيث كان التلميذ
   if (S.route !== h) { S.route = h; setTimeout(() => window.scrollTo(0, h === '#/' ? S.homeY : 0), 0); }
+  if (h === '#/plan') return viewPlan();
+  if (h === '#/me') return viewMe();
   if (h === '#/all') return viewAll();
   if (h === '#/mine') return viewMine();
   const um = h.match(/^#\/unit\/(\w+)\/(\w+)$/);
@@ -495,80 +504,102 @@ function armReminders() {
   }, m * 60000)));
 }
 async function toggleRemind() {
-  if (remOn()) { localStorage.setItem('alo-remind', '0'); armReminders(); toast('أُوقف التذكير'); viewDash(); return; }
+  if (remOn()) { localStorage.setItem('alo-remind', '0'); armReminders(); toast('أُوقف التذكير'); render(); return; }
   if (!('Notification' in window)) { toast('متصفحك لا يدعم الإشعارات، ثبّت المنصة كتطبيق'); return; }
   const r = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
   if (r !== 'granted') { toast('اسمح بالإشعارات من المتصفح ليعمل التذكير'); return; }
-  localStorage.setItem('alo-remind', '1'); armReminders(); toast('فُعّل التذكير ✅ ستصلك تنبيهات بعد 5 د، 10 د، ساعة، ساعتين، 3 ساعات'); viewDash();
+  localStorage.setItem('alo-remind', '1'); armReminders(); toast('فُعّل التذكير ✅ ستصلك تنبيهات بعد 5 د، 10 د، ساعة، ساعتين، 3 ساعات'); render();
 }
 const disciplineBlock = () => `<section class="disc"><div><h3>${ic('shield', 20)} الأسطورة للانضباط</h3><p>تطبيق يحجب مواقع التواصل والتطبيقات الملهية في أوقات المراجعة، حتى تركّز على هدفك.</p><p class="meta">قريبًا على هاتفك — سيعلمك الأستاذ عند صدوره.</p></div>
   <div class="remind"><b>⏰ ذكّرني بتمرين اليوم</b><span>تنبيهات تحفيزية تصلك بعد 5 د ثم 10 د ثم ساعة ثم ساعتين ثم 3 ساعات من فتحك للمنصة.</span>
   <button class="btn ${remOn() ? '' : 'pri'}" style="width:auto" data-act="remind">${remOn() ? 'إيقاف التذكير' : 'فعّل التذكير'}</button></div></section>`;
 
-/* ---------- برنامج السنة: ثلاثة فصول، وفي كل فصل وحداته ---------- */
-const HUES = ['#e8b84a', '#4fc3a1', '#6aa9ff', '#ff8fa3', '#b79cff', '#ffa94d', '#5ad1e6', '#9be564'];
-const hue = (i) => HUES[i % HUES.length];
-// الوحدة التي وصل إليها التوزيع السنوي اليوم
+/* ---------- ألوان الفصول والوحدة الحالية ---------- */
+// خمري للفصل الأول، أخضر للثاني، أزرق للثالث: اللون نفسه في الرئيسية والبرنامج وصفحة الوحدة
+const TCOL = { t1: '#6e1330', t2: '#126b52', t3: '#1d2f86' };
+const tcol = (k) => TCOL[k] || '#39424f';
 const nowUnit = (term) => { const w = weekAt(Date.now()); return termAt(Date.now()) === term ? (unitsIn(cur(), term).filter((x) => x.w && x.w[0] <= w && w <= x.w[1]).pop() || {}).k : ''; };
-function planHtml() {
-  const all = S.topics || [], done = getDone();
-  const terms = [...TERM_KEYS, ...(all.some((t) => whereIs(t).term === 'other') ? ['other'] : [])];
-  if (!terms.includes(S.term)) S.term = cur() ? termAt(Date.now()) : terms.find((k) => all.some((t) => whereIs(t).term === k)) || 't1';
-  const T = S.term, keys = unitKeys(T), here = nowUnit(T), units = unitsIn(cur(), T).filter((x) => x.w);
-  return `<section id="plan" class="plan" aria-labelledby="plan-h"><h2 id="plan-h">برنامج السنة</h2>
-    <div class="terms3" role="tablist" aria-label="الفصول">${terms.map((k) => { const n = all.filter((t) => whereIs(t).term === k).length; return `<button role="tab" id="tab-${k}" aria-selected="${k === T}" aria-controls="units" tabindex="${k === T ? 0 : -1}" data-act="term" data-k="${k}"><b>${termTitle(k)}</b><small>${S.topics ? (n ? count(n, N.exam) : 'لا مواضيع بعد') : '…'}</small></button>`; }).join('')}</div>
-    ${units.length ? `<div class="strip" aria-hidden="true">${units.map((x) => `<i class="${x.k === here ? 'here' : ''}" style="--c:${hue(keys.indexOf(x.k))};flex-grow:${x.w[1] - x.w[0] + 1}"></i>`).join('')}</div>` : ''}
-    <div class="units" id="units" role="tabpanel" aria-labelledby="tab-${T}">${!S.topics ? '<div class="skel"></div><div class="skel"></div><div class="skel"></div>' : keys.length ? keys.map((k, i) => {
-      const L = inUnit(T, k), u = findUnit(cur(), k, T), d = L.filter((t) => done.has(t.id)).length, sc = scopeOf(S.profile.level, S.profile.stream, k), sp = SPECIAL[k];
-      return `<a class="urow ${L.length ? '' : 'none'} ${k === here ? 'here' : ''}" style="--c:${hue(i)}" href="#/unit/${T}/${k}"><span class="uno" aria-hidden="true">${sp ? ic(k === 'mix' ? 'book' : 'timer', 18) : `<i>${GLYPH[k] || i + 1}</i>`}</span>
-        <span class="ub"><b>${esc(unitTitle(k, T))}</b><small>${[k === here ? '<em>الوحدة الحالية</em>' : '', u ? weeksText(u) : '', sc === 'mt' || sc === 'maths' ? `<em class="only">${SCOPE_NAMES[sc]}</em>` : ''].filter(Boolean).join(' ')}</small></span>
-        <span class="uc">${L.length ? `${countText(L)}<small>أنجزت ${d} من ${L.length}</small>` : '<small>لا مواضيع بعد</small>'}</span>${L.length ? `<span class="pbar" aria-hidden="true"><i style="width:${Math.round((d / L.length) * 100)}%"></i></span>` : ''}</a>`; }).join('') : '<div class="empty">لم تُضف مواضيع لهذا الفصل بعد.</div>'}</div></section>`;
+// وحدة اليوم من التوزيع السنوي. في أسابيع الاختبارات نأخذ الوحدة القادمة، ومن لا توزيع له فوحدة آخر موضوع
+function todayUnit() {
+  const w = weekAt(Date.now()), term = termAt(Date.now()), k = nowUnit(term);
+  if (k) return { term, k };
+  const next = TERM_KEYS.flatMap((t) => unitsIn(cur(), t).map((x) => ({ term: t, k: x.k, w: x.w }))).find((x) => x.w && x.w[0] > w);
+  if (next) return next;
+  const t = latestTopic(); if (!t) return null;
+  const p = whereIs(t); return { term: p.term, k: p.unit };
+}
+const glyph = (k, i) => (SPECIAL[k] ? ic(k === 'mix' ? 'book' : 'timer', 18) : `<i>${GLYPH[k] || i + 1}</i>`);
+const unitRow = (term, k, i, here) => {
+  const L = inUnit(term, k), u = findUnit(cur(), k, term), done = getDone(), d = L.filter((t) => done.has(t.id)).length, all = L.length > 0 && d === L.length, sc = scopeOf(S.profile.level, S.profile.stream, k);
+  const past = u && u.w && u.w[1] < weekAt(Date.now());
+  return `<a class="urow yr ${L.length ? '' : 'none'} ${here ? 'here' : ''} ${past || all ? 'past' : ''}" style="--c:${tcol(term)}" href="#/unit/${term}/${k}"><span class="uno" aria-hidden="true">${all ? ic('check', 20) : glyph(k, i)}</span>
+    <span class="ub"><b>${esc(unitTitle(k, term))}</b><small>${[here ? 'أنت هنا،' : '', u ? weeksText(u) : '', sc === 'mt' || sc === 'maths' ? `(${SCOPE_NAMES[sc]})` : ''].filter(Boolean).join(' ')}</small></span>
+    <span class="uc">${L.length ? `${countText(L)}<small>أنجزت ${d} من ${L.length}</small>` : '<small>لا مواضيع بعد</small>'}</span></a>`;
+};
+/* ---------- البرنامج: وحدات السنة كلها في خط واحد ---------- */
+function viewPlan() {
+  const T = [...TERM_KEYS, ...((S.topics || []).some((t) => whereIs(t).term === 'other') ? ['other'] : [])], now = todayUnit() || {};
+  root.innerHTML = `${top()}
+  <main class="wrap plan"><h1 class="kuf">طريقك في الرياضيات</h1>
+   <p class="meta">${LEVELS[S.profile.level] || ''}، ${STREAMS[S.profile.stream] || ''}</p>
+   ${T.map((term) => { const keys = unitKeys(term); return keys.length ? `<section class="yterm" style="--c:${tcol(term)}" aria-labelledby="yt-${term}"><h2 id="yt-${term}">${termTitle(term)}</h2><div class="yline">${keys.map((k, i) => unitRow(term, k, i, now.term === term && now.k === k)).join('')}</div></section>` : ''; }).join('') || '<div class="empty">لم تُضف مواضيع لشعبتك بعد.</div>'}
+  </main>${footer()}`;
+  acts({ install: doInstall });
 }
 
-/* ---------- لوحة التلميذ ---------- */
-const top = () => `${demoBar()}${header(`${topNav()}<span class="chip who">${esc(S.profile.name)}</span>${logoutBtn}`)}`;
+/* ---------- الرئيسية: درس اليوم ---------- */
 function viewDash() {
-  const p = S.profile, done = getDone(), all = S.topics || [];
-  const nDone = all.filter((t) => done.has(t.id)).length, pct = all.length ? Math.round((nDone / all.length) * 100) : 0;
-  const st = touchStreak(), xp = st.xp || 0, fav = getFav(), lastId = localStorage.getItem('alostora_last_' + S.user.uid);
-  const lastT = all.find((t) => t.id === lastId);
+  const p = S.profile, all = S.topics || [];
+  touchStreak();
+  const now = S.topics ? todayUnit() : null, L = now ? inUnit(now.term, now.k) : [], u = now && findUnit(cur(), now.k, now.term);
+  const lastT = all.find((t) => t.id === localStorage.getItem('alostora_last_' + S.user.uid) && !t.locked && !getDone().has(t.id)), fresh = latestTopic(), go = lastT || fresh;
+  const of = (ty) => L.filter((t) => whereIs(t).type === ty).length;
+  const units = TERM_KEYS.flatMap((term) => unitKeys(term).map((k) => ({ term, k }))), at = now ? units.findIndex((x) => x.term === now.term && x.k === now.k) : -1, after = at < 0 ? [] : units.slice(at + 1).filter((x) => !SPECIAL[x.k]).slice(0, 3);
+  const week = weekAt(Date.now()), own = mineGroups().flatMap((g) => g.L).filter((t) => t.access === 'vip' || t.access === 'course').length;
+  const tile = (ty, i, name, n) => `<a class="tile" href="#/unit/${now.term}/${now.k}" data-act="tile" data-k="${ty}">${ic(i, 26)}<b>${name}</b><small>${n ? count(n, N[ty]) : 'لا شيء بعد'}</small></a>`;
   root.innerHTML = `${top()}
-  <main class="wrap">
-   <section class="greet">
-     <div class="ring" style="--p:${pct}"><span>${pct}%</span></div>
-     <div><h2>السلام عليكم، هنيئًا لك أول خطوات النجاح</h2><p class="bism">بسم الله بدأنا ....</p>
-       <p><b>${esc(p.name)}</b> <span class="chip gold">${LEVELS[p.level] || ''}</span> <span class="chip gold">${STREAMS[p.stream] || ''}</span></p>
-       <p>${S.topics ? `أنجزتَ ${nDone} من ${all.length} موضوعًا` : 'جارٍ تحميل مواضيعك…'}</p></div>
-   </section>
+  <main class="today" style="--c:${tcol(now && now.term)}">
+   <section class="hero2"><div class="wrap">
+     <p class="hi">السلام عليكم <b>${esc(p.name)}</b>، هنيئًا لك أول خطوات النجاح<span>بسم الله بدأنا ....</span></p>
+     <h1 class="kuf">${!S.topics ? 'جارٍ التحميل…' : now ? esc(unitTitle(now.k, now.term)) : 'مواضيعك'}</h1>
+     <p class="wk">${now && u ? [week ? 'وصلنا إلى الأسبوع ' + week : '', termTitle(now.term)].filter(Boolean).join('، ') : `${LEVELS[p.level] || ''}، ${STREAMS[p.stream] || ''}`}</p>
+     ${go ? `<a class="go" href="#/topic/${encodeURIComponent(go.id)}"><span><small>${lastT ? 'تابع من حيث توقفت' : 'آخر موضوع منشور'}</small><b>${esc(go.title)}</b></span>${ic('fwd', 24)}</a>` : ''}
+   </div></section>
+   <div class="wrap">
    ${sub(p).active ? '' : subBanner(p)}
-   ${latestBox()}
-   ${p.preview || S.offline ? '' : pushCard()}
-   ${notesBox()}
+   ${now ? `<nav class="tiles" aria-label="أقسام الوحدة">${tile('lesson', 'book', 'الدروس', of('lesson'))}${tile('ex', 'pen', 'التمارين', of('ex'))}${tile('bac', 'cap', 'البكالوريا', of('bac'))}</nav>` : ''}
    ${hwBanner()}
-   ${mineBox(done, fav)}
-   ${lastT ? `<a class="continue" href="#/topic/${encodeURIComponent(lastT.id)}"><span>تابع من حيث توقفت</span><b>${esc(lastT.title)}</b></a>` : ''}
-   ${planHtml()}
-   ${sub(p).active ? subBanner(p) : ''}
+   ${S.topics ? `<div class="rows">
+     ${lastT && fresh && fresh.id !== lastT.id ? `<a class="row" href="#/topic/${encodeURIComponent(fresh.id)}">${ic('file', 22)}<span><small>آخر موضوع منشور، ${fmtDate(pubAt(fresh))}</small><b>${esc(fresh.title)}</b></span></a>` : ''}
+     <a class="row" href="#/mine">${ic(own ? 'open' : 'lock', 22)}<span><b>${MINE}</b><small>${own ? count(own, N.exam) + ' مفتوحة لك' : 'ستجد هنا كل موضوع حصري يفتحه لك الأستاذ'}</small></span></a></div>` : '<div class="skel"></div>'}
+   ${notesBox()}
+   ${p.preview || S.offline ? '' : pushCard()}
+   ${after.length ? `<section class="next"><h2 class="kuf">بعدها في برنامجك</h2>${after.map((x, i) => unitRow(x.term, x.k, i, false)).join('')}<a class="btn" href="#/plan">اعرض برنامج السنة كله</a></section>` : ''}
+   ${honorBoard()}
+   </div></main>${footer()}`;
+  armReminders();
+  acts({ tile: (el) => { S.utab[now.term + '/' + now.k] = el.dataset.k; }, reqvip: reqVip, install: doInstall });
+  wirePush(root, S.user.uid, render);
+}
+
+/* ---------- حسابي: الواجبات والاشتراك والخدمات والتذكير ---------- */
+function viewMe() {
+  const p = S.profile, all = S.topics || [], done = getDone(), n = all.filter((t) => done.has(t.id)).length, st = touchStreak(), xp = st.xp || 0, todo = hwTodo().length;
+  const row = (h, i, b, small) => `<a class="row" href="${h}">${ic(i, 22)}<span><b>${b}</b><small>${small}</small></span></a>`;
+  root.innerHTML = `${top()}
+  <main class="wrap me"><div class="vh"><h1 class="kuf">${esc(p.name)}</h1><p><span class="chip gold">${LEVELS[p.level] || ''}</span> <span class="chip gold">${STREAMS[p.stream] || ''}</span></p></div>
+   <p class="mst"><b>${n}</b> من ${all.length} موضوعًا أنجزتها<span>${st.streak || 1} يوم متتالٍ، ${xp} نقطة، المستوى ${Math.floor(xp / 100) + 1}</span></p>
+   ${subBanner(p)}
+   <div class="rows">
+    ${row('#/homework', 'inbox', 'واجباتي المنزلية', todo ? count(todo, ['واجب ينتظر حلك', 'واجبان ينتظران حلك', 'واجبات تنتظر حلك', 'واجبًا ينتظر حلك']) : 'لا واجب ينتظر حلك')}
+    ${row('#/services', 'chat', 'خدمات الأستاذ', 'فتح الدورات، حصة زوم، الكتب، خطة عمل')}
+   </div>
+   ${pushSwitch()}${disciplineBlock()}
    ${lockedVip().length ? vipBanner() : ''}
    ${installCard()}
-   <details class="more" ${S.more ? 'open' : ''}><summary>نقاطك وتذكير المراجعة</summary>
-    <div class="gstats"><span class="chip">🔥 ${st.streak || 1} يوم متتالٍ</span><span class="chip">⭐ ${xp} نقطة</span><span class="chip">🏅 المستوى ${Math.floor(xp / 100) + 1}</span></div>${pushSwitch()}${disciplineBlock()}</details>
-   ${honorBoard()}
-  </main>${footer()}`;
-  armReminders();
-  root.querySelector('.more').addEventListener('toggle', (e) => { S.more = e.target.open; });
+   <p style="text-align:center;margin:26px 0">${logoutBtn}</p></main>${footer()}`;
   acts({ remind: toggleRemind, reqvip: reqVip, logout: doLogout, install: doInstall });
   wirePush(root, S.user.uid, render);
-  wirePlan();
-}
-function wirePlan() {
-  const box = root.querySelector('#plan');
-  const pick = (k, focus) => { S.term = k; box.outerHTML = planHtml(); wirePlan(); if (focus) root.querySelector('#tab-' + k).focus(); };
-  const tabs = [...box.querySelectorAll('[role=tab]')];
-  tabs.forEach((b, i) => {
-    b.addEventListener('click', () => pick(b.dataset.k, true));
-    b.addEventListener('keydown', (e) => { const d = { ArrowLeft: 1, ArrowRight: -1 }[e.key]; if (d) { e.preventDefault(); pick(tabs[(i + d + tabs.length) % tabs.length].dataset.k, true); } });
-  });
 }
 
 /* ---------- صفحة الوحدة: دروس، تمارين وسلاسل، بكالوريا، ومحتوى التوزيع السنوي ---------- */
@@ -581,16 +612,15 @@ function viewUnit(term, k) {
   const name = unitTitle(k, term), keys = unitKeys(term);
   if (!S.topics) return viewDash();
   if (!name || !(TERMS[term] || term === 'other')) { location.hash = '#/'; return; }
-  if (term !== 'other' || keys.length) S.term = term;
   const L = inUnit(term, k), u = findUnit(cur(), k, term), sc = scopeOf(S.profile.level, S.profile.stream, k), done = getDone(), fav = getFav();
   const books = k === 'mix' ? [] : unitBooks(k), of = (ty) => L.filter((t) => whereIs(t).type === ty && !books.includes(t)), id = term + '/' + k, tabs = k === 'exams' ? [] : UTABS;
   const tab = S.utab[id] || (tabs.find(([ty]) => of(ty).length) || ['lesson'])[0], show = tabs.length ? of(tab) : L, empty = tab === 'lesson' && books.length ? 'درس هذه الوحدة في كتابها أعلاه.' : UEMPTY[tab];
   const other = TERM_KEYS.find((t) => t !== term && findUnit(cur(), k, t));
   const i = keys.indexOf(k), step = (j, lab) => (keys[j] ? `<a class="btn" href="#/unit/${term}/${keys[j]}"><small>${lab}</small> ${esc(unitTitle(keys[j], term))}</a>` : '<span></span>');
   root.innerHTML = `${top()}
-  <main class="wrap unit" style="--c:${hue(Math.max(0, i))}">
-   <div class="vh"><a class="btn sm" href="#/">${ic('back', 16)} ${termTitle(term)}</a>
-    <h1>${esc(name)}</h1>
+  <main class="wrap unit" style="--c:${tcol(term)}">
+   <div class="vh"><a class="btn sm" href="#/plan">${ic('back', 16)} البرنامج</a>
+    <h1 class="kuf">${esc(name)}</h1>
     <p class="umeta">${[u ? weeksText(u) + (u.w ? ' من التوزيع السنوي' : '') : '', SCOPE_NAMES[sc] || ''].filter(Boolean).map((x) => `<span class="chip">${x}</span>`).join(' ')}${L.length ? ` <span class="chip">أنجزت ${L.filter((t) => done.has(t.id)).length} من ${L.length}</span>` : ''}</p></div>
    ${books.length ? `<section class="uref"><h2>${ic('book', 20)} كتاب الوحدة، مرجعك الأول</h2><div class="grid">${books.map((t) => card(t, done, fav)).join('')}</div></section>` : ''}
    ${tabs.length ? `<div class="utabs">${tabs.map(([ty, t]) => `<button class="${ty === tab ? 'on' : ''}" aria-pressed="${ty === tab}" data-act="utab" data-k="${ty}">${t} <b>${of(ty).length}</b></button>`).join('')}</div>` : ''}
@@ -615,17 +645,9 @@ function mineGroups() {
   ].filter((g) => g.L.length);
 }
 const mineNone = () => `<div class="empty">حسابك مقبول، ولم يفتح لك الأستاذ أي موضوع حصري بعد. ستجد هنا كل موضوع يفتحه لك.${lockedVip().length ? '<br><button class="btn pri" style="width:auto" data-act="reqvip">اطلب فتح الحصريات</button>' : ''}</div>`;
-// آخر موضوع نُشر، في مقدمة الصفحة
-function latestBox() {
-  const at = (t) => t.stampAt || t.createdAt || 0, t = (S.topics || []).filter((x) => !x.locked && !x.private && at(x)).sort((a, b) => at(b) - at(a))[0];
-  return t ? `<a class="latest" href="#/topic/${encodeURIComponent(t.id)}"><span class="lt">آخر موضوع منشور <small>${fmtDate(at(t))}</small></span><b>${esc(t.title)}</b><span class="btn pri">افتح الموضوع</span></a>` : '';
-}
-function mineBox(done, fav) {
-  if (!S.topics) return '';
-  const L = mineGroups().flatMap((g) => g.L).filter((t) => t.access === 'vip' || t.access === 'course');
-  return `<section class="mine" aria-labelledby="mine-h"><div class="mineh"><h2 id="mine-h">${MINE}${L.length ? ` <b class="minen">${L.length}</b>` : ''}</h2></div>
-   ${L.length ? `<div class="grid">${L.slice(0, 3).map((t) => card(t, done, fav)).join('')}</div>${L.length > 3 ? `<a class="btn" href="#/mine">اعرضها كلها (${L.length})</a>` : ''}` : mineNone()}</section>`;
-}
+// آخر موضوع نُشر ويستطيع التلميذ فتحه
+const pubAt = (t) => t.stampAt || t.createdAt || 0;
+const latestTopic = () => (S.topics || []).filter((x) => !x.locked && !x.private && pubAt(x)).sort((a, b) => pubAt(b) - pubAt(a))[0];
 function viewMine() {
   if (!S.topics) return viewDash();
   const G = mineGroups(), n = G.reduce((s, g) => s + g.L.length, 0), done = getDone(), fav = getFav();
@@ -677,10 +699,10 @@ function hwBanner() {
   const n = L[0];
   return `<a class="promo hwb" href="#/hw/${encodeURIComponent(n.id)}"><div><b>📬 ${n.read ? 'واجب منزلي ينتظر حلك' : 'وصلك واجب منزلي جديد'}: ${esc(n.title)}</b><span>${esc(n.message)}</span></div><span class="btn pri">افتح الواجب</span></a>${L.length > 1 ? `<p class="meta" style="margin:-6px 6px 14px"><a href="#/homework">لديك ${L.length} واجبات لم ترسل حلها</a></p>` : ''}`;
 }
-const pageHead = (back, title) => `${demoBar()}${header(`${topNav()}<span class="chip who">${esc(S.profile.name)}</span>${logoutBtn}`)}<main class="wrap"><div class="vh"><a class="btn sm" href="${back}">${ic('back', 16)} ${back === '#/' ? 'برنامجي' : 'واجباتي'}</a><h1 style="margin-top:14px">${title}</h1>`;
+const pageHead = (back, title) => `${top()}<main class="wrap"><div class="vh"><a class="btn sm" href="${back}">${ic('back', 16)} ${back === '#/me' ? 'حسابي' : 'واجباتي'}</a><h1 style="margin-top:14px">${title}</h1>`;
 function viewHomework() {
   const L = S.notes.filter(isHw);
-  root.innerHTML = `${pageHead('#/', 'واجباتي المنزلية')}</div>
+  root.innerHTML = `${pageHead('#/me', 'واجباتي المنزلية')}</div>
    <div class="list">${L.map((n) => { const [c, t] = hwState(n); return `<a class="item hwi" href="#/hw/${encodeURIComponent(n.id)}"><div class="grow"><b>${n.read ? '' : '🔴 '}${esc(n.title)}</b><small>${esc(n.message)}</small></div><span class="st ${c}">${t}</span><small>${fmtDate(n.createdAt)}</small></a>`; }).join('') || '<div class="empty">لا واجبات بعد. يظهر هنا كل واجب يرسله إليك الأستاذ.</div>'}</div></main>${footer()}`;
   acts({ logout: doLogout });
 }
@@ -770,8 +792,8 @@ function wireRedeem() {
 }
 function viewSubscribe() {
   const p = S.profile;
-  root.innerHTML = `${demoBar()}${header(`${topNav()}<span class="chip">${esc(p.name)}</span>${logoutBtn}`)}
-   <main class="wrap"><div class="vh"><a class="btn sm" href="#/">${ic('back', 16)} برنامجي</a><h1 style="margin-top:14px">الاشتراك</h1></div>
+  root.innerHTML = `${top()}
+   <main class="wrap"><div class="vh"><a class="btn sm" href="#/me">${ic('back', 16)} حسابي</a><h1 style="margin-top:14px">الاشتراك</h1></div>
    ${subBanner(p)}
    ${subWall('في منصة الأسطورة')}</main>${footer()}`;
   wireRedeem();
@@ -784,7 +806,7 @@ function viewTopic(id) {
   if (S.curTopic !== id) { S.curTopic = id; S.vtab = 'st'; }
   const t = all[i], done = getDone();
   if (t.locked) {
-    root.innerHTML = `${demoBar()}${header(`${topNav()}<span class="chip who">${esc(S.profile.name)}</span>${logoutBtn}`)}
+    root.innerHTML = `${top()}
     <main class="wrap"><div class="vh"><a class="btn sm noprint" href="${unitHref(t)}">${ic('back', 16)} ${esc(unitTitle(whereIs(t).unit, whereIs(t).term))}</a>
      <h1 style="margin-top:14px">${esc(t.title)}</h1>${STAMP}</div>
      <div class="panel" style="max-width:520px;margin:24px auto;text-align:center">
@@ -798,7 +820,7 @@ function viewTopic(id) {
   }
   const sb = sub(S.profile);
   if (!sb.active && !S.profile.preview) {
-    root.innerHTML = `${demoBar()}${header(`${topNav()}<span class="chip who">${esc(S.profile.name)}</span>${logoutBtn}`)}
+    root.innerHTML = `${top()}
     <main class="wrap"><div class="vh"><a class="btn sm noprint" href="${unitHref(t)}">${ic('back', 16)} ${esc(unitTitle(whereIs(t).unit, whereIs(t).term))}</a>
      <h1 style="margin-top:14px">${esc(t.title)}</h1></div>
      ${subWall('لفتح هذا الموضوع وكامل المنصة')}</main>${footer()}`;
@@ -813,26 +835,26 @@ function viewTopic(id) {
   const fav = getFav().has(id);
   const w = whereIs(t), sib = all.filter((x) => { const y = whereIs(x); return y.term === w.term && y.unit === w.unit && y.type === w.type; }), si = sib.indexOf(t);
   const prev = sib[si - 1], next = sib[si + 1], lesson = t.kind === 'lesson', inBook = !!bookOf(renderRich(t.statement)), hasSol = !(lesson || t.hwOf || inBook) || t.solution || t.solutionUrl; // كتاب التمارين فيه حلوله
-  root.innerHTML = `${demoBar()}${header(`${topNav()}<span class="chip who">${esc(S.profile.name)}</span>${logoutBtn}`)}
-  <main class="wrap">
-   <div class="vh"><a class="btn sm noprint" href="${unitHref(t)}">${ic('back', 16)} ${esc(unitTitle(whereIs(t).unit, whereIs(t).term))}</a>
-     <div class="tline"><span class="tag ${t.kind}">${KINDS[t.kind] || ''}</span> <span class="chip gold">${goldText(t)}</span>${w.term !== 'other' ? ` <span class="meta chip">${TERMS[w.term]}</span>` : ''}</div>
-     <h1>${esc(t.title)}</h1><div class="titlestamp">${t.access === 'vip' ? STAMP : ''}${dateStamp(t)}</div></div>
-   <div class="vtabs"><button class="btn ${showSol ? '' : 'on'}" data-act="tab" data-t="st">${ic('file')} ${bk && !showSol ? 'الكتاب' : lesson ? 'الدرس' : 'نص الموضوع'}</button>
-     ${hasSol ? `<button class="btn ${showSol ? 'on' : ''}" data-act="tab" data-t="sol">${ic('book')} الحل المفصّل ${unlocked && !todo ? '' : ic('lock', 15)}</button>` : ''}
-     <span class="sp"></span>
-     <button class="btn" data-act="fav">${ic('star')} ${fav ? 'في المفضلة' : 'أضف للمفضلة'}</button>
-     ${lesson || inBook ? '' : `<button class="btn" data-act="exam">${ic('timer')} وضع الاختبار</button>`}
-     <button class="btn" data-act="done">${ic('check')} ${done.has(id) ? 'تمّت مراجعته' : 'علّمه كمُنجَز'}</button></div>
+  const shut = showSol && (todo || !unlocked);
+  root.innerHTML = `${top()}
+  <main class="wrap topic" style="--c:${tcol(w.term)}">
+   <div class="vh"><a class="btn sm noprint" href="${unitHref(t)}">${ic('back', 16)} ${esc(unitTitle(w.unit, w.term))}</a>
+     <h1>${esc(t.title)}</h1><div class="titlestamp"><span class="tag ${t.kind}">${KINDS[t.kind] || ''}</span> <span class="chip gold">${goldText(t)}</span>${t.access === 'vip' ? STAMP : ''}${dateStamp(t)}</div></div>
+   ${hasSol ? `<div class="seg noprint"><button class="${showSol ? '' : 'on'}" aria-pressed="${!showSol}" data-act="tab" data-t="st">${inBook ? 'الكتاب' : lesson ? 'الدرس' : 'نص الموضوع'}</button><button class="${showSol ? 'on' : ''}" aria-pressed="${showSol}" data-act="tab" data-t="sol">${unlocked && !todo ? '' : ic('lock', 15) + ' '}الحل المفصل</button></div>` : ''}
    ${hw ? `<a class="promo hwb noprint" href="#/hw/${encodeURIComponent(hw.id)}"><div><b>📬 واجب منزلي من الأستاذ</b><span>${esc(hw.message)}</span></div><span class="btn sm pri">${hwReqs(hw).length ? '✓ أرسلتَ حلك' : 'أرسل حلك'}</span></a>` : ''}
    ${t.hwOf && !hasSol ? '<p class="meta noprint">الحل غير مرفق بهذا الواجب. ينشره الأستاذ لاحقًا، ويصلك إشعار عند نشره.</p>' : ''}
    ${S.timer && S.timer.id === id ? '<div class="timerbar">⏱ الوقت المتبقي: <b id="tm">--:--:--</b> <button class="btn sm" data-act="stopt">إيقاف</button></div>' : ''}
    ${showSol && todo ? `<div class="doc quiz" style="text-align:center"><h3>الحل يُفتح بعد أن ترسل حلك</h3><p class="meta">هذا الموضوع واجب منزلي. أرسل محاولتك للأستاذ أولًا.</p><a class="btn pri" style="width:auto" href="#/hw/${encodeURIComponent(hw.id)}">أرسل حلك</a></div>`
      : showSol && !unlocked ? quizHtml(t)
-     : `<div class="pdfbar noprint"><button class="btn sm" data-act="zout" aria-label="تصغير">${ic('minus')}</button><b id="zl">${Math.round(S.zoom * 100)}%</b><button class="btn sm" data-act="zin" aria-label="تكبير">${ic('plus')}</button><span class="sp"></span><button class="btn sm pri" data-act="pdf">${ic('dl')} تحميل PDF محمي</button></div>
-     <article class="doc pdfview${bk ? ' bkdoc' : ''}" id="doc" style="--z:${S.zoom}">${paperHtml(renderRich(showSol ? t.solution : t.statement), t) || '<p class="meta">لا يوجد محتوى نصي هنا.</p>'}
+     : `${bk ? '' : `<div class="pswitch noprint"><span>الخط</span>${PAPERS.map(([k, v]) => `<button aria-pressed="${paper() === k}" data-act="paper" data-k="${k}">${v}</button>`).join('')}</div>`}
+     <article class="doc pdfview${bk ? ' bkdoc' : ' pp-' + paper()}" id="doc" style="--z:${S.zoom}">${paperHtml(renderRich(showSol ? t.solution : t.statement), t) || '<p class="meta">لا يوجد محتوى نصي هنا.</p>'}
         ${(showSol ? t.solutionUrl : t.statementUrl) ? `<p><a class="btn" target="_blank" rel="noopener" href="${esc(showSol ? t.solutionUrl : t.statementUrl)}">فتح الملف المرفق (PDF)</a></p>` : ''}</article>`}
    <div class="nav2 noprint">${next ? `<a class="btn" href="#/topic/${encodeURIComponent(next.id)}">← ${esc(next.title.slice(0, 30))}</a>` : '<span></span>'}${prev ? `<a class="btn" href="#/topic/${encodeURIComponent(prev.id)}">${esc(prev.title.slice(0, 30))} →</a>` : '<span></span>'}</div>
+   <div class="tools noprint" role="toolbar" aria-label="أدوات القراءة">
+    ${shut ? '' : `<button data-act="zout" aria-label="تصغير">${ic('minus', 22)}</button><b id="zl">${Math.round(S.zoom * 100)}%</b><button data-act="zin" aria-label="تكبير">${ic('plus', 22)}</button><button data-act="pdf" aria-label="تحميل PDF محمي">${ic('dl', 22)}<span>PDF</span></button>`}
+    ${lesson || inBook ? '' : `<button data-act="exam">${ic('timer', 22)}<span>اختبار</span></button>`}
+    <button data-act="fav" aria-pressed="${fav}" class="${fav ? 'on' : ''}">${ic('star', 22)}<span>المفضلة</span></button>
+    <button class="fin" data-act="done" aria-pressed="${done.has(id)}">${done.has(id) ? ic('check', 18) + ' أنجزته' : 'علّمه منجزا'}</button></div>
   </main>${footer()}`;
   if (bk && root.querySelector('#doc')) mountBook(root.querySelector('#doc'), bk); else lazyTypeset(root.querySelector('#doc'));
   if (showSol && !unlocked && !todo) typeset(root.querySelector('.quiz'));
@@ -844,6 +866,7 @@ function viewTopic(id) {
     zin: () => { if (bk) return bkZoom(0.2); S.zoom = Math.min(1.6, +(S.zoom + 0.1).toFixed(2)); viewTopic(id); },
     zout: () => { if (bk) return bkZoom(-0.2); S.zoom = Math.max(0.7, +(S.zoom - 0.1).toFixed(2)); viewTopic(id); },
     pdf: () => pdfDialog(t),
+    paper: (el) => { try { localStorage.setItem('alo-paper', el.dataset.k); } catch (e) { /* لهذه الزيارة فقط */ } S.paper = el.dataset.k; const y = window.scrollY; viewTopic(id); window.scrollTo(0, y); },
     install: doInstall,
     fav: () => { const f = getFav(); f.has(id) ? f.delete(id) : f.add(id); setFav(f); viewTopic(id); },
     exam: () => { S.timer = { id, end: Date.now() + 210 * 60000 }; S.vtab = 'st'; viewTopic(id); },
@@ -860,6 +883,9 @@ function bkZoom(d) {
   doc.style.setProperty('--z', S.zoom); root.querySelector('#zl').textContent = Math.round(S.zoom * 100) + '%';
   if (at > 0) scrollBy(0, doc.getBoundingClientRect().top + at * doc.offsetHeight - innerHeight / 3);
 }
+// خط الورقة: الرسمي كمواضيع البكالوريا، أو الكراس بخط اليد. يُحفظ اختيار التلميذ على جهازه
+const PAPERS = [['off', 'ورقة رسمية'], ['note', 'كراس']];
+const paper = () => { if (!S.paper) { try { S.paper = localStorage.getItem('alo-paper'); } catch (e) { /* الافتراضي */ } if (S.paper !== 'note') S.paper = 'off'; } return S.paper; };
 function startTimer(id) {
   clearInterval(S.tmi);
   const el = root.querySelector('#tm');
@@ -899,8 +925,8 @@ function gradeQuiz(t) {
 /* ---------- الخدمات ---------- */
 async function viewServices() {
   const p = S.profile;
-  root.innerHTML = `${demoBar()}${header(`${topNav()}<span class="chip">${esc(p.name)}</span>${logoutBtn}`)}
-  <main class="wrap"><div class="vh"><a class="btn sm" href="#/">${ic('back', 16)} برنامجي</a><h1>خدمات الأستاذ لتلاميذه</h1><p class="meta">اختر الخدمة واكتب طلبك، وسيتواصل معك الأستاذ بعد مراجعته.</p></div>
+  root.innerHTML = `${top()}
+  <main class="wrap"><div class="vh"><a class="btn sm" href="#/me">${ic('back', 16)} حسابي</a><h1>خدمات الأستاذ لتلاميذه</h1><p class="meta">اختر الخدمة واكتب طلبك، وسيتواصل معك الأستاذ بعد مراجعته.</p></div>
   <div class="svc">${Object.entries(REQ_TYPES).map(([k, v]) => `<form class="panel" data-type="${k}"><h3 style="margin-top:0;color:var(--gold)">${{ course: '🔓', zoom: '🎥', books: '📚', plan: '🗺️' }[k] || '📩'} ${v}</h3>
     <p class="meta">${{ course: 'اطلب من الأستاذ فتح مواضيع الدورة الحصرية لحسابك، ويصلك إشعار عند فتحها.', zoom: 'حصة فردية أو لمجموعة صغيرة عبر زوم، تحدد فيها الدرس والوقت المناسب.', books: 'اطلب نسخة من مجلات الأستاذ وسلاسله وكتبه، واذكر العنوان الذي تريده.', plan: 'اذكر الوحدة (مثلًا الدوال الأسية واللوغاريتمية) ومستواك، فتصلك خطة عمل ومنهجية دراسة.' }[k] || ''}</p>
     <label>رسالتك</label><textarea name="message" required minlength="6" placeholder="${{ course: 'اسمك، والدورة التي تريد فتحها…', zoom: 'الدرس المطلوب، الأيام والساعات المناسبة…', books: 'عنوان المجلة أو الكتاب المطلوب…', plan: 'الوحدة التي تريد خطة لها ومستواك الحالي…' }[k] || 'اكتب طلبك…'}"></textarea>
