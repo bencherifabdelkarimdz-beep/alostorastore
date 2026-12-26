@@ -421,3 +421,15 @@ html,body{overflow-x:hidden;max-width:100%}.doc{overflow-wrap:anywhere}
 .top .btn,.who,.brand b{white-space:nowrap}
 @media print{.botnav{display:none!important}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+
+/* الترحيب بعد التسجيل */
+.welcome{max-width:560px;margin:7vh auto 40px;text-align:center}
+.welcome .logo-badge{height:84px;width:auto}
+.welcome .w1{margin:26px 0 0;font-size:1.5rem;font-weight:800;color:var(--gold)}
+.welcome h1{margin:0;font-size:clamp(2.1rem,9vw,3.4rem);line-height:1.35;overflow-wrap:anywhere}
+.welcome .w2{margin:6px 0 28px;font-size:1.35rem;font-weight:700}
+.welcome .w3{border-block:1px solid var(--line);padding:18px 6px;margin-bottom:24px}
+.welcome .w3 b,.welcome .w3 span{display:block}.welcome .w3 span{color:var(--mut);margin-top:4px}
+@media(prefers-reduced-motion:no-preference){.welcome h1{animation:wname .9s cubic-bezier(.2,.9,.3,1.2) both}@keyframes wname{from{opacity:0;transform:scale(.8)}}}
+#hwnb .chk{margin-top:10px;align-items:flex-start}#hwnb .chk input{margin-top:7px;flex:none}#hwnb [hidden],#hwnb[hidden],#hwdr[hidden]{display:none}
+.hwpv{margin-top:12px}.hwpv summary{cursor:pointer;color:var(--gold);font-weight:700}.hwpv .doc{margin-top:8px;max-height:46vh}

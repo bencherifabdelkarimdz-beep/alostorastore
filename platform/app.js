@@ -181,7 +181,7 @@ function watchNotes() {
     fresh.forEach((n) => { told.add(n.id); toast(n.text, isHw(n) ? 'ok' : ''); if (!isHw(n)) backend.markRead(n.id).catch(() => {}); });
     if (S.topics) saveOffline(uid, S);
     // وصل واجب والمنصة مفتوحة: نعيد قراءة المواضيع لأن الواجب قد يفتح موضوعًا جديدًا
-    if (S.topics && ns.some((n) => isHw(n) && !before.has(n.id) && !S.topics.some((t) => t.id === n.topicId && !t.locked))) {
+    if (S.topics && ns.some((n) => !before.has(n.id) && ((isHw(n) && !S.topics.some((t) => t.id === n.topicId && !t.locked)) || (!n.read && /^📖/.test(n.text))))) {
       try { const pr = await backend.getProfile(uid), tp = await backend.listTopicsForStudent(pr); S.profile = pr; S.topics = tp; saveOffline(uid, S); } catch (e) { /* عند الزيارة التالية */ }
     }
     if (/^#\/(homework)?$/.test(location.hash || '#/') && !typing()) render();
@@ -220,7 +220,7 @@ async function render() {
   if (!S.user) return viewAuth();
   if (!S.profile && S.noNet) return viewState('📴', 'لا يوجد اتصال بالإنترنت', S.noNet === 'stale' ? 'مرّت مدة طويلة دون اتصال. اتصل بالإنترنت مرة واحدة لتُجدَّد مواضيعك المحفوظة.' : 'اتصل بالإنترنت لفتح المنصة. بعد أول دخول تبقى مواضيعك المفتوحة محفوظة على جهازك.');
   if (!S.profile) return viewComplete();
-  if (S.profile.status === 'pending') return viewState('⏳', 'طلبك قيد المراجعة', 'سجّلتَ بنجاح يا ' + esc(S.profile.name) + '. سيراجع الأستاذ طلبك ويقبله قريبًا، وبعدها تفتح لك مواضيع شعبتك. أعد زيارة هذه الصفحة لاحقًا.');
+  if (S.profile.status === 'pending') return viewWelcome();
   if (S.profile.status === 'blocked') return viewState('🚫', 'لم يُقبل طلبك', 'تواصل مع الأستاذ إن كنتَ ترى أنّ في الأمر خطأ.');
   // قفل الحساب على جهاز واحد: يُربط بأول جهاز يدخل منه بعد القبول
   if (!S.profile.preview) {
@@ -352,6 +352,16 @@ function viewAuth() {
     } catch (er) { S.err = arErr(er); S.busy = false; viewAuth(); return; }
     S.busy = false;
   });
+}
+
+/* بعد التسجيل: تهنئة باسم المسجَّل، ثم ما ينتظره */
+function viewWelcome() {
+  root.innerHTML = `${demoBar()}${header(logoutBtn)}
+  <main class="wrap"><section class="welcome"><img class="logo-badge" src="logo-h.png" alt="الأستاذ بن شريف عبد الكريم">
+   <p class="w1">تهانينا</p><h1>${esc(S.profile.name)}</h1><p class="w2">مرحبًا بك مع أشبال الأسطورة</p>
+   <div class="w3"><b>طلبك وصل، وهو الآن عند الأستاذ</b><span>عندما يقبله تفتح لك دروس وتمارين ${esc(STREAMS[S.profile.stream] || 'شعبتك')}، ${LEVELS[S.profile.level] || ''}. أعد زيارة هذه الصفحة لاحقًا.</span></div>
+   <button class="btn pri" data-act="refresh">تحقّق من القبول</button></section></main>${footer()}`;
+  acts({ logout: doLogout, refresh: window.__on });
 }
 
 function viewState(icon, title, text) {
@@ -764,13 +774,13 @@ function viewTopic(id) {
     wireRedeem();
     return;
   }
-  const hw = S.notes.find((n) => isHw(n) && n.topicId === id), todo = hw && !hwReqs(hw).length;
+  const hw = S.notes.find((n) => isHw(n) && n.topicId === id), todo = hw && !hwReqs(hw).length && !t.solOpen;
   const showSol = S.vtab === 'sol';
   const unlocked = !!S.shown[id] || getUnlocked().has(id) || !(t.quiz && t.quiz.length);
   localStorage.setItem('alostora_last_' + S.user.uid, id);
   const fav = getFav().has(id);
   const w = whereIs(t), sib = all.filter((x) => { const y = whereIs(x); return y.term === w.term && y.unit === w.unit && y.type === w.type; }), si = sib.indexOf(t);
-  const prev = sib[si - 1], next = sib[si + 1], lesson = t.kind === 'lesson', hasSol = !lesson || t.solution || t.solutionUrl;
+  const prev = sib[si - 1], next = sib[si + 1], lesson = t.kind === 'lesson', hasSol = !(lesson || t.hwOf) || t.solution || t.solutionUrl;
   root.innerHTML = `${demoBar()}${header(`${topNav()}<span class="chip who">${esc(S.profile.name)}</span>${logoutBtn}`)}
   <main class="wrap">
    <div class="vh"><a class="btn sm noprint" href="${unitHref(t)}">${ic('back', 16)} ${esc(unitTitle(whereIs(t).unit, whereIs(t).term))}</a>
@@ -782,7 +792,8 @@ function viewTopic(id) {
      <button class="btn" data-act="fav">${ic('star')} ${fav ? 'في المفضلة' : 'أضف للمفضلة'}</button>
      ${lesson ? '' : `<button class="btn" data-act="exam">${ic('timer')} وضع الاختبار</button>`}
      <button class="btn" data-act="done">${ic('check')} ${done.has(id) ? 'تمّت مراجعته' : 'علّمه كمُنجَز'}</button></div>
-   ${hw ? `<a class="promo hwb noprint" href="#/hw/${encodeURIComponent(hw.id)}"><div><b>📬 واجب منزلي من الأستاذ</b><span>${esc(hw.message)}</span></div><span class="btn sm pri">${todo ? 'أرسل حلك' : '✓ أرسلتَ حلك'}</span></a>` : ''}
+   ${hw ? `<a class="promo hwb noprint" href="#/hw/${encodeURIComponent(hw.id)}"><div><b>📬 واجب منزلي من الأستاذ</b><span>${esc(hw.message)}</span></div><span class="btn sm pri">${hwReqs(hw).length ? '✓ أرسلتَ حلك' : 'أرسل حلك'}</span></a>` : ''}
+   ${t.hwOf && !hasSol ? '<p class="meta noprint">الحل غير مرفق بهذا الواجب. ينشره الأستاذ لاحقًا، ويصلك إشعار عند نشره.</p>' : ''}
    ${S.timer && S.timer.id === id ? '<div class="timerbar">⏱ الوقت المتبقي: <b id="tm">--:--:--</b> <button class="btn sm" data-act="stopt">إيقاف</button></div>' : ''}
    ${showSol && todo ? `<div class="doc quiz" style="text-align:center"><h3>الحل يُفتح بعد أن ترسل حلك</h3><p class="meta">هذا الموضوع واجب منزلي. أرسل محاولتك للأستاذ أولًا.</p><a class="btn pri" style="width:auto" href="#/hw/${encodeURIComponent(hw.id)}">أرسل حلك</a></div>`
      : showSol && !unlocked ? quizHtml(t)

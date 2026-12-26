@@ -248,11 +248,12 @@ async function firebaseBackend() {
     // ---- الواجبات المنزلية: وثيقة إشعار لكل تلميذ، ومعها فتح الموضوع له إن كان مقفلًا ----
     async sendHomework(items, message) {
       const batch = rid();
-      for (let i = 0; i < items.length; i += 200) {
+      for (let i = 0; i < items.length; i += 150) {
         const b = S.writeBatch(db);
-        for (const x of items.slice(i, i + 200)) {
+        for (const x of items.slice(i, i + 150)) {
           b.set(S.doc(S.collection(db, 'notifications')), { uid: x.uid, kind: 'hw', batch, topicId: x.topicId, title: x.title, message, text: '📬 واجب منزلي جديد: ' + x.title, read: false, createdAt: S.serverTimestamp() });
           if (x.grant) b.update(S.doc(db, 'users', x.uid), { vipTopics: S.arrayUnion(x.topicId) });
+          if (x.shut) b.update(S.doc(db, 'users', x.uid), { vipTopics: S.arrayRemove(x.shut) });
         }
         await b.commit();
       }
@@ -433,7 +434,7 @@ function demoBackend() {
       await wait(); const batch = rid(), a = jget('alo_nt');
       for (const x of items) {
         a.push({ id: 'n' + rid(), uid: x.uid, kind: 'hw', batch, topicId: x.topicId, title: x.title, message, text: '📬 واجب منزلي جديد: ' + x.title, read: false, createdAt: Date.now() });
-        if (x.grant) { const p = data.users[x.uid].profile; p.vipTopics = [...new Set([...(p.vipTopics || []), x.topicId])]; }
+        if (x.grant) { const p = data.users[x.uid].profile; p.vipTopics = [...new Set([...(p.vipTopics || []), x.topicId])].filter((t) => t !== x.shut); }
       }
       jset('alo_nt', a); save();
     },

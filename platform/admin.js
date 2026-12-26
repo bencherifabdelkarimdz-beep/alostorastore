@@ -252,7 +252,7 @@ function paneCur(pane) {
 }
 
 function paneTop(pane) {
-  const rows = A.topics.filter((t) => (A.fl === 'all' || t.level === A.fl) && (A.fs === 'all' || t.stream === A.fs));
+  const rows = A.topics.filter((t) => !t.hwOf && (A.fl === 'all' || t.level === A.fl) && (A.fs === 'all' || t.stream === A.fs));
   pane.innerHTML = `<div class="bar"><button class="btn pri" style="width:auto;margin:0" data-act="new">+ موضوع جديد</button><button class="btn" data-act="imp">استيراد ملف JSON</button><button class="btn" data-act="syncv">مزامنة قفل الحصريات</button><button class="btn" data-act="tosci">تحويل المواضيع الحالية إلى كل الشعب العلمية</button><input type="file" id="impf" accept=".json" hidden>
    <select id="fl" style="max-width:180px"><option value="all">كل المستويات</option>${Object.entries(LEVELS).map(([k, v]) => `<option value="${k}" ${A.fl === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
    <select id="fs2" style="max-width:200px"><option value="all">كل الشعب</option>${Object.entries(STREAMS).filter(([k]) => k !== 'all').map(([k, v]) => `<option value="${k}" ${A.fs === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
@@ -283,7 +283,7 @@ function paneTop(pane) {
     try {
       const arr = JSON.parse(await impf.files[0].text()); let n = 0;
       for (const t of arr) for (const st of t.streams || [t.stream]) {
-        const ex = A.topics.find((x) => x.title === t.title && x.stream === st);
+        const ex = A.topics.find((x) => !x.hwOf && x.title === t.title && x.stream === st);
         const { streams, ...rest } = t; await backend.saveTopic({ ...(ex ? { id: ex.id } : {}), ...rest, stream: st }); n++;
       }
       await loadTopics(); toast('تم استيراد ' + n + ' موضوع'); viewMain();
@@ -293,7 +293,7 @@ function paneTop(pane) {
     A.edit = blank({});
     render();
   });
-  pane.querySelectorAll('[data-act=hw]').forEach((b) => b.addEventListener('click', () => { const t = A.topics.find((x) => x.id === b.dataset.id); A.send = A.topics.filter((x) => x.title === t.title && x.level === t.level); render(); }));
+  pane.querySelectorAll('[data-act=hw]').forEach((b) => b.addEventListener('click', () => { const t = A.topics.find((x) => x.id === b.dataset.id); A.send = A.topics.filter((x) => !x.hwOf && x.title === t.title && x.level === t.level); render(); }));
   pane.querySelectorAll('[data-act=edit]').forEach((b) => b.addEventListener('click', () => { A.edit = { ...A.topics.find((t) => t.id === b.dataset.id) }; render(); }));
 }
 
@@ -320,8 +320,8 @@ function paneAcc(pane) {
 
 function paneOv(pane) {
   const c = (s) => A.users.filter((u) => u.status === s).length;
-  const byStream = Object.keys(STREAMS).filter((k) => !['all', 'sci', 'mt'].includes(k)).map((k) => [k, A.users.filter((u) => u.stream === k && u.status === 'approved').length, A.topics.filter((t) => t.published && fitsStream(t.stream, k)).length]).filter((r) => r[1] || r[2]);
-  pane.innerHTML = `<div class="stats"><div class="stat"><b>${A.users.length}</b><span>كل المسجَّلين</span></div><div class="stat"><b style="color:var(--gold)">${c('pending')}</b><span>قيد المراجعة</span></div><div class="stat"><b style="color:var(--green)">${c('approved')}</b><span>مقبولون</span></div><div class="stat"><b>${A.topics.filter((t) => t.published).length}</b><span>موضوعًا منشورًا</span></div></div>
+  const byStream = Object.keys(STREAMS).filter((k) => !['all', 'sci', 'mt'].includes(k)).map((k) => [k, A.users.filter((u) => u.stream === k && u.status === 'approved').length, A.topics.filter((t) => t.published && !t.hwOf && fitsStream(t.stream, k)).length]).filter((r) => r[1] || r[2]);
+  pane.innerHTML = `<div class="stats"><div class="stat"><b>${A.users.length}</b><span>كل المسجَّلين</span></div><div class="stat"><b style="color:var(--gold)">${c('pending')}</b><span>قيد المراجعة</span></div><div class="stat"><b style="color:var(--green)">${c('approved')}</b><span>مقبولون</span></div><div class="stat"><b>${A.topics.filter((t) => t.published && !t.hwOf).length}</b><span>موضوعًا منشورًا</span></div></div>
   <div class="list">${byStream.map(([k, u, t]) => `<div class="item"><div class="grow"><b>${STREAMS[k]}</b></div><span class="chip">${u} تلميذ مقبول</span><span class="chip">${t} موضوع متاح</span></div>`).join('') || '<div class="empty">لا بيانات بعد.</div>'}</div>`;
 }
 
@@ -329,15 +329,44 @@ function paneOv(pane) {
 // التلاميذ الذين يستطيعون فتح الموضوع: مقبولون، من مستواه وشعبته، ولهم دورته إن كان خاصًا بدورة
 const fitsUser = (t, u) => u.status === 'approved' && u.level === t.level && fitsStream(t.stream, u.stream) && (t.access !== 'course' || (u.courses || []).includes(t.course || 'functions'));
 // نموذج «خاص بـ» والرسالة: يُستعمل في محرر الموضوع وفي صفحة الإرسال. getTopics تعيد المواضيع كما هي الآن في النموذج
+// النص وحده: إن كُتب الحل داخل نص الموضوع تحت عنوان «حل» أو «تصحيح» يُحذف حتى العنوان التالي
+const SOLH = /^(#{1,4})\s*\**\s*(ال)?(حل|حلول|تصحيح|إجابة|اجابة)\s*\**\s*($|[:：\d(]|(ال)?(مفصل|مفصّل|تمرين|تمارين|جزء|سؤال|نموذجي|موضوع|تفصيلي))/;
+const SOLB = /^\s*\**\s*(ال)?(حل|تصحيح)(\s+(المفصل|المفصّل|النموذجي|التفصيلي))?\s*[:：]?\s*\**\s*[:：]?\s*$/;
+function onlyText(s) {
+  let cut = 0;
+  return String(s || '').split('\n').filter((l) => {
+    const h = l.match(/^(#{1,4})\s/), sol = l.match(SOLH);
+    if (sol) cut = cut ? Math.min(cut, sol[1].length) : sol[1].length;
+    else if (!cut && SOLB.test(l)) cut = 9;
+    else if (cut && h && h[1].length <= cut) cut = 0;
+    return !cut;
+  }).join('\n').trim();
+}
+const hasSol = (t) => !!(t.solution || t.solutionUrl);
+// هل يصل التلميذ الآن إلى الموضوع الأصلي وفيه حله؟
+const openNow = (t, us) => (t.published && t.access !== 'vip') || us.some((u) => t.id && (u.vipTopics || []).includes(t.id));
 function hwBox(box, getTopics, onChange) {
   const st = { to: 'all', ids: new Set(), q: '' };
   const pool = () => A.users.filter((u) => getTopics().some((t) => fitsUser(t, u)));
   const chosen = () => pool().filter((u) => (st.to === 'all' ? true : st.to === 'pick' ? st.ids.has(u.uid) : u.stream === st.to));
   box.innerHTML = `<label for="hwto">خاص بـ</label><select id="hwto"></select><div id="hwpick"></div>
     <label for="hwm">الرسالة التي تصل إلى التلاميذ</label><textarea id="hwm" maxlength="2000" style="min-height:110px">وصلك واجب منزلي جديد. حلّه على ورقتك، ثم أرسل حلك من صفحة «واجباتي».</textarea>
+    <label class="chk big" style="margin-top:14px"><input type="checkbox" id="hwns" checked> أرسل النص فقط، دون الحل</label>
+    <div id="hwnb"><p class="help">الحل لا يصل إلى أجهزة التلاميذ. يبقى عندك، وتنشره لهم متى أردت من تبويب «الواجبات المنزلية».</p>
+     <label class="chk" id="hwlk"><input type="checkbox" checked><span>الموضوع الأصلي مفتوح للتلاميذ ومعه الحل. أقفله حتى لا يرجعوا إليه.</span></label>
+     <label class="chk" id="hwpdf"><input type="checkbox"><span>أرفق ملف PDF الخاص بالموضوع (فعّله فقط إن كان الملف دون حل)</span></label>
+     <details class="hwpv"><summary>عاين ما يصل إلى التلميذ</summary><p class="help" id="hwcut">حُذف من النص جزء عنوانه «الحل».</p><div class="doc pv"></div></details></div>
     <p class="help" id="hwn"></p>`;
+  const ns = box.querySelector('#hwns'), lk = box.querySelector('#hwlk'), pdf = box.querySelector('#hwpdf'), pv = box.querySelector('.hwpv');
+  const noSol = () => {
+    const T = getTopics();
+    box.querySelector('#hwnb').hidden = !ns.checked;
+    lk.hidden = !T.some((t) => hasSol(t) && openNow(t, chosen())); pdf.hidden = !T.some((t) => t.statementUrl);
+    if (pv.open) { const x = T[0], c = onlyText(x.statement); box.querySelector('#hwcut').hidden = c === String(x.statement || '').trim(); const d = pv.querySelector('.doc'); d.innerHTML = renderRich(c) || '<p class="help">لا نص في هذا الموضوع. اكتب نصه، أو أرفق ملف PDF.</p>'; typeset(d); }
+  };
+  ns.addEventListener('change', () => count()); pv.addEventListener('toggle', noSol);
   const sel = box.querySelector('#hwto'), pick = box.querySelector('#hwpick'), n = box.querySelector('#hwn');
-  const count = () => { const c = chosen(), ex = c.filter((u) => !subInfo(u).active).length; n.textContent = (c.length ? 'سيصل إلى ' + c.length + ' من التلاميذ المقبولين.' : 'لم تختر أي تلميذ بعد، أو لا يوجد تلميذ مقبول بهذا المستوى وهذه الشعبة.') + (ex ? ' منهم ' + ex + ' انتهى اشتراكهم، فلن يفتحوا الموضوع قبل التجديد.' : ''); onChange(c.length); };
+  const count = () => { const c = chosen(), ex = c.filter((u) => !subInfo(u).active).length; n.textContent = (c.length ? 'سيصل إلى ' + c.length + ' من التلاميذ المقبولين.' : 'لم تختر أي تلميذ بعد، أو لا يوجد تلميذ مقبول بهذا المستوى وهذه الشعبة.') + (ex ? ' منهم ' + ex + ' انتهى اشتراكهم، فلن يفتحوا الموضوع قبل التجديد.' : ''); noSol(); onChange(c.length); };
   const rows = () => { const q = st.q.trim().toLowerCase(), L = pool().filter((u) => !q || (u.name + ' ' + u.email).toLowerCase().includes(q));
     pick.querySelector('.pick').innerHTML = L.map((u) => `<label class="chk"><input type="checkbox" value="${u.uid}" ${st.ids.has(u.uid) ? 'checked' : ''}><span>${esc(u.name)} <small>${STREAMS[u.stream] || ''}${subInfo(u).active ? '' : ' · اشتراك منتهٍ'}</small></span></label>`).join('') || '<div class="empty">لا يوجد تلميذ مطابق.</div>';
     pick.querySelectorAll('input[type=checkbox]').forEach((c) => c.addEventListener('change', () => { c.checked ? st.ids.add(c.value) : st.ids.delete(c.value); count(); })); };
@@ -351,10 +380,31 @@ function hwBox(box, getTopics, onChange) {
   };
   sel.addEventListener('change', () => { st.to = sel.value; draw(); });
   draw();
-  return { draw, users: chosen, message: () => box.querySelector('#hwm').value.trim() };
+  return { draw, users: chosen, message: () => box.querySelector('#hwm').value.trim(),
+    opts: () => ({ noSol: ns.checked, lock: !lk.hidden && lk.querySelector('input').checked, pdf: !pdf.hidden && pdf.querySelector('input').checked }) };
 }
 // يرسل الواجب، وينشر الموضوع إن كان مسودة لأن التلميذ لا يفتح إلا المنشور
-async function sendHw(topics, users, message) {
+// دون الحل: يُرسل نسخة فيها النص وحده، لأن وثيقة الموضوع الأصلي تحمل الحل معها إلى الجهاز
+const noText = (L, o) => o.noSol && L.some((t) => !onlyText(t.statement) && !(o.pdf && t.statementUrl));
+const NOTEXT = 'لا نص في هذا الموضوع ليصل إلى التلاميذ. اكتب نصه، أو أرفق ملف PDF، أو أرسله مع الحل.';
+async function sendTextOnly(topics, users, message, o) {
+  const pairs = users.map((u) => [u, topics.find((x) => fitsUser(x, u))]), used = [...new Set(pairs.map(([, t]) => t))], copy = new Map(), locked = o.lock ? topics.filter((t) => t.published && t.access !== 'vip') : [];
+  try {
+    // نقفل الأصل قبل أن يصل الإشعار، لأن المنصة تعيد قراءة المواضيع فور وصوله
+    for (const t of locked) await backend.saveTopic({ id: t.id, access: 'vip', private: false });
+    for (const t of used) {
+      const w = place(t, t.level, repStream(t.stream, t.level)), unit = t.unit || (SPECIAL[w.unit] ? '' : w.unit);
+      copy.set(t.id, await backend.saveTopic({ title: t.title, level: t.level, stream: t.stream, kind: t.kind || 'serie', year: t.year || '', term: t.term || '', unit, order: t.order || 0,
+        statement: onlyText(t.statement), statementUrl: (o.pdf && t.statementUrl) || '', solution: '', solutionUrl: '', quiz: [], access: 'vip', private: true, published: true, hwOf: t.id }));
+    }
+    await backend.sendHomework(pairs.map(([u, t]) => ({ uid: u.uid, topicId: copy.get(t.id), title: t.title, grant: true, ...(o.lock && (u.vipTopics || []).includes(t.id) ? { shut: t.id } : {}) })), message);
+  } catch (e) { for (const id of copy.values()) await backend.deleteTopic(id).catch(() => {}); for (const t of locked) await backend.saveTopic({ id: t.id, access: t.access || 'free', private: !!t.private }).catch(() => {}); throw e; }
+}
+async function sendHw(topics, users, message, o) {
+  if (o.noSol) {
+    await sendTextOnly(topics, users, message, o);
+    A.hw = null; A.tab = 'hw'; toast('📬 أُرسل الواجب دون الحل إلى ' + users.length + ' من التلاميذ', 'ok'); return;
+  }
   const items = users.map((u) => { const t = topics.find((x) => fitsUser(x, u)); return { uid: u.uid, topicId: t.id, title: t.title, grant: t.access === 'vip' }; });
   for (const t of topics) if (!t.published && items.some((i) => i.topicId === t.id)) await backend.saveTopic({ id: t.id, published: true });
   await backend.sendHomework(items, message);
@@ -365,16 +415,17 @@ function viewSend() {
   const L = A.send, t = L[0], ids = L.map((x) => x.id);
   root.innerHTML = `${demoBar()}${header('<button class="btn sm" data-act="back">← رجوع</button>')}
   <main class="wrap" style="max-width:680px"><h2 style="margin:24px 0 6px">إرسال واجب منزلي</h2><p class="meta">${esc(t.title)} · <span class="gold">${LEVELS[t.level] || ''} · ${[...new Set(L.map((x) => STREAMS[x.stream]))].join('، ')}</span></p>
-  <form id="f" class="panel"><div id="hwb"></div>${L.some((x) => !x.published) ? '<p class="help">هذا الموضوع مسودة، وسيُنشر عند الإرسال.</p>' : ''}<button class="btn pri"></button></form></main>`;
+  <form id="f" class="panel"><div id="hwb"></div>${L.some((x) => !x.published) ? '<p class="help" id="hwdr">هذا الموضوع مسودة، وسيُنشر عند الإرسال.</p>' : ''}<button class="btn pri"></button></form></main>`;
   const f = root.querySelector('#f'), btn = f.querySelector('.pri');
-  const box = hwBox(root.querySelector('#hwb'), () => L, (n) => { btn.textContent = n ? 'أرسل الواجب إلى ' + n : 'أرسل الواجب'; btn.disabled = !n; });
+  const box = hwBox(root.querySelector('#hwb'), () => L, (n) => { btn.textContent = n ? 'أرسل الواجب إلى ' + n : 'أرسل الواجب'; btn.disabled = !n; const d = f.querySelector('#hwdr'); if (d) d.hidden = f.querySelector('#hwns').checked; });
   bind({ back: () => { A.send = null; render(); } });
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
     const us = box.users(), msg = box.message();
     if (!msg) return toast('اكتب الرسالة التي تصل إلى التلاميذ', 'err');
+    if (noText(L, box.opts())) return toast(NOTEXT, 'err');
     btn.disabled = true;
-    try { await sendHw(L, us, msg); A.send = null; await Promise.all([loadTopics(), loadUsers()]); render(); } catch (er) { toast(arErr(er), 'err'); btn.disabled = false; }
+    try { await sendHw(L, us, msg, box.opts()); A.send = null; await Promise.all([loadTopics(), loadUsers()]); render(); } catch (er) { toast(arErr(er), 'err'); btn.disabled = false; }
   });
 }
 function paneHw(pane) {
@@ -384,11 +435,12 @@ function paneHw(pane) {
   pane.innerHTML = `<p class="help">لإرسال واجب جديد: من تبويب «المواضيع» اضغط «📬 أرسله كواجب» أمام الموضوع، أو أضف موضوعًا جديدًا وفعّل خيار الواجب.</p>
   <div class="list">${groups.map(([b, L]) => {
     const done = L.filter((n) => solsOf(n).length), fresh = L.reduce((k, n) => k + solsOf(n).filter((r) => r.status === 'new').length, 0);
+    const own = [...new Set(L.map((n) => n.topicId))].map((id) => A.topics.find((t) => t.id === id)).filter((t) => t && t.hwOf), shut = own.some((t) => !hasSol(t)), can = shut && own.some((t) => { const o = A.topics.find((x) => x.id === t.hwOf); return o && hasSol(o); });
     return `<details class="item hwg" data-b="${b}" ${A.openHw.has(b) ? 'open' : ''}><summary><b>${esc(L[0].title)}</b><small>${esc(L[0].message)}</small>
-      <span class="hwc"><span class="chip">${fmtDate(L[0].createdAt)}</span><span class="chip">أُرسل إلى ${L.length}</span><span class="chip">فتحه ${L.filter((n) => n.read).length}</span><span class="chip">وصل حل ${done.length}</span>${fresh ? `<span class="st pending">${fresh} حل جديد</span>` : ''}</span></summary>
+      <span class="hwc"><span class="chip">${fmtDate(L[0].createdAt)}</span><span class="chip">أُرسل إلى ${L.length}</span><span class="chip">فتحه ${L.filter((n) => n.read).length}</span><span class="chip">وصل حل ${done.length}</span>${own.length ? `<span class="chip">${shut ? 'أُرسل دون الحل' : 'نُشر الحل'}</span>` : ''}${fresh ? `<span class="st pending">${fresh} حل جديد</span>` : ''}</span></summary>
       ${[...L].sort((x, y) => solsOf(y).length - solsOf(x).length).map((n) => { const S = solsOf(n); return `<div class="hwr"><b>${esc(nameOf(n.uid))}</b> <span class="st ${S.length ? 'approved' : 'pending'}">${S.length ? 'أرسل حله' : n.read ? 'فتح الواجب' : 'لم يفتحه بعد'}</span>
         ${S.map((r) => `<div class="hws">${esc(r.message).replace(/https:\/\/[^\s<]+/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`).replace(/\n/g, '<br>')}<small class="meta">${fmtDate(r.createdAt)}</small>${r.status === 'new' ? `<button class="btn sm grn" data-act="ok" data-id="${r.id}" data-u="${n.uid}" data-n="${n.id}">✓ راجعته</button>` : '<small class="meta">راجعتَه</small>'}</div>`).join('')}</div>`; }).join('')}
-      <button class="btn sm red" data-act="delhw" data-b="${b}">سحب هذا الواجب</button></details>`; }).join('') || '<div class="empty">لم ترسل أي واجب بعد.</div>'}</div>`;
+      ${can ? `<button class="btn sm grn" data-act="solhw" data-b="${b}">انشر الحل لتلاميذ هذا الواجب</button> ` : ''}<button class="btn sm red" data-act="delhw" data-b="${b}">سحب هذا الواجب</button></details>`; }).join('') || '<div class="empty">لم ترسل أي واجب بعد.</div>'}</div>`;
   pane.querySelectorAll('.hws').forEach(typeset);
   pane.querySelectorAll('details').forEach((d) => d.addEventListener('toggle', () => (d.open ? A.openHw.add(d.dataset.b) : A.openHw.delete(d.dataset.b))));
   pane.querySelectorAll('[data-act=ok]').forEach((b) => b.addEventListener('click', async () => {
@@ -400,12 +452,22 @@ function paneHw(pane) {
       A.sols.forEach((x) => { if (x.id === b.dataset.id) x.status = 'done'; }); toast('تم، ووصل إشعار للتلميذ'); viewMain();
     } catch (e) { toast(arErr(e), 'err'); b.disabled = false; }
   }));
+  pane.querySelectorAll('[data-act=solhw]').forEach((b) => b.addEventListener('click', async () => {
+    const L = A.hw.filter((n) => n.batch === b.dataset.b), left = L.filter((n) => !solsOf(n).length).length;
+    if (!confirm('نشر الحل لـ ' + L.length + ' من التلاميذ؟' + (left ? ' منهم ' + left + ' لم يرسلوا حلهم بعد.' : ''))) return;
+    b.disabled = true;
+    try {
+      for (const id of new Set(L.map((n) => n.topicId))) { const t = A.topics.find((x) => x.id === id), o = t && A.topics.find((x) => x.id === t.hwOf); if (o) await backend.saveTopic({ id, solution: o.solution || '', solutionUrl: o.solutionUrl || '', solOpen: true }); }
+      await Promise.all(L.map((n) => backend.notify(n.uid, '📖 نشر الأستاذ حل الواجب: ' + n.title).catch(() => {})));
+      await loadTopics(); toast('نُشر الحل، ووصل إشعار إلى التلاميذ', 'ok'); viewMain();
+    } catch (e) { toast(arErr(e), 'err'); b.disabled = false; }
+  }));
   pane.querySelectorAll('[data-act=delhw]').forEach((b) => b.addEventListener('click', async () => {
     const L = A.hw.filter((n) => n.batch === b.dataset.b);
     if (!confirm('سحب الواجب من ' + L.length + ' من التلاميذ؟ يختفي من صفحاتهم، ولا تظهر لك الحلول التي وصلت منه.')) return;
     // الموضوع الخاص بالواجب يُقفل معه، إلا إن وصل التلميذ في واجب آخر. أما غيره فيبقى مفتوحًا كما هو
     const rows = L.map((n) => ({ ...n, revoke: A.topics.some((t) => t.id === n.topicId && t.private) && !A.hw.some((x) => x.batch !== n.batch && x.uid === n.uid && x.topicId === n.topicId) }));
-    try { await backend.deleteHomework(rows); A.hw = null; await loadUsers(); toast('سُحب الواجب'); viewMain(); } catch (e) { toast(arErr(e), 'err'); }
+    try { await backend.deleteHomework(rows); for (const id of new Set(L.map((n) => n.topicId))) if (A.topics.some((t) => t.id === id && t.hwOf) && !A.hw.some((x) => x.batch !== b.dataset.b && x.topicId === id)) await backend.deleteTopic(id); A.hw = null; await loadTopics(); await loadUsers(); toast('سُحب الواجب'); viewMain(); } catch (e) { toast(arErr(e), 'err'); }
   }));
 }
 
@@ -460,13 +522,13 @@ function viewEditor() {
   // الواجب: يتبع المستوى والشعبة والوصول المختارة في النموذج نفسه
   const hwon = f.querySelector('#hwon'), hwb = f.querySelector('#hwb'), save = f.querySelector('#save');
   let hw = null;
-  const cur = () => { const a = f.elements.access.value; return [{ level: f.elements.level.value, stream: f.elements.stream.value, access: a === 'private' ? 'vip' : a, course: f.elements.course.value }]; };
+  const cur = () => { const a = f.elements.access.value; return [{ id: t.id, statement: f.statement.value, solution: f.solution.value, statementUrl: f.statementUrl.value.trim(), solutionUrl: f.solutionUrl.value.trim(), published: f.published.checked, level: f.elements.level.value, stream: f.elements.stream.value, access: a === 'private' ? 'vip' : a, course: f.elements.course.value }]; };
   const label = (n) => { save.textContent = hwon.checked ? (n ? 'حفظ وإرسال الواجب إلى ' + n : 'حفظ وإرسال الواجب') : 'حفظ'; };
   hwon.addEventListener('change', () => {
     hwb.hidden = !hwon.checked;
     if (hwon.checked) { if (!t.id && f.elements.access.value === 'free') f.elements.access.value = 'private'; if (hw) hw.draw(); else hw = hwBox(hwb, cur, label); } else label();
   });
-  ['level', 'stream', 'access', 'course'].forEach((k) => f.elements[k].addEventListener('change', () => { if (hw && hwon.checked) hw.draw(); }));
+  ['level', 'stream', 'access', 'course', 'published', 'statement', 'solution', 'statementUrl', 'solutionUrl'].forEach((k) => f.elements[k].addEventListener('change', () => { if (hw && hwon.checked) hw.draw(); }));
   bind({
     back: () => { A.edit = null; render(); },
     pv: (el) => { which = el.dataset.w; root.querySelectorAll('[data-act=pv]').forEach((b) => b.classList.toggle('on', b === el)); draw(); },
@@ -476,15 +538,17 @@ function viewEditor() {
     e.preventDefault();
     const d = Object.fromEntries(new FormData(f));
     const topic = { ...(t.id ? { id: t.id } : {}), title: d.title.trim(), level: d.level, stream: d.stream, kind: d.kind, access: d.access === 'private' ? 'vip' : d.access || 'free', private: d.access === 'private', ...(d.access === 'course' ? { course: d.course || 'functions' } : {}), term: d.term, unit: d.unit || '', year: d.year.trim(), order: Number(d.order) || 0,
-      statement: d.statement, solution: d.solution, quiz: textToQuiz(d.quiz), statementUrl: d.statementUrl.trim(), solutionUrl: d.solutionUrl.trim(), published: !!d.published || hwon.checked };
+      statement: d.statement, solution: d.solution, quiz: textToQuiz(d.quiz), statementUrl: d.statementUrl.trim(), solutionUrl: d.solutionUrl.trim(), published: !!d.published || (hwon.checked && !hw.opts().noSol) };
     if (!topic.title) return toast('اكتب عنوان الموضوع', 'err');
     const us = hwon.checked ? hw.users() : null, msg = us && hw.message();
     if (us && !us.length) return toast('اختر من يصله الواجب', 'err');
     if (us && !msg) return toast('اكتب الرسالة التي تصل إلى التلاميذ', 'err');
+    const o = us && hw.opts();
+    if (us && noText([topic], o)) return toast(NOTEXT, 'err');
     save.disabled = true;
     try { topic.id = await backend.saveTopic(topic); } catch (er) { toast(arErr(er), 'err'); save.disabled = false; return; }
     A.edit = null;
-    try { if (us) await sendHw([topic], us, msg); else toast('تم الحفظ'); } catch (er) { toast('حُفظ الموضوع، لكن لم يُرسل الواجب: ' + arErr(er), 'err'); A.send = [topic]; }
+    try { if (us) await sendHw([topic], us, msg, o); else toast('تم الحفظ'); } catch (er) { toast('حُفظ الموضوع، لكن لم يُرسل الواجب: ' + arErr(er), 'err'); A.send = [topic]; }
     await Promise.all([loadTopics(), loadUsers()]); render();
   });
 }
