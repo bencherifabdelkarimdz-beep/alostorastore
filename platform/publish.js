@@ -1,12 +1,12 @@
 // نشر موضوع جاهز بفتح رابط واحد: publish.html?t=<المعرّف>#<المفتاح>
 // الموضوع مشفّر في inbox/<المعرّف>.enc (المستودع عام)، والمفتاح في الرابط فقط بعد # فلا يصل إلى الخادم.
 // الكتابة في Firestore تتم بحساب المشرف المسجَّل في هذا المتصفح، كما في لوحة المشرف.
-import { backend, STREAMS, LEVELS, esc, arErr } from './core.js?v=publish2';
+import { backend, STREAMS, LEVELS, esc, arErr, announce, fitsStream } from './core.js?v=publish3';
 
 const root = document.getElementById('app');
 const id = new URLSearchParams(location.search).get('t') || '';
 const key = location.hash.slice(1);
-const LOCK = { free: 'مفتوح لكل التلاميذ المقبولين', course: 'لأصحاب الدورة فقط', vip: 'مقفل إلى أن تفتحه أنت' };
+const LOCK = { free: 'مفتوح لكل التلاميذ المقبولين', course: 'لأصحاب الدورة فقط', vip: 'لكل تلميذ مقبول' };
 let topics = null, uid = null, busy = false;
 
 const page = (icon, title, body) => {
@@ -49,7 +49,13 @@ async function run() {
     for (const i of ids) { try { await backend.deleteTopic(i); } catch (er) { /* يبقى */ } }
     throw e;
   }
-  await done(ids, 'نُشر الموضوع في المنصة');
+  let n = 0;
+  try { // النشر تم: يُفتح للمقبولين ويصلهم إشعار. إن تعذر ذلك يبقى زر الفتح في الصفحة
+    const us = await backend.listUsers(), seen = new Set();
+    for (const t of (await backend.listAllTopics()).filter((x) => ids.includes(x.id))) { await announce(t, us); us.forEach((u) => { if (u.status === 'approved' && u.level === t.level && fitsStream(t.stream, u.stream)) seen.add(u.uid); }); }
+    n = seen.size;
+  } catch (e) { return done(ids, 'نُشر الموضوع، ولم يكتمل فتحه للتلاميذ'); }
+  await done(ids, 'نُشر الموضوع في المنصة', n);
 }
 
 // الموضوع منشور من قبل: لا نكتب فوق تعديلاتك إلا بطلبك
@@ -67,16 +73,16 @@ function exists(old) {
   bindOpen(old);
 }
 
-async function done(ids, msg) {
+async function done(ids, msg, n) {
   const saved = (await backend.listAllTopics()).filter((t) => ids.includes(t.id));
   if (saved.length !== ids.length) throw new Error('لم يظهر الموضوع بعد الحفظ. تحقق من لوحة المشرف.');
   const vip = saved.filter((t) => t.access === 'vip');
-  page('✅', msg, `${names(saved)}${vip.length ? '<p>يرى التلاميذ العنوان فقط، ولا يفتح المحتوى إلا بموافقتك.</p>' + openBtn : ''}${sendBtn(saved)}${links}`);
+  page('✅', msg, `${names(saved)}${n !== undefined ? `<p>${n ? `فُتح لـ ${n} من تلاميذك المقبولين، ووصلهم إشعار. ويفتح لكل من تقبله لاحقًا.` : 'يفتح لكل تلميذ تقبله.'}</p>` : vip.length ? openBtn : ''}${sendBtn(saved)}${links}`);
   bindOpen(saved);
 }
 
 const sendBtn = (ts) => `<p><a class="btn" href="./admin.html#send=${ts.map((t) => t.id).join(',')}">📬 أرسله كواجب منزلي مع رسالة</a></p>`;
-const openBtn = '<p><button class="btn grn" id="op">🔓 افتحه لكل التلاميذ المقبولين</button></p><p class="help">لفتحه لتلميذ واحد: لوحة المشرف، ثم اسم التلميذ، ثم «فتح كل المواضيع».</p>';
+const openBtn = '<p><button class="btn grn" id="op">🔓 افتحه لكل التلاميذ المقبولين</button></p><p class="help">لفتحه لتلميذ واحد: لوحة المشرف، ثم «فتح كل المواضيع» أمام اسمه.</p>';
 function bindOpen(list) {
   if (!root.querySelector('#op')) return;
   on('#op', guard(async () => {
@@ -84,8 +90,8 @@ function bindOpen(list) {
     const us = (await backend.listUsers()).filter((u) => u.status === 'approved');
     if (!confirm(`سيُفتح هذا الموضوع وحده لـ ${us.length} تلميذًا مقبولًا. متابعة؟`)) return;
     page('⏳', 'جارٍ الفتح', '');
-    for (const u of us) { await backend.setVipTopics(u.uid, ids); await backend.notify(u.uid, 'فتح لك الأستاذ موضوعًا جديدًا 🎉 تجده في «المفتوحة لي».').catch(() => {}); }
-    page('🔓', `فُتح الموضوع لـ ${us.length} تلميذًا`, `${links}<p class="help">من تقبله لاحقًا تفتحه له من لوحة المشرف.</p>`);
+    for (const u of us) { await backend.setVipTopics(u.uid, ids); await backend.notify(u.uid, 'فتح لك الأستاذ موضوعًا جديدًا 🎉 تجده في «حصرياتي».').catch(() => {}); }
+    page('🔓', `فُتح الموضوع لـ ${us.length} تلميذًا`, `${links}<p class="help">ويفتح لكل من تقبله لاحقًا.</p>`);
   }));
 }
 

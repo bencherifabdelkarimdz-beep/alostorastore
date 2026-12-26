@@ -237,7 +237,7 @@ async function firebaseBackend() {
     bindDevice: (uid, deviceId) => S.updateDoc(S.doc(db, 'users', uid), { deviceId }),
     resetDevice: (uid) => S.updateDoc(S.doc(db, 'users', uid), { deviceId: '' }),
     // إشعارات داخل المنصة
-    notify: (uid, text) => S.addDoc(S.collection(db, 'notifications'), { uid, text, read: false, createdAt: S.serverTimestamp() }),
+    notify: (uid, text, topicId) => S.addDoc(S.collection(db, 'notifications'), { uid, text, ...(topicId ? { topicId } : {}), read: false, createdAt: S.serverTimestamp() }),
     async myNotifications(uid) {
       const s = await S.getDocs(S.query(S.collection(db, 'notifications'), S.where('uid', '==', uid)));
       return s.docs.map((d) => ({ id: d.id, ...d.data(), createdAt: ms(d.data().createdAt) })).sort((a, b) => b.createdAt - a.createdAt);
@@ -426,7 +426,7 @@ function demoBackend() {
     async setCourse(uid, course, on) { const pr = data.users[uid].profile; const st = new Set(pr.courses || []); on ? st.add(course) : st.delete(course); pr.courses = [...st]; save(); },
     async bindDevice(uid, deviceId) { data.users[uid].profile.deviceId = deviceId; save(); },
     async resetDevice(uid) { data.users[uid].profile.deviceId = ''; save(); },
-    async notify(uid, text) { const a = JSON.parse(localStorage.getItem('alo_nt') || '[]'); a.push({ id: 'n' + rid(), uid, text, read: false, createdAt: Date.now() }); localStorage.setItem('alo_nt', JSON.stringify(a)); },
+    async notify(uid, text, topicId) { const a = JSON.parse(localStorage.getItem('alo_nt') || '[]'); a.push({ id: 'n' + rid(), uid, text, topicId, read: false, createdAt: Date.now() }); localStorage.setItem('alo_nt', JSON.stringify(a)); },
     async myNotifications(uid) { return JSON.parse(localStorage.getItem('alo_nt') || '[]').filter((n) => n.uid === uid).sort((a, b) => b.createdAt - a.createdAt); },
     async markRead(id) { const a = JSON.parse(localStorage.getItem('alo_nt') || '[]'); a.forEach((n) => { if (n.id === id) n.read = true; }); localStorage.setItem('alo_nt', JSON.stringify(a)); },
     watchNotifications: (uid, cb) => watch(() => jget('alo_nt').filter((n) => n.uid === uid).sort((a, b) => b.createdAt - a.createdAt), cb),
@@ -482,3 +482,13 @@ function demoBackend() {
 }
 
 export const backend = DEMO ? demoBackend() : await firebaseBackend();
+
+// موضوع منشور جديد: يُفتح لكل تلميذ مقبول تناسبه شعبته ومستواه، ويصله إشعار يفتح الموضوع نفسه. تعيد عدد من وصلهم
+export async function announce(t, users) {
+  const us = users.filter((u) => u.status === 'approved' && u.level === t.level && fitsStream(t.stream, u.stream) && (t.access !== 'course' || (u.courses || []).includes(t.course || 'functions')));
+  for (const u of us) {
+    if (t.access === 'vip') await backend.setVipTopics(u.uid, [t.id]);
+    await backend.notify(u.uid, '📘 موضوع جديد: ' + t.title, t.id).catch(() => {});
+  }
+  return us.length;
+}
