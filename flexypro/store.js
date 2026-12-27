@@ -7,6 +7,7 @@ const FRESH = () => ({
   settings: {
     shop: 'محلّي',
     sendMode: 'phone', // modem | phone | wallet
+    sendModeAuto: true, // يُضبط حسب الجهاز ما لم يختر المستخدم يدويًّا
     theme: 'light',
     operators: structuredClone(DEFAULT_OPERATORS),
   },

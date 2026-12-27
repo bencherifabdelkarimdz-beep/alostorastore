@@ -4,6 +4,18 @@ import * as S from './store.js';
 import * as B from './bridge.js';
 
 let state = S.load();
+
+// ---- اكتشاف الجهاز وضبط طريقة الإرسال تلقائيًّا ----
+// الهاتف → اتصال USSD عبر الشريحة · الكمبيوتر → مودم USB
+const isMobileDevice = () =>
+  /Android|iPhone|iPad|iPod|Mobile|Silk|KFAPWI/i.test(navigator.userAgent) ||
+  (navigator.maxTouchPoints > 1 && matchMedia('(pointer:coarse)').matches);
+const autoSendMode = () => (isMobileDevice() ? 'phone' : 'modem');
+if (state.settings.sendModeAuto !== false) {
+  const m = autoSendMode();
+  if (state.settings.sendMode !== m) { state.settings.sendMode = m; S.save(state); }
+}
+
 let bridge = { checked: false, ok: false, ports: [], ver: '' };
 let sending = false;
 async function checkBridge() {
@@ -254,10 +266,12 @@ function vSettings() {
     <div class="field"><label>اسم المحل</label><input id="shop" value="${esc(st.shop)}"></div>
     <div class="field"><label>طريقة الإرسال</label>
       <select id="mode">
-        <option value="phone" ${st.sendMode === 'phone' ? 'selected' : ''}>الهاتف (اتصال USSD)</option>
-        <option value="modem" ${st.sendMode === 'modem' ? 'selected' : ''}>مودم على الكمبيوتر (نسخ الكود)</option>
-        <option value="wallet" ${st.sendMode === 'wallet' ? 'selected' : ''}>حساب موزّع/محفظة (تسجيل فقط)</option>
-      </select></div>
+        <option value="auto" ${st.sendModeAuto !== false ? 'selected' : ''}>تلقائي (حسب الجهاز)</option>
+        <option value="phone" ${st.sendModeAuto === false && st.sendMode === 'phone' ? 'selected' : ''}>الهاتف (اتصال USSD)</option>
+        <option value="modem" ${st.sendModeAuto === false && st.sendMode === 'modem' ? 'selected' : ''}>مودم على الكمبيوتر</option>
+        <option value="wallet" ${st.sendModeAuto === false && st.sendMode === 'wallet' ? 'selected' : ''}>حساب موزّع/محفظة (تسجيل فقط)</option>
+      </select>
+      <p class="hint">${st.sendModeAuto !== false ? (isMobileDevice() ? '📱 اكتُشف هاتف ← الإرسال عبر شريحة الهاتف.' : '💻 اكتُشف كمبيوتر ← الإرسال عبر مودم USB.') : 'الوضع مضبوط يدويًّا. اختر «تلقائي» ليضبطه حسب الجهاز.'}</p></div>
     <div class="field"><label>المظهر</label>
       <select id="theme"><option value="light" ${st.theme === 'light' ? 'selected' : ''}>نهاري</option><option value="dark" ${st.theme === 'dark' ? 'selected' : ''}>ليلي</option></select></div>
     <h3 class="sh">المتعاملون</h3>
@@ -286,7 +300,12 @@ function vSettings() {
     <p class="ver">الأسطورة GSM Flexy Pro — نسخة الويب · تعمل دون إنترنت · بياناتك على جهازك وحده.</p>
   </section>`;
   $('#shop').onchange = (e) => { state.settings.shop = e.target.value; S.save(state); };
-  $('#mode').onchange = (e) => { state.settings.sendMode = e.target.value; S.save(state); toast('حُفظ'); };
+  $('#mode').onchange = (e) => {
+    const v = e.target.value;
+    if (v === 'auto') { state.settings.sendModeAuto = true; state.settings.sendMode = autoSendMode(); }
+    else { state.settings.sendModeAuto = false; state.settings.sendMode = v; }
+    commit(); toast('حُفظ');
+  };
   $('#theme').onchange = (e) => { state.settings.theme = e.target.value; commit(); };
   app.querySelectorAll('input[data-op]').forEach((inp) => { inp.onchange = () => { const o = state.settings.operators[inp.dataset.op]; o[inp.dataset.f] = inp.dataset.f === 'profit' ? Number(inp.value) || 0 : inp.value; S.save(state); toast('حُفظ المتعامل'); }; });
   $('#installApp').onclick = installApp;
