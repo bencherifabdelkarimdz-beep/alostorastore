@@ -102,7 +102,7 @@ export function renderRich(src) {
   const out = [];
   let list = null;
   let para = [];
-  const lineCls = (l) => (/^\*\*\d+\)\*\*/.test(l) ? 'ln q1' : /^\s*(?:[أبجدهـو]|[a-z])\s*[–\-]\s/.test(l) ? 'ln q2' : 'ln');
+  const lineCls = (l) => (/^\*\*\d+\)\*\*/.test(l) ? 'ln q1' : /^\s*(?:[أبجدهـو]|[a-z])\s*[–-]\s/.test(l) ? 'ln q2' : 'ln');
   const flushP = () => { if (para.length) { out.push('<div class="pl">' + para.map((l) => '<div class="' + lineCls(l) + '">' + inline(l) + '</div>').join('') + '</div>'); para = []; } };
   const flushL = () => {
     if (list) { out.push('<' + list.t + '>' + list.items.map((i) => '<li>' + inline(i) + '</li>').join('') + '</' + list.t + '>'); list = null; }

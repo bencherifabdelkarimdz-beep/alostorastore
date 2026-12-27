@@ -1,0 +1,30 @@
+# فحوص سريعة تعمل عند كل دفع وكل طلب دمج على كامل المستودع (صياغة، سلامة، اختبارات، جودة).
+name: الفحوص السريعة
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  quality:
+    name: صياغة + سلامة + اختبارات + جودة
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: فحص سلامة المستودع
+        run: npm run check
+      - name: اختبارات الوحدة
+        run: npm test
+      - name: جودة الكود (ESLint)
+        run: npm run lint

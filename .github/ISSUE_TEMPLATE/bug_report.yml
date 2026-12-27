@@ -1,0 +1,17 @@
+name: بلاغ عن خطأ
+description: أبلغ عن مشكلة في المنصّة أو في أحد البرامج.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes: { label: ما المشكلة؟, description: صف ما حدث وما كنت تتوقّعه. }
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes: { label: خطوات إعادة المشكلة, placeholder: "1) ... 2) ... 3) ..." }
+  - type: input
+    id: device
+    attributes: { label: الجهاز والمتصفح, placeholder: "أندرويد/كروم، ويندوز/إيدج..." }
+  - type: input
+    id: role
+    attributes: { label: الحساب, placeholder: "تلميذ / مشرف" }

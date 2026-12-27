@@ -1,0 +1,11 @@
+name: اقتراح ميزة
+description: اقترح إضافة أو تحسينًا.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes: { label: الفكرة, description: ما الذي تريد إضافته ولماذا؟ }
+    validations: { required: true }
+  - type: textarea
+    id: benefit
+    attributes: { label: الفائدة, description: من يستفيد منها وكيف؟ }
