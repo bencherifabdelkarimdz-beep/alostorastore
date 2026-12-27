@@ -268,14 +268,21 @@ async function firebaseBackend() {
     },
     // إذن إرسال الإشعارات فقط، من حساب Google صاحب المشروع. نربطه بحساب المشرف الحالي ولا نسجّل الدخول به:
     // تسجيل الدخول بـGoogle بنفس البريد قد يلغي كلمة سر حساب المشرف
-    async googleToken() {
+    // consent: يعيد إظهار خانة الإذن لمن تركها فارغة
+    async googleToken(consent) {
       const G = A.GoogleAuthProvider, p = new G(), u = auth.currentUser;
       p.addScope('https://www.googleapis.com/auth/firebase.messaging');
+      p.setCustomParameters({ prompt: consent ? 'consent select_account' : 'select_account' });
       const linked = u.providerData.some((x) => x.providerId === 'google.com');
       let c;
       try { c = G.credentialFromResult(await (linked ? A.reauthenticateWithPopup(u, p) : A.linkWithPopup(u, p))); }
       catch (e) { c = /credential-already-in-use|email-already-in-use/.test(e.code) ? G.credentialFromError(e) : null; if (!c || !c.accessToken) throw e; }
       return c.accessToken;
+    },
+    // نسيان حساب Google المربوط كي يُختار غيره. لا يُفك إلا إن بقي الدخول بكلمة السر
+    async googleForget() {
+      const u = auth.currentUser, has = (id) => u.providerData.some((x) => x.providerId === id);
+      if (has('google.com') && has('password')) await A.unlink(u, 'google.com');
     },
     async myNotifications(uid) {
       const s = await S.getDocs(S.query(S.collection(db, 'notifications'), S.where('uid', '==', uid)));
