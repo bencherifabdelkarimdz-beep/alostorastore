@@ -164,7 +164,7 @@ const demoBar = () => offBar() + (S.profile && S.profile.preview
 window.__pv = (v) => { [S.profile.level, S.profile.stream] = v.split('/'); if (/^#\/unit\//.test(location.hash)) location.hash = '#/'; S.profile.vipTopics = []; S.topics = null; render(); };
 // شريط سفلي ثابت على الهاتف. خارج الرأس كي لا يقيّده تمويه الرأس
 // في صفحة الموضوع يحل شريط أدوات القراءة محل شريط الأقسام على الهاتف
-const footer = () => `${S.profile && S.profile.status === 'approved' && S.topics ? `<nav class="botnav" aria-label="أقسام المنصة">${navLinks(22)}</nav>` : ''}<div class="foot"><span class="motto">الأسطورة مر من هنا، أفسحوا الطريق</span><span class="pw">تحيات أبو حرب أسيد في العالم الموازي</span>${socials()}© 2026 الأستاذ بن شريف عبد الكريم · <a href="../">متجر الأسطورة</a> · <a href="#/install">تثبيت التطبيق</a> · <a href="#/check">فحص الجهاز</a></div>`;
+const footer = () => `${S.profile && S.profile.status === 'approved' && S.topics ? `<nav class="botnav" aria-label="أقسام المنصة">${navLinks(22)}</nav>` : ''}<div class="foot"><span class="motto">الأسطورة مر من هنا، أفسحوا الطريق</span><span class="pw">تحيات أبو حرب أسيد في العالم الموازي</span>${socials()}© 2026 الأستاذ بن شريف عبد الكريم · <a href="../mawsuat.html">موسوعة الأسطورة</a> · <a href="../">متجر الأسطورة</a> · <a href="#/install">تثبيت التطبيق</a> · <a href="#/check">فحص الجهاز</a></div>`;
 const logoutBtn = '<button class="btn sm" data-act="logout">خروج</button>';
 
 function deviceId() {
@@ -488,7 +488,9 @@ const N = { lesson: ['درس واحد', 'درسان', 'دروس', 'درسًا'],
 const countText = (L) => ['lesson', 'ex', 'bac', 'exam'].map((k) => { const n = L.filter((t) => whereIs(t).type === k).length; return n ? count(n, N[k]) : ''; }).filter(Boolean).join('، ');
 // الشعبة والمستوى والسنة بالأصفر الذهبي
 const goldText = (t) => [STREAMS[t.stream], LEVELS[t.level], t.year].filter(Boolean).map((x) => esc(String(x))).join(' · ');
-const card = (t, done, fav) => `<a class="card" href="#/topic/${encodeURIComponent(t.id)}">
+// غلاف البطاقة بأيقونات موسوعة الأسطورة
+const COVER = { lesson: '📘', serie: '📝', exclusive: '⭐', bac: '🏆', test: '✍️', devoir: '📄' };
+const card = (t, done, fav) => `<a class="card" href="#/topic/${encodeURIComponent(t.id)}"><span class="cover" aria-hidden="true">${isRef(t) ? '📚' : COVER[t.kind] || '📄'}</span>
         ${done.has(t.id) ? '<span class="done">✓</span>' : ''}${fav.has(t.id) ? '<span class="favmark">⭐</span>' : ''}
         <span class="tag ${t.kind}">${KINDS[t.kind] || ''}</span>${t.private ? ' <span class="tag exclusive">واجب خاص</span>' : ''}${pubVip(t) ? ' ' + STAMP : ''}${t.locked ? ' <span class="tag" style="background:#3a1216;color:#ffb4b4">' + ic('lock', 13) + ' مقفل</span>' : ''}
         <h3>${esc(t.title)}</h3>
@@ -531,7 +533,7 @@ const disciplineBlock = () => `<section class="disc"><div><h3>${ic('shield', 20)
 
 /* ---------- ألوان الفصول والوحدة الحالية ---------- */
 // خمري للفصل الأول، أخضر للثاني، أزرق للثالث: اللون نفسه في الرئيسية والبرنامج وصفحة الوحدة
-const TCOL = { t1: '#6e1330', t2: '#126b52', t3: '#1d2f86' };
+const TCOL = { t1: '#1f6f78', t2: '#16263f', t3: '#85601c' };
 const tcol = (k) => TCOL[k] || '#39424f';
 const nowUnit = (term) => { const w = weekAt(Date.now()); return termAt(Date.now()) === term ? (unitsIn(cur(), term).filter((x) => x.w && x.w[0] <= w && w <= x.w[1]).pop() || {}).k : ''; };
 // وحدة اليوم من التوزيع السنوي. في أسابيع الاختبارات نأخذ الوحدة القادمة، ومن لا توزيع له فوحدة آخر موضوع
@@ -555,8 +557,8 @@ const unitRow = (term, k, i, here) => {
 function viewPlan() {
   const T = [...TERM_KEYS, ...((S.topics || []).some((t) => whereIs(t).term === 'other') ? ['other'] : [])], now = todayUnit() || {};
   root.innerHTML = `${top()}
-  <main class="wrap plan"><h1 class="kuf">طريقك في الرياضيات</h1>
-   <p class="meta">${LEVELS[S.profile.level] || ''}، ${STREAMS[S.profile.stream] || ''}</p>
+  <main class="wrap plan"><div class="vh band"><h1 class="kuf">طريقك في الرياضيات</h1>
+   <p class="meta">${LEVELS[S.profile.level] || ''}، ${STREAMS[S.profile.stream] || ''}</p></div>
    ${T.map((term) => { const keys = unitKeys(term); return keys.length ? `<section class="yterm" style="--c:${tcol(term)}" aria-labelledby="yt-${term}"><h2 id="yt-${term}">${termTitle(term)}</h2><div class="yline">${keys.map((k, i) => unitRow(term, k, i, now.term === term && now.k === k)).join('')}</div></section>` : ''; }).join('') || '<div class="empty">لم تُضف مواضيع لشعبتك بعد.</div>'}
   </main>${footer()}`;
   acts({ install: doInstall });
@@ -590,6 +592,7 @@ function viewDash() {
      ${go ? `<a class="go" href="#/topic/${encodeURIComponent(go.id)}"><span><small>${lastT ? 'تابع من حيث توقفت' : 'آخر موضوع منشور'}</small><b>${esc(go.title)}</b></span>${ic('fwd', 24)}</a>` : ''}
    </div></section>
    <div class="wrap">
+   <a class="find" href="#/all">${ic('search', 20)} ابحث في المنصة: كتاب، سلسلة، موضوع...</a>
    ${sub(p).active ? '' : subBanner(p)}
    ${now ? `<nav class="tiles" aria-label="أقسام الوحدة">${tile('lesson', 'book', 'الدروس', of('lesson'))}${tile('ex', 'pen', 'التمارين', of('ex'))}${p.level === '3as' ? tile('bac', 'cap', 'البكالوريا', of('bac')) : ''}</nav>` : ''}
    ${hwBanner()}
@@ -612,7 +615,7 @@ function viewMe() {
   const p = S.profile, all = S.topics || [], done = getDone(), n = all.filter((t) => done.has(t.id)).length, st = touchStreak(), xp = st.xp || 0, todo = hwTodo().length;
   const row = (h, i, b, small) => `<a class="row" href="${h}">${ic(i, 22)}<span><b>${b}</b><small>${small}</small></span></a>`;
   root.innerHTML = `${top()}
-  <main class="wrap me"><div class="vh"><h1 class="kuf">${esc(p.name)}</h1><p><span class="chip gold">${LEVELS[p.level] || ''}</span> <span class="chip gold">${STREAMS[p.stream] || ''}</span></p></div>
+  <main class="wrap me"><div class="vh band"><h1 class="kuf">${esc(p.name)}</h1><p><span class="chip gold">${LEVELS[p.level] || ''}</span> <span class="chip gold">${STREAMS[p.stream] || ''}</span></p></div>
    <p class="mst"><b>${n}</b> من ${all.length} موضوعًا أنجزتها<span>${st.streak || 1} يوم متتالٍ، ${xp} نقطة، المستوى ${Math.floor(xp / 100) + 1}</span></p>
    ${subBanner(p)}
    <div class="rows">
@@ -644,7 +647,7 @@ function viewUnit(term, k) {
   const i = keys.indexOf(k), step = (j, lab) => (keys[j] ? `<a class="btn" href="#/unit/${term}/${keys[j]}"><small>${lab}</small> ${esc(unitTitle(keys[j], term))}</a>` : '<span></span>');
   root.innerHTML = `${top()}
   <main class="wrap unit" style="--c:${tcol(term)}">
-   <div class="vh"><a class="btn sm" href="#/plan">${ic('back', 16)} البرنامج</a>
+   <div class="vh band"><a class="btn sm" href="#/plan">${ic('back', 16)} البرنامج</a>
     <h1 class="kuf">${esc(name)}</h1>
     <p class="umeta">${[u ? weeksText(u) + (u.w ? ' من التوزيع السنوي' : '') : '', SCOPE_NAMES[sc] || ''].filter(Boolean).map((x) => `<span class="chip">${x}</span>`).join(' ')}${L.length ? ` <span class="chip">أنجزت ${L.filter((t) => done.has(t.id)).length} من ${L.length}</span>` : ''}</p></div>
    ${books.length ? `<section class="uref"><h2>${ic('book', 20)} كتاب الوحدة، مرجعك الأول</h2><div class="grid">${books.map((t) => card(t, done, fav)).join('')}</div></section>` : ''}
@@ -677,7 +680,7 @@ function viewMine() {
   if (!S.topics) return viewDash();
   const G = mineGroups(), n = G.reduce((s, g) => s + g.L.length, 0), done = getDone(), fav = getFav();
   root.innerHTML = `${top()}
-  <main class="wrap mine"><div class="vh"><h1>${MINE}</h1><p class="meta">${n ? 'اضغط أي موضوع لفتحه.' : ''}</p></div>
+  <main class="wrap mine"><div class="vh band"><h1>${MINE}</h1><p class="meta">${n ? 'اضغط أي موضوع لفتحه.' : ''}</p></div>
    ${sub(S.profile).active ? '' : subBanner(S.profile)}
    ${n ? '' : mineNone()}
    ${G.map((g) => `<section><h2>${esc(g.h)}</h2><div class="grid">${g.L.map((t) => card(t, done, fav)).join('')}</div></section>`).join('')}
@@ -690,7 +693,7 @@ function viewAll() {
   const all = S.topics || [], kinds = ['all', 'fav', ...Object.keys(KINDS).filter((k) => all.some((t) => t.kind === k))];
   if (!kinds.includes(S.kind)) S.kind = 'all';
   root.innerHTML = `${top()}
-  <main class="wrap"><div class="vh"><h1>كل المواضيع</h1></div>
+  <main class="wrap"><div class="vh band has-bar"><h1>كل المواضيع</h1><p>كتب وسلاسل ومواضيع الأستاذ بن شريف عبد الكريم لشعبتك، في مكان واحد.</p></div>
    <div class="bar"><input id="q" type="search" aria-label="ابحث بالعنوان أو الوحدة أو السنة" placeholder="ابحث بالعنوان أو الوحدة أو السنة" value="${esc(S.q)}">
     <div class="kinds">${kinds.map((k) => `<button class="${S.kind === k ? 'on' : ''}" aria-pressed="${S.kind === k}" data-k="${k}">${k === 'all' ? 'الكل' : k === 'fav' ? '⭐ المفضلة' : KINDS[k]}</button>`).join('')}</div></div>
    <p class="meta" id="qn" role="status"></p><div class="grid" id="grid"></div></main>${footer()}`;
@@ -724,7 +727,7 @@ function hwBanner() {
   const n = L[0];
   return `<a class="promo hwb" href="#/hw/${encodeURIComponent(n.id)}"><div><b>📬 ${n.read ? 'واجب منزلي ينتظر حلك' : 'وصلك واجب منزلي جديد'}: ${esc(n.title)}</b><span>${esc(n.message)}</span></div><span class="btn pri">افتح الواجب</span></a>${L.length > 1 ? `<p class="meta" style="margin:-6px 6px 14px"><a href="#/homework">لديك ${L.length} واجبات لم ترسل حلها</a></p>` : ''}`;
 }
-const pageHead = (back, title) => `${top()}<main class="wrap"><div class="vh"><a class="btn sm" href="${back}">${ic('back', 16)} ${back === '#/me' ? 'حسابي' : 'واجباتي'}</a><h1 style="margin-top:14px">${title}</h1>`;
+const pageHead = (back, title) => `${top()}<main class="wrap"><div class="vh band"><a class="btn sm" href="${back}">${ic('back', 16)} ${back === '#/me' ? 'حسابي' : 'واجباتي'}</a><h1 style="margin-top:14px">${title}</h1>`;
 function viewHomework() {
   const L = S.notes.filter(isHw);
   root.innerHTML = `${pageHead('#/me', 'واجباتي المنزلية')}</div>
@@ -818,7 +821,7 @@ function wireRedeem() {
 function viewSubscribe() {
   const p = S.profile;
   root.innerHTML = `${top()}
-   <main class="wrap"><div class="vh"><a class="btn sm" href="#/me">${ic('back', 16)} حسابي</a><h1 style="margin-top:14px">الاشتراك</h1></div>
+   <main class="wrap"><div class="vh band"><a class="btn sm" href="#/me">${ic('back', 16)} حسابي</a><h1 style="margin-top:14px">الاشتراك</h1></div>
    ${subBanner(p)}
    ${subWall('في منصة الأسطورة')}</main>${footer()}`;
   wireRedeem();
@@ -952,7 +955,7 @@ function gradeQuiz(t) {
 async function viewServices() {
   const p = S.profile;
   root.innerHTML = `${top()}
-  <main class="wrap"><div class="vh"><a class="btn sm" href="#/me">${ic('back', 16)} حسابي</a><h1>خدمات الأستاذ لتلاميذه</h1><p class="meta">اختر الخدمة واكتب طلبك، وسيتواصل معك الأستاذ بعد مراجعته.</p></div>
+  <main class="wrap"><div class="vh band"><a class="btn sm" href="#/me">${ic('back', 16)} حسابي</a><h1>خدمات الأستاذ لتلاميذه</h1><p class="meta">اختر الخدمة واكتب طلبك، وسيتواصل معك الأستاذ بعد مراجعته.</p></div>
   <div class="svc">${Object.entries(REQ_TYPES).map(([k, v]) => `<form class="panel" data-type="${k}"><h3 style="margin-top:0;color:var(--gold)">${{ course: '🔓', zoom: '🎥', books: '📚', plan: '🗺️' }[k] || '📩'} ${v}</h3>
     <p class="meta">${{ course: 'اطلب من الأستاذ فتح مواضيع الدورة الحصرية لحسابك، ويصلك إشعار عند فتحها.', zoom: 'حصة فردية أو لمجموعة صغيرة عبر زوم، تحدد فيها الدرس والوقت المناسب.', books: 'اطلب نسخة من مجلات الأستاذ وسلاسله وكتبه، واذكر العنوان الذي تريده.', plan: 'اذكر الوحدة (مثلًا الدوال الأسية واللوغاريتمية) ومستواك، فتصلك خطة عمل ومنهجية دراسة.' }[k] || ''}</p>
     <label>رسالتك</label><textarea name="message" required minlength="6" placeholder="${{ course: 'اسمك، والدورة التي تريد فتحها…', zoom: 'الدرس المطلوب، الأيام والساعات المناسبة…', books: 'عنوان المجلة أو الكتاب المطلوب…', plan: 'الوحدة التي تريد خطة لها ومستواك الحالي…' }[k] || 'اكتب طلبك…'}"></textarea>
