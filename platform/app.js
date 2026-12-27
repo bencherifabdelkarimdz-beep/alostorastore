@@ -316,22 +316,14 @@ const doLogout = () => { if (S.user) clearOffline(S.user.uid); S.topics = null; 
 function viewAuth() {
   const up = S.tab === 'up';
   const lvl = document.getElementById('lvl') ? document.getElementById('lvl').value : S.lvl;
-  root.innerHTML = `${demoBar()}${header(PLAY ? '' : '<a class="btn sm" href="../">المتجر</a>')}
-  ${inAppBar()}<main class="wrap auth">
-   <section class="hero">
-     <img class="logo-badge logo-hero" src="logo-h.png" alt="Alostoramath" height="150">
-     <div class="hero-stamp"><span class="tstamp"><b>مواضيع الأستاذ</b><b>بن شريف عبد الكريم</b></span></div>
-     <div class="motto">أبسط مما ترى، وأعمق مما تظن</div><div class="slogan">الأسطورة مر من هنا · أفسحوا الطريق</div>
-     <h1>BAC <span>كل ما تحتاجه في الرياضيات</span></h1>
+  const first = !S.seenEnt; S.seenEnt = true;
+  root.innerHTML = `${demoBar()}
+  ${inAppBar()}<main class="wrap ent">
+   <section class="ent-top">
+     <img class="ent-greet" src="madkhal.webp" width="800" height="275" alt="Alostoramath، الأستاذ بن شريف عبد الكريم. تحيات أبو حرب أسيد إليكم">
+     <div class="tstamp ${first ? 'press' : ''}"><b>مواضيع الأستاذ</b><b>بن شريف عبد الكريم</b></div>
+     <h1>BAC كل ما تحتاجه في الرياضيات</h1>
      <p class="lead">${PLAY ? 'من الثانوي وصولا إلى الجامعة' : 'من المتوسط مرورا بالثانوي وصولا إلى الجامعة'}</p>
-     <p>مهما كانت سنتك وشعبتك، تجد كل ما تبحث عنه في الرياضيات في مشوارك الدراسي جاهزًا بحلوله المفصّلة: ${PLAY ? '' : '<b>المتوسط</b> حتى الرابعة متوسط، '}<b>الثانوي</b> بجميع سنواته، و<b>الجامعي</b> — وبكالوريا جميع الشعب العلمية.</p>
-     <div class="years" role="group" aria-label="اختر سنتك">${[['3as', 'السنة الثالثة ثانوي', 'بكالوريا 2027'], [Y2, 'السنة الثانية ثانوي', 'دروس وكتيبات']].map(([l, a, b]) => `<button type="button" class="${up && lvl === l ? 'on' : ''}" data-act="year" data-l="${l}"><b>${a}</b><small>${b}</small></button>`).join('')}</div>
-     <div class="social" style="justify-content:flex-start;margin-top:22px"><a href="${LINKS.fb}" target="_blank" rel="noopener">فيسبوك</a><a href="${LINKS.tg}" target="_blank" rel="noopener">تيليغرام</a><a href="${LINKS.ig}" target="_blank" rel="noopener">إنستغرام</a><a href="${LINKS.tt}" target="_blank" rel="noopener">تيك توك</a></div>
-     <div class="feat">
-       <div><i>🎯</i><span><b>لكل مستوى وكل سنة</b><span>${PLAY ? 'من الأولى ثانوي' : 'من الرابعة متوسط'} إلى البكالوريا والجامعة — بكالوريا جميع الشعب العلمية.</span></span></div>
-       <div><i>🧠</i><span><b>حاول أولًا ثم افتح الحل</b><span>الحل المفصّل مخفي حتى تقرّر أنت إظهاره، وتتابع ما أنجزته.</span></span></div>
-       <div><i>📝</i><span><b>انضمّ بخطوات بسيطة</b><span>اضغط «تسجيل جديد»، اكتب اسمك فقط، وقدّم طلب الانضمام لتصبح من أشبال الأسطورة.</span></span></div>
-     </div>
    </section>
    <section class="panel">
      ${demo ? `<div class="note">وضع تجريبي. جرّب بحساب جاهز:<br><button class="btn sm" data-act="fill" data-e="tilmidh@demo.dz">تلميذ مقبول</button><button class="btn sm" data-act="fill" data-e="jadid@demo.dz">تلميذ قيد المراجعة</button><button class="btn sm" data-act="reset">إعادة التجربة</button><br><small>كلمة السر لكل الحسابات: demo123</small></div>` : ''}
@@ -346,6 +338,16 @@ function viewAuth() {
        <button class="btn pri" ${S.busy ? 'disabled' : ''}>${up ? 'أنشئ حسابي' : 'ادخل'}</button>
        ${up ? '<p class="help">بإنشاء الحساب توافق على <a href="privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>. إن كان عمرك أقل من 13 سنة فاطلب من وليّك أن يسجّلك.</p>' : ''}
      </form>
+   </section>
+   <section class="ent-more">
+     <h2>جديد هنا؟ اختر سنتك وسجّل</h2>
+     <div class="years" role="group" aria-label="اختر سنتك">${[['3as', 'السنة الثالثة ثانوي', 'بكالوريا 2027'], [Y2, 'السنة الثانية ثانوي', 'دروس وكتيبات']].map(([l, a, b]) => `<button type="button" class="${up && lvl === l ? 'on' : ''}" data-act="year" data-l="${l}"><b>${a}</b><small>${b}</small></button>`).join('')}</div>
+     <ul>
+       <li><b>حاول أولا ثم افتح الحل.</b> الحل المفصل مخفي حتى تقرر أنت إظهاره.</li>
+       <li><b>كل شيء مرتب.</b> سنتك، ثم شعبتك، ثم الفصل ونوع الموضوع.</li>
+       <li><b>تابع تقدمك.</b> تعرف ما أنجزته وما بقي لك.</li>
+     </ul>
+     <p class="ent-motto">أبسط مما ترى، وأعمق مما تظن</p>
    </section>
   </main>${footer()}`;
   acts({
