@@ -2,6 +2,7 @@
 import * as L from './logic.js';
 import * as S from './store.js';
 import * as B from './bridge.js';
+import * as R from './receipt.js';
 
 let state = S.load();
 
@@ -136,10 +137,12 @@ async function sendViaModem() {
   sending = false;
   const status = r.ok ? 'done' : 'pending';
   const cid = charge.customerId;
-  state.txns.unshift({ id: S.uid(), ts: Date.now(), phone: L.normalizePhone(charge.phone), op, amount: amt, profit: L.profitOf(amt, op, state.settings.operators), status, customerId: cid || '', note: r.text });
+  const t = { id: S.uid(), ts: Date.now(), phone: L.normalizePhone(charge.phone), op, amount: amt, profit: L.profitOf(amt, op, state.settings.operators), status, customerId: cid || '', note: r.text };
+  state.txns.unshift(t);
   toast(r.text, r.ok ? 'ok' : 'err');
   if (r.ok) charge = { phone: '', amount: '', op: '', customerId: '' };
   commit();
+  if (status === 'done' && state.settings.receiptAuto) printReceipt(t.id);
 }
 function liveScreen() { if (tab === 'charge') { const amtIn = $('#amtIn'); const f = document.activeElement === amtIn; vCharge(); if (f) { const n = $('#amtIn'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); } } }
 function keypad(k) {
@@ -163,6 +166,7 @@ function recordCharge(status) {
   charge = { phone: '', amount: '', op: '', customerId: '' };
   toast(status === 'debt' ? 'سُجّلت كدين' : status === 'pending' ? 'سُجّلت كغير مؤكدة' : 'تمّت وسُجّلت');
   commit();
+  if (status === 'done' && state.settings.receiptAuto) printReceipt(t.id);
 }
 
 // ===================== السجل =====================
@@ -181,6 +185,7 @@ function vLog() {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.f) { logFilter = b.dataset.f; render(); }
     else if (b.dataset.done) { const t = state.txns.find((x) => x.id === b.dataset.done); if (t) { t.status = 'done'; toast('أُكّدت'); commit(); } }
+    else if (b.dataset.print) { printReceipt(b.dataset.print); }
     else if (b.dataset.del) { if (confirm('حذف هذه العملية؟')) { state.txns = state.txns.filter((x) => x.id !== b.dataset.del); commit(); } }
   };
 }
@@ -191,6 +196,7 @@ function rowTxn(t) {
       <div><b dir="ltr">${esc(t.phone)}</b><small>${opName(t.op)} · ${fmtTime(t.ts)}</small></div></div>
     <div class="rend"><b>${dz(t.amount)}</b>${badge}
       ${t.status === 'pending' ? `<button class="mini" data-done="${t.id}">تأكيد</button>` : ''}
+      <button class="mini" data-print="${t.id}" title="طباعة وصل">🖨️</button>
       <button class="mini del" data-del="${t.id}">حذف</button></div>
   </div>`;
 }
@@ -283,6 +289,14 @@ function vSettings() {
         <label>الربح ٪<input data-op="${k}" data-f="profit" inputmode="decimal" value="${esc(o.profit)}"></label>
       </div></div>`; }).join('')}
     <p class="hint">في كود USSD: <code>{n}</code> الرقم، <code>{a}</code> المبلغ، <code>{pin}</code> الرمز السرّي.</p>
+    <h3 class="sh">الوصل (الطابعة الحرارية)</h3>
+    <div class="field"><label>هاتف المحل (يظهر في الوصل — اختياري)</label><input id="shopPhone" inputmode="tel" value="${esc(st.shopPhone || '')}" placeholder="مثال: 0550 00 00 00"></div>
+    <div class="field"><label>عرض الطابعة</label>
+      <select id="rwidth"><option value="58" ${Number(st.receiptWidth) !== 80 ? 'selected' : ''}>58 مم (الأكثر شيوعًا)</option><option value="80" ${Number(st.receiptWidth) === 80 ? 'selected' : ''}>80 مم</option></select></div>
+    <label class="chk"><input type="checkbox" id="rauto" ${st.receiptAuto ? 'checked' : ''}> اطبع الوصل تلقائيًّا بعد كل عملية «تمّت»</label>
+    <label class="chk"><input type="checkbox" id="rprofit" ${st.receiptProfit ? 'checked' : ''}> أظهر الربح في الوصل <span class="muted">(يُفضَّل إطفاؤه أمام الزبون)</span></label>
+    <button class="btn alt" id="rprev" style="width:100%;margin-top:8px">🖨️ معاينة/طباعة وصل تجريبي</button>
+    <p class="hint">الطابعة الحرارية تُثبَّت في ويندوز كطابعة عادية، ثم اختَرها عند الطباعة. تعمل أيضًا من الهاتف عبر طابعة بلوتوث تدعم الطباعة من المتصفّح.</p>
     <h3 class="sh">التثبيت والمشاركة</h3>
     <div class="send">
       <button class="btn main" id="installApp">📲 تثبيت التطبيق</button>
@@ -308,6 +322,11 @@ function vSettings() {
   };
   $('#theme').onchange = (e) => { state.settings.theme = e.target.value; commit(); };
   app.querySelectorAll('input[data-op]').forEach((inp) => { inp.onchange = () => { const o = state.settings.operators[inp.dataset.op]; o[inp.dataset.f] = inp.dataset.f === 'profit' ? Number(inp.value) || 0 : inp.value; S.save(state); toast('حُفظ المتعامل'); }; });
+  $('#shopPhone').onchange = (e) => { state.settings.shopPhone = e.target.value; S.save(state); };
+  $('#rwidth').onchange = (e) => { state.settings.receiptWidth = Number(e.target.value); S.save(state); };
+  $('#rauto').onchange = (e) => { state.settings.receiptAuto = e.target.checked; S.save(state); };
+  $('#rprofit').onchange = (e) => { state.settings.receiptProfit = e.target.checked; S.save(state); };
+  $('#rprev').onclick = previewReceipt;
   $('#installApp').onclick = installApp;
   $('#shareApp').onclick = async () => {
     const url = location.origin + location.pathname;
@@ -317,6 +336,35 @@ function vSettings() {
   $('#restoreBtn').onclick = () => $('#restore').click();
   $('#restore').onchange = (e) => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { state = S.importJson(r.result); commit(); toast('تمّت الاستعادة'); } catch { toast('ملف غير صالح', 'err'); } }; r.readAsText(f); };
   $('#reset').onclick = () => { if (confirm('مسح كل البيانات نهائيًّا؟ احفظ نسخة أولًا.')) { state = S.FRESH(); commit(); toast('مُسح كل شيء'); } };
+}
+
+// ---- طباعة وصل حراري ----
+function receiptFor(t) {
+  return R.receiptHtml({
+    shop: state.settings.shop,
+    shopPhone: state.settings.shopPhone,
+    op: opName(t.op),
+    phone: t.phone,
+    amount: t.amount,
+    status: t.status,
+    date: fmtTime(t.ts),
+    rno: String(t.id).slice(-6).toUpperCase(),
+    profit: t.profit,
+    showProfit: !!state.settings.receiptProfit,
+    width: state.settings.receiptWidth || 58,
+  });
+}
+function printHtml(html) {
+  const f = document.createElement('iframe');
+  f.setAttribute('aria-hidden', 'true');
+  f.style.cssText = 'position:fixed;right:-9999px;bottom:0;width:0;height:0;border:0';
+  f.srcdoc = html;
+  f.onload = () => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch { /* */ } setTimeout(() => f.remove(), 1500); };
+  document.body.appendChild(f);
+}
+function printReceipt(id) { const t = state.txns.find((x) => x.id === id); if (t) printHtml(receiptFor(t)); }
+function previewReceipt() {
+  printHtml(receiptFor({ id: 'SAMPLE01', ts: Date.now(), phone: '0712345678', op: 'djezzy', amount: 500, profit: 25, status: 'done' }));
 }
 
 // ---- مشترك ----

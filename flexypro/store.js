@@ -9,6 +9,10 @@ const FRESH = () => ({
     sendMode: 'phone', // modem | phone | wallet
     sendModeAuto: true, // يُضبط حسب الجهاز ما لم يختر المستخدم يدويًّا
     theme: 'light',
+    shopPhone: '', // يظهر في الوصل (اختياري)
+    receiptWidth: 58, // عرض الطابعة الحرارية: 58 أو 80 مم
+    receiptAuto: false, // طباعة الوصل تلقائيًّا بعد كل عملية «تمّت»
+    receiptProfit: false, // إظهار الربح في الوصل (يُنصح بإبقائه مطفأً أمام الزبون)
     operators: structuredClone(DEFAULT_OPERATORS),
   },
   customers: [], // {id,name,phone,note}
