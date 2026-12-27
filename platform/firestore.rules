@@ -69,7 +69,8 @@ service cloud.firestore {
         || (signedIn() && request.auth.uid == uid && resource.data.status == 'approved' && redeemOk());
       // فتح الدورات والحصريات (courses / vipTopics) لا يتم إلا من حساب المشرف عبر لوحة المشرف.
       // أُزيل مسار حساب المنح المشترك لأنّ رمزه كان يُتداول بين التلاميذ ويسمح بفتح كل الحصريات ذاتيًّا.
-      allow delete: if isAdmin();
+      // والتلميذ يحذف ملفه بنفسه عند حذف حسابه (صفحة «حذف حسابي»)
+      allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid);
     }
 
     // المواضيع والحلول: للتلميذ المقبول، ولشعبته ومستواه فقط. مواضيع الدورة (access=course) لمن فتح له الأستاذ الدورة فقط (حقل courses لا يكتبه إلا المشرف)
@@ -99,7 +100,7 @@ service cloud.firestore {
       allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
       allow update: if signedIn() && resource.data.uid == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
-      allow delete: if isAdmin();
+      allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
     }
 
     // أجهزة إشعارات الهاتف: معرّف الوثيقة عنوان الجهاز في Firebase Cloud Messaging. يسجّل كل مستخدم جهازه باسمه فقط،
@@ -117,7 +118,8 @@ service cloud.firestore {
         && request.resource.data.status == 'new'
         && request.resource.data.keys().hasOnly(['uid', 'name', 'email', 'phone', 'type', 'message', 'status', 'createdAt']);
       allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
-      allow update, delete: if isAdmin();
+      allow update: if isAdmin();
+      allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
     }
 
     // أكواد التفعيل: المشرف يولّدها ويسردها؛ التلميذ يقرأ رمزًا واحدًا (لا يَسرد الكل) ويستهلكه مرة واحدة

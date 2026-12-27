@@ -10,6 +10,11 @@ const root = document.getElementById('app');
 const LVL0 = ((l) => (LEVELS[l] ? l : ''))(new URLSearchParams(location.search).get('level'));
 const S = { user: null, profile: null, topics: null, kind: 'all', q: '', utab: {}, route: '', homeY: 0, tab: LVL0 ? 'up' : 'in', lvl: LVL0 || '3as', ready: false, vtab: 'st', shown: {}, busy: false, err: '', loadingTopics: false, zoom: 1, notes: [], reqs: [], offline: false, offNow: 0 };
 const demo = backend.mode === 'demo';
+// نسخة متجر Google Play: يفتحها التطبيق بالرابط ?app=play. دخول وقراءة فقط، بلا سعر ولا رمز تفعيل ولا روابط إلى صفحات البيع،
+// لأن سياسة المتجر تمنع توجيه المستخدم إلى دفع خارج نظامه. تُحفظ في الجلسة لا في الجهاز: التطبيق ومتصفح Chrome يتقاسمان التخزين نفسه
+const PLAY = (() => { const on = new URLSearchParams(location.search).get('app') === 'play'; try { if (on) sessionStorage.setItem('alo-app', 'play'); return on || sessionStorage.getItem('alo-app') === 'play'; } catch (e) { return on; } })();
+// المتوسط يبقى على الموقع: وجوده في المتجر يعني جمهورا دون 13 سنة وشروطا أخرى
+const levelOpts = (cur) => Object.entries(LEVELS).filter(([k]) => !PLAY || !k.endsWith('am')).map(([k, v]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${v}</option>`).join('');
 const sub = (p) => subInfo(p, S.offline ? S.offNow : Date.now());
 const OFF_MSG = 'لا يوجد اتصال بالإنترنت. اتصل ثم أعد المحاولة.';
 const sendReq = (r) => (S.offline || navigator.onLine === false ? Promise.reject(new Error(OFF_MSG)) : backend.createRequest(r));
@@ -164,7 +169,7 @@ const demoBar = () => offBar() + (S.profile && S.profile.preview
 window.__pv = (v) => { [S.profile.level, S.profile.stream] = v.split('/'); if (/^#\/unit\//.test(location.hash)) location.hash = '#/'; S.profile.vipTopics = []; S.topics = null; render(); };
 // شريط سفلي ثابت على الهاتف. خارج الرأس كي لا يقيّده تمويه الرأس
 // في صفحة الموضوع يحل شريط أدوات القراءة محل شريط الأقسام على الهاتف
-const footer = () => `${S.profile && S.profile.status === 'approved' && S.topics ? `<nav class="botnav" aria-label="أقسام المنصة">${navLinks(22)}</nav>` : ''}<div class="foot"><span class="motto">الأسطورة مر من هنا، أفسحوا الطريق</span><span class="pw">تحيات أبو حرب أسيد في العالم الموازي</span>${socials()}© 2026 الأستاذ بن شريف عبد الكريم · <a href="../mawsuat.html">موسوعة الأسطورة</a> · <a href="../">متجر الأسطورة</a> · <a href="#/install">تثبيت التطبيق</a> · <a href="#/check">فحص الجهاز</a></div>`;
+const footer = () => `${S.profile && S.profile.status === 'approved' && S.topics ? `<nav class="botnav" aria-label="أقسام المنصة">${navLinks(22)}</nav>` : ''}<div class="foot"><span class="motto">الأسطورة مر من هنا، أفسحوا الطريق</span><span class="pw">تحيات أبو حرب أسيد في العالم الموازي</span>${socials()}© 2026 الأستاذ بن شريف عبد الكريم · ${PLAY ? '' : '<a href="../mawsuat.html">موسوعة الأسطورة</a> · <a href="../">متجر الأسطورة</a> · <a href="#/install">تثبيت التطبيق</a> · '}<a href="#/check">فحص الجهاز</a> · <a href="privacy.html">سياسة الخصوصية</a></div>`;
 const logoutBtn = '<button class="btn sm" data-act="logout">خروج</button>';
 
 function deviceId() {
@@ -229,6 +234,8 @@ async function render() {
   leaveInstall();
   if (h === '#/check') { root.innerHTML = `${demoBar()}${header('')}${checkHtml()}`; return runCheck(root); }
   if (!S.user) return viewAuth();
+  // قبل كل الأقفال: من لم يُقبل بعد، أو رُفض، أو غيّر جهازه، يستطيع حذف حسابه أيضا
+  if (h === '#/delete') return viewDelete();
   if (!S.profile && S.noNet) return viewState('📴', 'لا يوجد اتصال بالإنترنت', S.noNet === 'stale' ? 'مرّت مدة طويلة دون اتصال. اتصل بالإنترنت مرة واحدة لتُجدَّد مواضيعك المحفوظة.' : 'اتصل بالإنترنت لفتح المنصة. بعد أول دخول تبقى مواضيعك المفتوحة محفوظة على جهازك.');
   if (!S.profile) return viewComplete();
   if (S.profile.status === 'pending') return viewWelcome();
@@ -240,7 +247,7 @@ async function render() {
     else if (S.profile.deviceId !== did) return viewState('📱', 'هذا الحساب مرتبط بجهاز آخر', 'حسابك مفتوح على جهاز واحد فقط. إن غيّرتَ هاتفك أو حاسوبك فتواصل مع الأستاذ ليفرّغ الجهاز القديم.');
     if (!S.offline && !stopNotes) watchNotes();
   }
-  if (!followDone()) return viewFollow();
+  if (!PLAY && !followDone()) return viewFollow();
   if (!S.topics && !S.loadingTopics) {
     S.loadingTopics = true;
     viewDash();
@@ -262,7 +269,7 @@ async function render() {
   const um = h.match(/^#\/unit\/(\w+)\/(\w+)$/);
   if (um) return viewUnit(um[1], um[2]);
   if (h === '#/services') return viewServices();
-  if (h === '#/subscribe') return viewSubscribe();
+  if (h === '#/subscribe') return PLAY ? viewMe() : viewSubscribe();
   if (h === '#/homework') return viewHomework();
   const hm = h.match(/^#\/hw\/(.+)$/);
   if (hm) return viewHw(decodeURIComponent(hm[1]));
@@ -300,18 +307,18 @@ const doLogout = () => { if (S.user) clearOffline(S.user.uid); S.topics = null; 
 function viewAuth() {
   const up = S.tab === 'up';
   const lvl = document.getElementById('lvl') ? document.getElementById('lvl').value : S.lvl;
-  root.innerHTML = `${demoBar()}${header('<a class="btn sm" href="../">المتجر</a>')}
+  root.innerHTML = `${demoBar()}${header(PLAY ? '' : '<a class="btn sm" href="../">المتجر</a>')}
   ${inAppBar()}<main class="wrap auth">
    <section class="hero">
      <img class="logo-badge logo-hero" src="logo-h.png" alt="Alostoramath" height="150">
      <div class="hero-stamp"><span class="dstamp">✦ منصة الأسطورة · معتمدة ✦</span></div>
      <div class="motto">أبسط مما ترى، وأعمق مما تظن</div><div class="slogan">الأسطورة مر من هنا · أفسحوا الطريق</div>
-     <h1>كل الرياضيات <span>في مكان واحد</span> — من المتوسط إلى الجامعة</h1>
-     <p>مهما كانت سنتك وشعبتك، تجد كل ما تبحث عنه في الرياضيات في مشوارك الدراسي جاهزًا بحلوله المفصّلة: <b>المتوسط</b> حتى الرابعة متوسط، <b>الثانوي</b> بجميع سنواته، و<b>الجامعي</b> — وبكالوريا جميع الشعب العلمية.</p>
+     <h1>كل الرياضيات <span>في مكان واحد</span> — ${PLAY ? 'من الثانوي' : 'من المتوسط'} إلى الجامعة</h1>
+     <p>مهما كانت سنتك وشعبتك، تجد كل ما تبحث عنه في الرياضيات في مشوارك الدراسي جاهزًا بحلوله المفصّلة: ${PLAY ? '' : '<b>المتوسط</b> حتى الرابعة متوسط، '}<b>الثانوي</b> بجميع سنواته، و<b>الجامعي</b> — وبكالوريا جميع الشعب العلمية.</p>
      <div class="years" role="group" aria-label="اختر سنتك">${[['3as', 'السنة الثالثة ثانوي', 'بكالوريا 2027'], [Y2, 'السنة الثانية ثانوي', 'دروس وكتيبات']].map(([l, a, b]) => `<button type="button" class="${up && lvl === l ? 'on' : ''}" data-act="year" data-l="${l}"><b>${a}</b><small>${b}</small></button>`).join('')}</div>
      <div class="social" style="justify-content:flex-start;margin-top:22px"><a href="${LINKS.fb}" target="_blank" rel="noopener">فيسبوك</a><a href="${LINKS.tg}" target="_blank" rel="noopener">تيليغرام</a><a href="${LINKS.ig}" target="_blank" rel="noopener">إنستغرام</a><a href="${LINKS.tt}" target="_blank" rel="noopener">تيك توك</a></div>
      <div class="feat">
-       <div><i>🎯</i><span><b>لكل مستوى وكل سنة</b><span>من الرابعة متوسط إلى البكالوريا والجامعة — بكالوريا جميع الشعب العلمية.</span></span></div>
+       <div><i>🎯</i><span><b>لكل مستوى وكل سنة</b><span>${PLAY ? 'من الأولى ثانوي' : 'من الرابعة متوسط'} إلى البكالوريا والجامعة — بكالوريا جميع الشعب العلمية.</span></span></div>
        <div><i>🧠</i><span><b>حاول أولًا ثم افتح الحل</b><span>الحل المفصّل مخفي حتى تقرّر أنت إظهاره، وتتابع ما أنجزته.</span></span></div>
        <div><i>📝</i><span><b>انضمّ بخطوات بسيطة</b><span>اضغط «تسجيل جديد»، اكتب اسمك فقط، وقدّم طلب الانضمام لتصبح من أشبال الأسطورة.</span></span></div>
      </div>
@@ -323,10 +330,11 @@ function viewAuth() {
        ${up ? `<label for="f-n">الاسم واللقب</label><input id="f-n" name="name" required autocomplete="name">` : ''}
        <label for="f-e">البريد الإلكتروني ${up ? '<small style="opacity:.7;font-weight:400">(للدخول لاحقًا)</small>' : ''}</label><input id="f-e" name="email" type="email" required dir="ltr" autocomplete="email" style="text-align:right">
        <label for="f-p">كلمة السر</label><input id="f-p" name="password" type="password" required minlength="6" dir="ltr" autocomplete="${up ? 'new-password' : 'current-password'}" style="text-align:right">
-       ${up ? `<div class="row2"><div><label>المستوى</label><select name="level" id="lvl">${Object.entries(LEVELS).map(([k, v]) => `<option value="${k}" ${k === lvl ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+       ${up ? `<div class="row2"><div><label>المستوى</label><select name="level" id="lvl">${levelOpts(lvl)}</select></div>
        <div><label>الشعبة</label><select name="stream" id="str">${streamsForLevel(lvl).map((k) => `<option value="${k}">${STREAMS[k]}</option>`).join('')}</select></div></div>` : ''}
        ${S.err ? `<div class="err">${esc(S.err)}</div>` : ''}
        <button class="btn pri" ${S.busy ? 'disabled' : ''}>${up ? 'أنشئ حسابي' : 'ادخل'}</button>
+       ${up ? '<p class="help">بإنشاء الحساب توافق على <a href="privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>. إن كان عمرك أقل من 13 سنة فاطلب من وليّك أن يسجّلك.</p>' : ''}
      </form>
    </section>
   </main>${footer()}`;
@@ -389,7 +397,7 @@ function viewState(icon, title, text) {
 function viewComplete() {
   root.innerHTML = `${demoBar()}${header(logoutBtn)}<main class="wrap"><div class="state"><h2>أكمل بياناتك</h2><p>حسابك جاهز، ينقصه اسمك وشعبتك.</p>
   <form id="f" class="panel" style="text-align:right"><label>الاسم واللقب</label><input name="name" required>
-  <div class="row2"><div><label>المستوى</label><select name="level" id="lvl">${Object.entries(LEVELS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
+  <div class="row2"><div><label>المستوى</label><select name="level" id="lvl">${levelOpts('3as')}</select></div>
   <div><label>الشعبة</label><select name="stream" id="str">${streamsForLevel('3as').map((k) => `<option value="${k}">${STREAMS[k]}</option>`).join('')}</select></div></div>
   <button class="btn pri">حفظ</button></form></div></main>`;
   acts({ logout: doLogout });
@@ -625,9 +633,49 @@ function viewMe() {
    ${pushSwitch()}${disciplineBlock()}
    ${lockedVip().length ? vipBanner() : ''}
    ${installCard()}
-   <p style="text-align:center;margin:26px 0">${logoutBtn}</p></main>${footer()}`;
+   <p style="text-align:center;margin:26px 0">${logoutBtn}</p>
+   ${p.preview ? '' : '<p class="meta" style="text-align:center"><a href="privacy.html">سياسة الخصوصية</a> · <a href="#/delete">حذف حسابي</a></p>'}</main>${footer()}`;
   acts({ remind: toggleRemind, reqvip: reqVip, logout: doLogout, install: doInstall });
   wirePush(root, S.user.uid, render);
+}
+
+/* ---------- حذف الحساب: من داخل المنصة، ومن صفحة delete-account.html ---------- */
+// ما يخص هذا الحساب على هذا الجهاز. معرّف الجهاز نفسه يبقى لأنه ليس خاصا بحساب
+function forgetLocal(uid) {
+  try { Object.keys(localStorage).filter((k) => k.endsWith(uid) || /^alo-(draft-|push$)/.test(k)).forEach((k) => localStorage.removeItem(k)); } catch (e) { /* وضع خفي */ }
+  return clearOffline(uid);
+}
+function viewDelete() {
+  const uid = S.user.uid;
+  root.innerHTML = `${demoBar()}${header(logoutBtn)}
+  <main class="wrap"><form id="del" class="panel" style="max-width:560px;margin:24px auto">
+   <h1 style="margin-top:0;font-size:1.5em">حذف حسابي</h1>
+   <p>الحساب: <b dir="ltr">${esc(S.user.email)}</b></p>
+   <p>يُحذف نهائيًا ولا يمكن استرجاعه:</p>
+   <ul style="line-height:2;padding-right:22px"><li>حساب الدخول، واسمك وبريدك وهاتفك</li><li>طلباتك وحلول الواجبات التي أرسلتها</li><li>إشعاراتك وكل ما فُتح لك من مواضيع</li><li>ما بقي من مدة اشتراكك، دون تعويض تلقائي</li></ul>
+   <label for="del-p">اكتب كلمة السر للتأكيد</label><input id="del-p" name="password" type="password" required dir="ltr" autocomplete="current-password" style="text-align:right">
+   <label class="chk" style="margin:14px 0"><input type="checkbox" name="sure" required><span>أفهم أن الحذف نهائي</span></label>
+   <div class="err" id="del-e" role="alert" hidden></div>
+   <button class="btn red">احذف حسابي نهائيًا</button>
+   <p style="text-align:center"><a href="#/me">رجوع دون حذف</a></p></form></main>${footer()}`;
+  acts({ logout: doLogout });
+  const f = root.querySelector('#del'), btn = f.querySelector('button'), err = f.querySelector('#del-e');
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    btn.disabled = true; btn.textContent = 'جارٍ الحذف…'; err.hidden = true;
+    // وإلا أعادت مراقبة الإشعارات حفظ نسخة على الجهاز أثناء الحذف
+    if (stopNotes) { stopNotes(); stopNotes = null; }
+    try {
+      if (navigator.onLine === false && !demo) throw { code: 'unavailable' };
+      await backend.deleteAccount(f.password.value);
+      await forgetLocal(uid);
+      location.hash = '#/';
+      toast('حُذف حسابك وبياناتك نهائيًا.', 'ok');
+    } catch (er) {
+      err.textContent = /wrong-password|invalid-credential/.test(er.code || '') ? 'كلمة السر غير صحيحة.' : er.code === 'permission-denied' ? 'لم يكتمل الحذف. راسل الأستاذ من صفحاته أسفله ليحذف حسابك.' : arErr(er);
+      err.hidden = false; btn.disabled = false; btn.textContent = 'احذف حسابي نهائيًا';
+    }
+  });
 }
 
 /* ---------- صفحة الوحدة: دروس، تمارين وسلاسل، بكالوريا، ومحتوى التوزيع السنوي ---------- */
@@ -778,11 +826,13 @@ function viewHw(id) {
 function subBanner(p) {
   if (!p || p.preview) return '';
   const s = sub(p);
+  if (PLAY) return s.active ? '' : '<div class="subbar exp"><span>بعض المحتوى غير متاح لحسابك حاليًا.</span></div>';
   if (s.paid) return `<a class="subbar ok" href="#/subscribe"><span>✅ اشتراكك مفعّل — حتى ${fmtDate(s.until)}</span><b>${s.daysLeft} يومًا متبقية</b></a>`;
   if (s.trial) return `<a class="subbar trial" href="#/subscribe"><span>🎁 فترة تجريبية مجانية — متبقٍّ ${s.daysLeft} يومًا</span><b>فعّل اشتراكك</b></a>`;
   return `<a class="subbar exp" href="#/subscribe"><span>⛔ انتهت فترتك التجريبية — المحتوى مقفل</span><b>فعّل الآن</b></a>`;
 }
 function subWall(ctx) {
+  if (PLAY) return `<div class="panel subwall" style="max-width:560px;margin:24px auto;text-align:center">${ic('lock', 44)}<h3>هذا المحتوى غير متاح لحسابك حاليًا</h3><p>يظهر هنا تلقائيًا كل ما هو مفتوح لحسابك.</p></div>`;
   const s = sub(S.profile);
   const head = s.expired ? 'انتهت فترتك التجريبية' : 'فعّل اشتراكك';
   return `<div class="panel subwall" style="max-width:560px;margin:24px auto">
