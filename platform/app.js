@@ -320,9 +320,10 @@ function viewAuth() {
   ${inAppBar()}<main class="wrap auth">
    <section class="hero">
      <img class="logo-badge logo-hero" src="logo-h.png" alt="Alostoramath" height="150">
-     <div class="hero-stamp"><span class="dstamp">✦ منصة الأسطورة · معتمدة ✦</span></div>
+     <div class="hero-stamp"><span class="tstamp"><b>مواضيع الأستاذ</b><b>بن شريف عبد الكريم</b></span></div>
      <div class="motto">أبسط مما ترى، وأعمق مما تظن</div><div class="slogan">الأسطورة مر من هنا · أفسحوا الطريق</div>
-     <h1>كل الرياضيات <span>في مكان واحد</span> — ${PLAY ? 'من الثانوي' : 'من المتوسط'} إلى الجامعة</h1>
+     <h1>BAC <span>كل ما تحتاجه في الرياضيات</span></h1>
+     <p class="lead">${PLAY ? 'من الثانوي وصولا إلى الجامعة' : 'من المتوسط مرورا بالثانوي وصولا إلى الجامعة'}</p>
      <p>مهما كانت سنتك وشعبتك، تجد كل ما تبحث عنه في الرياضيات في مشوارك الدراسي جاهزًا بحلوله المفصّلة: ${PLAY ? '' : '<b>المتوسط</b> حتى الرابعة متوسط، '}<b>الثانوي</b> بجميع سنواته، و<b>الجامعي</b> — وبكالوريا جميع الشعب العلمية.</p>
      <div class="years" role="group" aria-label="اختر سنتك">${[['3as', 'السنة الثالثة ثانوي', 'بكالوريا 2027'], [Y2, 'السنة الثانية ثانوي', 'دروس وكتيبات']].map(([l, a, b]) => `<button type="button" class="${up && lvl === l ? 'on' : ''}" data-act="year" data-l="${l}"><b>${a}</b><small>${b}</small></button>`).join('')}</div>
      <div class="social" style="justify-content:flex-start;margin-top:22px"><a href="${LINKS.fb}" target="_blank" rel="noopener">فيسبوك</a><a href="${LINKS.tg}" target="_blank" rel="noopener">تيليغرام</a><a href="${LINKS.ig}" target="_blank" rel="noopener">إنستغرام</a><a href="${LINKS.tt}" target="_blank" rel="noopener">تيك توك</a></div>
