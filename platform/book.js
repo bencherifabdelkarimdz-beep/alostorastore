@@ -6,7 +6,8 @@ import { esc } from './core.js';
 const RE = /<div class="book" data-b="([\w-]+)" data-k="([\w-]+)" data-n="(\d+)">/;
 let cur = { b: '', key: null, urls: new Map() };
 
-export const bookOf = (html) => { const m = String(html).match(RE); return m && { b: m[1], k: m[2], n: +m[3] }; };
+// i: رقم النسخة حين يحمل الموضوع نسختين من صفحاته (سطران [[book:…]]: خط البكالوريا ثم الخط اليدوي)
+export const bookOf = (html, i = 0) => { const m = [...String(html).matchAll(new RegExp(RE, 'g'))][i]; return m ? { b: m[1], k: m[2], n: +m[3] } : null; };
 
 export function bookHtml({ n }, who) {
   return Array.from({ length: n }, (_, i) => `<section class="sheet bk" data-p="${i + 1}"><div class="bkp"><span class="bkw">الصفحة <bdi dir="ltr">${i + 1}</bdi></span></div>

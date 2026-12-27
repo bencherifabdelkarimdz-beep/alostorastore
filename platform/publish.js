@@ -1,20 +1,21 @@
 // نشر موضوع جاهز بفتح رابط واحد: publish.html?t=<المعرّف>#<المفتاح>
 // الموضوع مشفّر في inbox/<المعرّف>.enc (المستودع عام)، والمفتاح في الرابط فقط بعد # فلا يصل إلى الخادم.
 // الكتابة في Firestore تتم بحساب المشرف المسجَّل في هذا المتصفح، كما في لوحة المشرف.
-import { backend, STREAMS, LEVELS, esc, arErr, announce, fitsStream } from './core.js?v=publish4';
+import { backend, STREAMS, LEVELS, esc, arErr, announce, fitsStream } from './core.js?v=publish5';
 import './push-send.js';
 
 const root = document.getElementById('app');
 const id = new URLSearchParams(location.search).get('t') || '';
 const key = location.hash.slice(1);
 const LOCK = { free: 'مفتوح لكل التلاميذ المقبولين', course: 'لأصحاب الدورة فقط', vip: 'لكل تلميذ مقبول' };
+const opens = (t) => t.access === 'vip' && !t.ask; // ما يُفتح للجميع؛ أما الموضوع الذي بطلب فيُفعَّل لكل تلميذ وحده
 let topics = null, uid = null, busy = false;
 
 const page = (icon, title, body) => {
   root.innerHTML = `<header class="top"><div class="wrap"><a class="brand" href="./admin.html"><img class="logo-badge" src="logo-h.png" alt="" height="46"><span><b>نشر موضوع</b><small>منصة الأسطورة</small></span></a></div></header>
   <main class="wrap"><div class="state" style="margin-top:6vh"><div class="big">${icon}</div><h2>${title}</h2>${body}</div></main>`;
 };
-const names = (ts) => ts.map((t) => `<p><b style="color:var(--gold)">${esc(t.title)}</b><br><small>${esc(LEVELS[t.level] || t.level)} · ${esc(STREAMS[t.stream] || t.stream)} · ${LOCK[t.access] || ''}</small></p>`).join('');
+const names = (ts) => ts.map((t) => `<p><b style="color:var(--gold)">${esc(t.title)}</b><br><small>${esc(LEVELS[t.level] || t.level)} · ${esc(STREAMS[t.stream] || t.stream)} · ${t.ask ? 'بطلب من التلميذ وتفعيل منك' : LOCK[t.access] || ''}</small></p>`).join('');
 const links = '<p><a class="btn" href="./admin.html">لوحة المشرف</a> <a class="btn" href="./">صفحة التلاميذ</a></p>';
 const on = (sel, fn) => root.querySelector(sel).addEventListener('click', fn);
 const fail = (e) => page('⚠️', 'لم يتم النشر', `<div class="err">${esc(arErr(e))}</div><p><button class="btn pri" id="re">أعد المحاولة</button></p>`) || on('#re', () => location.reload());
@@ -62,7 +63,7 @@ async function run() {
 // الموضوع منشور من قبل: لا نكتب فوق تعديلاتك إلا بطلبك
 function exists(old) {
   page('📌', 'هذا الموضوع موجود في المنصة', `${names(old)}<p>لم يتغير شيء. إن كان الرابط لنسخة مصححة فاضغط «حدّث المحتوى»؛ يتغير النص والحل والأسئلة فقط، ويبقى القفل والترتيب كما ضبطتهما.</p>
-  <p><button class="btn pri" id="up">حدّث المحتوى</button></p>${old.some((t) => t.access === 'vip') ? openBtn : ''}${sendBtn(old)}${links}`);
+  <p><button class="btn pri" id="up">حدّث المحتوى</button></p>${old.some(opens) ? openBtn : ''}${sendBtn(old)}${links}`);
   on('#up', guard(async () => {
     page('⏳', 'جارٍ التحديث', '');
     for (const o of old) {
@@ -77,8 +78,8 @@ function exists(old) {
 async function done(ids, msg, n) {
   const saved = (await backend.listAllTopics()).filter((t) => ids.includes(t.id));
   if (saved.length !== ids.length) throw new Error('لم يظهر الموضوع بعد الحفظ. تحقق من لوحة المشرف.');
-  const vip = saved.filter((t) => t.access === 'vip');
-  page('✅', msg, `${names(saved)}${n !== undefined ? `<p>${n ? `فُتح لـ ${n} من تلاميذك المقبولين، ووصلهم إشعار. ويفتح لكل من تقبله لاحقًا.` : 'يفتح لكل تلميذ تقبله.'}</p>` : vip.length ? openBtn : ''}${sendBtn(saved)}${links}`);
+  const vip = saved.filter(opens), ask = saved.some((t) => t.ask);
+  page('✅', msg, `${names(saved)}${n !== undefined && ask ? `<p>${n ? `وصل إشعاره إلى ${n} من تلاميذك المقبولين. ` : ''}الموضوع مقفل: يطلبه التلميذ من صفحته، فتجد طلبه في لوحة المشرف وتفعّله له.</p>` : n !== undefined ? `<p>${n ? `فُتح لـ ${n} من تلاميذك المقبولين، ووصلهم إشعار. ويفتح لكل من تقبله لاحقًا.` : 'يفتح لكل تلميذ تقبله.'}</p>` : vip.length ? openBtn : ''}${sendBtn(saved)}${links}`);
   bindOpen(saved);
 }
 
@@ -87,7 +88,7 @@ const openBtn = '<p><button class="btn grn" id="op">🔓 افتحه لكل ال�
 function bindOpen(list) {
   if (!root.querySelector('#op')) return;
   on('#op', guard(async () => {
-    const ids = list.filter((t) => t.access === 'vip').map((t) => t.id);
+    const ids = list.filter(opens).map((t) => t.id);
     const us = (await backend.listUsers()).filter((u) => u.status === 'approved');
     if (!confirm(`سيُفتح هذا الموضوع وحده لـ ${us.length} تلميذًا مقبولًا. متابعة؟`)) return;
     page('⏳', 'جارٍ الفتح', '');
