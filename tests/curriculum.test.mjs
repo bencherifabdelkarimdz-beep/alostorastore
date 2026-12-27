@@ -15,6 +15,8 @@ import {
   scopeOf,
   unitsIn,
   findUnit,
+  place,
+  shelf,
 } from '../platform/curriculum.js';
 
 test('UNIT_NAMES و UNIT_ORDER متسقان', () => {
@@ -59,4 +61,16 @@ test('unitsIn و findUnit يعملان على توزيع حقيقي', () => {
   const u1 = unitsIn(cur, 't1');
   assert.ok(Array.isArray(u1));
   if (u1.length) assert.equal(findUnit(cur, u1[0].k, 't1').k, u1[0].k);
+});
+
+test('الرف: كل نوع في مكانه، والتحضير للبكالوريا للسنة الثالثة وحدها', () => {
+  const at = (t, level = '3as') => { const h = shelf(t, level, place(t, level, 'sciences')); return h.term + '/' + h.box; };
+  assert.equal(at({ kind: 'summary', title: 'ملخص: المتتاليات العددية', term: 't2' }), 't2/summary');
+  assert.equal(at({ kind: 'devoir', title: 'فرض 1: الدوال الأسية', term: 't1' }), 't1/exam');
+  assert.equal(at({ kind: 'revision', title: 'مراجعة: المتتاليات', term: 't2' }), 't2/rev');
+  assert.equal(at({ kind: 'revision', title: 'مراجعة شاملة' }), 'bac/revall');
+  assert.equal(at({ kind: 'bac', title: 'بكالوريا 2025 (الدورة الأولى): الدوال اللوغاريتمية' }), 'bac/past');
+  assert.equal(at({ kind: 'bac', title: 'الموضوع الثاني: متتاليات ودوال' }), 'bac/model');
+  assert.equal(at({ kind: 'revision', title: 'مراجعة شاملة' }, '2as'), 'other/rev');
+  assert.equal(at({ kind: 'exclusive', title: 'مسألة: دراسة دالة أسية' }), 't1/ex');
 });
