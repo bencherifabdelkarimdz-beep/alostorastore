@@ -636,7 +636,7 @@ const textToQuiz = (s) => String(s || '').split(/\n\s*\n/).map((b) => b.split('\
 });
 
 /* ---------- محرر الموضوع ---------- */
-const TITLE_OF = { lesson: 'درس', summary: 'ملخص', serie: 'سلسلة', devoir: 'فرض', test: 'اختبار', revision: 'مراجعة', bac: 'نموذج' };
+const TITLE_OF = { lesson: 'درس', summary: 'ملخص', serie: 'سلسلة', devoir: 'فرض', test: 'اختبار', revision: 'مراجعة', bac: 'نموذج', prep: 'موضوع تحضيري', sug: 'الموضوع المقترح' };
 /* موضوع جديد أو تعديله، في ثلاث خطوات: القالب ثم المحتوى ثم النشر. النموذج واحد، وكل خطوة تُظهر قسمها */
 function viewEditor() {
   const t = A.edit, live = !!(t.id && t.published);

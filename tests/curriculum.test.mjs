@@ -66,7 +66,11 @@ test('unitsIn و findUnit يعملان على توزيع حقيقي', () => {
 test('الرف: كل نوع في مكانه، والتحضير للبكالوريا للسنة الثالثة وحدها', () => {
   const at = (t, level = '3as') => { const h = shelf(t, level, place(t, level, 'sciences')); return h.term + '/' + h.box; };
   assert.equal(at({ kind: 'summary', title: 'ملخص: المتتاليات العددية', term: 't2' }), 't2/summary');
-  assert.equal(at({ kind: 'devoir', title: 'فرض 1: الدوال الأسية', term: 't1' }), 't1/exam');
+  assert.equal(at({ kind: 'devoir', title: 'فرض 1: الدوال الأسية', term: 't1' }), 't1/quiz');
+  assert.equal(at({ kind: 'test', title: 'اختبار الفصل الثاني' }), 't2/exam');
+  assert.equal(at({ kind: 'prep', title: 'موضوع تحضيري 1', unit: 'exp' }), 't1/prep');
+  assert.equal(at({ kind: 'sug', title: 'الموضوع المقترح', term: 't3' }), 't3/sug');
+  assert.equal(at({ kind: 'sug', title: 'الموضوع المقترح' }), 'bac/sug');
   assert.equal(at({ kind: 'revision', title: 'مراجعة: المتتاليات', term: 't2' }), 't2/rev');
   assert.equal(at({ kind: 'revision', title: 'مراجعة شاملة' }), 'bac/revall');
   assert.equal(at({ kind: 'bac', title: 'بكالوريا 2025 (الدورة الأولى): الدوال اللوغاريتمية' }), 'bac/past');
