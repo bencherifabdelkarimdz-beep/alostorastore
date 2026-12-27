@@ -166,10 +166,10 @@ const top = () => `${demoBar()}${header(topNav())}`;
 const offBar = () => (S.offline ? `<div class="demo offbar">📴 أنت دون إنترنت: تقرأ مواضيعك المحفوظة على هذا الجهاز حتى ${fmtDate(S.offUntil)} <button class="btn sm" onclick="window.__on()">أعد الاتصال</button></div>` : '');
 const demoBar = () => offBar() + (S.profile && S.profile.preview
   ? `<div class="demo" style="background:#14325a;color:#cfe6ff;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap">معاينة المشرف: ترى المنصة كما يراها التلميذ. شعبة التلميذ:
-     <select onchange="window.__pv(this.value)" style="width:auto;padding:4px 8px">${[['3as', 'sciences'], ['3as', 'maths'], ['3as', 'tech'], [Y2, 'sciences']].map(([l, k]) => `<option value="${l}/${k}" ${S.profile.level === l && S.profile.stream === k ? 'selected' : ''}>${LEVELS[l]}، ${STREAMS[k]}</option>`).join('')}</select>
+     <select onchange="window.__pv(this.value)" style="width:auto;padding:4px 8px">${[['3as', 'sciences'], ['3as', 'maths'], ['3as', 'tech'], [Y2, 'sciences']].concat([[S.profile.level, S.profile.stream]]).filter(([l, k], i, A) => A.findIndex((x) => x[0] === l && x[1] === k) === i).map(([l, k]) => `<option value="${l}/${k}" ${S.profile.level === l && S.profile.stream === k ? 'selected' : ''}>${LEVELS[l]}، ${STREAMS[k]}</option>`).join('')}</select>
      <a class="btn sm" href="admin.html" style="margin:0">العودة للوحة المشرف</a></div>`
   : demo ? '<div class="demo">وضع تجريبي: البيانات وهمية ومحفوظة في متصفحك فقط</div>' : '');
-window.__pv = (v) => { [S.profile.level, S.profile.stream] = v.split('/'); if (/^#\/unit\//.test(location.hash)) location.hash = '#/'; S.profile.vipTopics = []; S.topics = null; render(); };
+window.__pv = (v) => { [S.profile.level, S.profile.stream] = v.split('/'); if (/^#\/unit\//.test(location.hash)) location.hash = '#/'; if (/^#\/plan\//.test(location.hash)) history.replaceState(null, '', '#/plan/' + v); S.profile.vipTopics = []; S.topics = null; render(); };
 // شريط سفلي ثابت على الهاتف. خارج الرأس كي لا يقيّده تمويه الرأس
 // في صفحة الموضوع يحل شريط أدوات القراءة محل شريط الأقسام على الهاتف
 const footer = () => `${S.profile && S.profile.status === 'approved' && S.topics ? `<nav class="botnav" aria-label="أقسام المنصة">${navLinks()}</nav>` : ''}<div class="foot"><span class="motto">الأسطورة مر من هنا، أفسحوا الطريق</span><span class="pw">تحيات أبو حرب أسيد في العالم الموازي</span>${socials()}© 2026 الأستاذ بن شريف عبد الكريم · ${PLAY ? '' : '<a href="../mawsuat.html">موسوعة الأسطورة</a> · <a href="../">متجر الأسطورة</a> · <a href="#/install">تثبيت التطبيق</a> · '}<a href="#/check">فحص الجهاز</a> · <a href="privacy.html">سياسة الخصوصية</a></div>`;
@@ -265,7 +265,12 @@ async function render() {
   }
   // صفحة جديدة تبدأ من أعلاها، والعودة إلى البرنامج ترجع إلى حيث كان التلميذ
   if (S.route !== h) { S.route = h; setTimeout(() => window.scrollTo(0, h === '#/' ? S.homeY : 0), 0); }
-  if (h === '#/plan') return viewPlan();
+  const pl = h.match(/^#\/plan(?:\/(\w+))?(?:\/(\w+))?$/);
+  if (pl) {
+    // المشرف في وضع المعاينة ينتقل فعلا إلى القسم الذي يختاره، فيرى مواضيعه
+    if (pl[1] && S.profile.preview && LEVELS[pl[1]]) { const st = streamsForLevel(pl[1]).includes(pl[2]) ? pl[2] : defStream(pl[1]); if (!mine(pl[1], st)) return window.__pv(pl[1] + '/' + st); }
+    return viewPlan(pl[1], pl[2]);
+  }
   if (h === '#/me') return viewMe();
   if (h === '#/all') return viewAll();
   if (h === '#/mine') return viewMine();
@@ -570,17 +575,35 @@ const unitRow = (term, k, i, here, open) => {
   return `<details class="ud" style="--c:${tcol(term)}" ${here ? 'open' : ''}>${row}<div class="rows">${L.map((t) => topicRow(t, done, KINDS[t.kind] || '')).join('')}<a class="row" href="#/unit/${term}/${k}">${ic('fwd', 22)}<span><b>صفحة الوحدة ومحتواها</b></span></a></div></details>`;
 };
 const topicRow = (t, done, small) => `<a class="row" href="#/topic/${encodeURIComponent(t.id)}">${ic(t.locked ? 'lock' : done.has(t.id) ? 'check' : 'book', 22)}<span><b>${esc(t.title)}</b><small>${small}${t.locked ? '، مقفل' : ''}</small></span></a>`;
-/* ---------- البرنامج: وحدات السنة كلها في خط واحد ---------- */
-function viewPlan() {
-  const T = [...TERM_KEYS, ...((S.topics || []).some((t) => whereIs(t).term === 'other') ? ['other'] : [])], now = todayUnit() || {};
+/* ---------- الأقسام: السنة ثم الشعبة ثم النوع، والوحدات تُفتح في مكانها ---------- */
+// التلميذ يفتح مواضيع سنته وشعبته فقط (قواعد Firestore)، ويرى في بقية السنوات والشعب البرنامج دون مواضيع.
+// نسخة المتجر دون المتوسط، إلا لمن هو مسجل فيه
+const levelKeys = () => ['3as', '2as', '1as', '4am', '3am', '2am', '1am', 'univ'].filter((k) => !PLAY || !k.endsWith('am') || k === S.profile.level);
+const mine = (l, st) => l === S.profile.level && st === S.profile.stream;
+const defStream = (l) => { const o = streamsForLevel(l); return o.includes(S.profile.stream) ? S.profile.stream : o[0]; };
+function otherPlan(l, st) {
+  const c = curriculum(l, st), who = l === 'univ' || l.endsWith('am') ? LEVELS[l] : `${LEVELS[l]}، ${STREAMS[st]}`;
+  const head = `<div class="note2">هذا قسم ${who}. مواضيعه تُفتح لتلاميذ هذا القسم، وأنت مسجل في ${LEVELS[S.profile.level] || ''}، ${STREAMS[S.profile.stream] || ''}. <a href="#/plan">عد إلى قسمك</a></div>`;
+  if (!c) return head + '<div class="empty">لم يُضف برنامج هذا المستوى بعد.</div>';
+  return head + TERM_KEYS.map((term) => { const U = unitsIn(c, term); return U.length ? `<section class="yterm" style="--c:${tcol(term)}"><h2>${termTitle(term)}</h2><div>${U.map((u, i) => `<details class="ud" style="--c:${tcol(term)}"><summary class="urow yr" style="--c:${tcol(term)}"><span class="uno" aria-hidden="true">${glyph(u.k, i)}</span><span class="ub"><b>${esc(u.name)}</b><small>${weeksText(u)}</small></span><span class="uc"></span></summary><ol class="uitems">${u.items.map((x) => `<li>${renderRich(x)}</li>`).join('')}</ol></details>`).join('')}</div></section>` : ''; }).join('');
+}
+function viewPlan(l, st) {
+  if (!l || !levelKeys().includes(l)) l = S.profile.level;
+  if (!streamsForLevel(l).includes(st)) st = l === S.profile.level ? S.profile.stream : defStream(l);
+  const own = mine(l, st), T = [...TERM_KEYS, ...((S.topics || []).some((t) => whereIs(t).term === 'other') ? ['other'] : [])], now = todayUnit() || {}, streams = streamsForLevel(l);
+  const chip = (on, href, t, me) => `<a class="${on ? 'on' : ''}" ${on ? 'aria-current="true"' : ''} href="${href}">${t}${me ? ' <small>قسمك</small>' : ''}</a>`;
   root.innerHTML = `${top()}
   <main class="wrap plan"><div class="vh band"><h1>أقسام الأسطورة</h1></div>
-   <div class="picks"><span>${LEVELS[S.profile.level] || ''}</span><span>${STREAMS[S.profile.stream] || ''}</span></div>
-   <div class="picks" role="group" aria-label="نوع المواضيع">${[['', 'الكل'], ...UTABS.filter(([k]) => k !== 'bac' || S.profile.level === '3as')].map(([k, t]) => `<button class="${(S.ptype || '') === k ? 'on' : ''}" aria-pressed="${(S.ptype || '') === k}" data-act="ptype" data-k="${k}">${t}</button>`).join('')}</div>
-   ${T.map((term) => { const keys = unitKeys(term); return keys.length ? `<section class="yterm" style="--c:${tcol(term)}" aria-labelledby="yt-${term}"><h2 id="yt-${term}">${termTitle(term)}</h2><div>${keys.map((k, i) => unitRow(term, k, i, now.term === term && now.k === k, true)).join('')}</div></section>` : ''; }).join('') || '<div class="empty">لم تُضف مواضيع لشعبتك بعد.</div>'}
+   <h2 class="pickh">السنة والمستوى</h2>
+   <nav class="picks" aria-label="السنة والمستوى">${levelKeys().map((k) => chip(k === l, '#/plan/' + k, LEVELS[k], k === S.profile.level)).join('')}</nav>
+   ${streams.length > 1 ? `<h2 class="pickh">الشعبة</h2><nav class="picks" aria-label="الشعبة">${streams.map((k) => chip(k === st, `#/plan/${l}/${k}`, STREAMS[k], mine(l, k))).join('')}</nav>` : ''}
+   ${own ? `<h2 class="pickh">النوع</h2><div class="picks" role="group" aria-label="نوع المواضيع">${[['', 'الكل'], ...UTABS.filter(([k]) => k !== 'bac' || l === '3as')].map(([k, t]) => `<button class="${(S.ptype || '') === k ? 'on' : ''}" aria-pressed="${(S.ptype || '') === k}" data-act="ptype" data-k="${k}">${t}</button>`).join('')}</div>` : ''}
+   ${own ? T.map((term) => { const keys = unitKeys(term); return keys.length ? `<section class="yterm" style="--c:${tcol(term)}" aria-labelledby="yt-${term}"><h2 id="yt-${term}">${termTitle(term)}</h2><div>${keys.map((k, i) => unitRow(term, k, i, now.term === term && now.k === k, true)).join('')}</div></section>` : ''; }).join('') || '<div class="empty">لم تُضف مواضيع لشعبتك بعد.</div>' : otherPlan(l, st)}
   </main>${footer()}`;
-  acts({ install: doInstall, ptype: (el) => { S.ptype = el.dataset.k; viewPlan(); root.querySelector('.picks .on').focus(); } });
+  if (!own) typeset(root.querySelector('main'));
+  acts({ install: doInstall, ptype: (el) => { S.ptype = el.dataset.k; viewPlan(l, st); root.querySelector('.picks button.on').focus(); } });
 }
+const levelsBox = () => `<section class="lvls" aria-labelledby="lvh"><h2 id="lvh">السنوات والمستويات</h2><div>${levelKeys().map((k) => `<a href="#/plan/${k}" class="${k === S.profile.level ? 'on' : ''}"><b>${LEVELS[k]}</b><small>${k === S.profile.level ? 'قسمك' : k === '3as' ? 'بكالوريا' : k === '4am' ? 'شهادة التعليم المتوسط' : ''}</small></a>`).join('')}</div></section>`;
 
 /* ---------- قسم السنة الثانية ثانوي: كل الدروس (الكتيبات) بترتيب التوزيع السنوي ---------- */
 function year2Box() {
@@ -623,6 +646,7 @@ function viewDash() {
      ${tile('#/homework', '📝', '#1f6feb', '#6fb1ff', 'واجباتي', todo ? count(todo, ['واجب ينتظرك', 'واجبان ينتظرانك', 'واجبات تنتظرك', 'واجبًا ينتظرك']) : '')}
      ${tile(fresh ? '#/topic/' + encodeURIComponent(fresh.id) : '#/all', '🔔', '#e91e63', '#ff7aa8', 'جديد الأسطورة', fresh ? fmtDate(pubAt(fresh)) : '')}
      ${tile('#/services', '🎥', '#0aa7b8', '#6fe3ee', 'حصة على زوم')}</nav>
+   ${levelsBox()}
    ${hwBanner()}
    ${year2Box()}
    ${S.topics ? '' : '<div class="skel"></div>'}

@@ -136,9 +136,20 @@ html.waraq body:not(.g-explore) .botnav{border-top:1px solid #e3170a}
 html.waraq body:not(.g-explore) .botnav a[aria-current] .em{outline:3px solid #f2c94c}
 .botnav .em{width:35px;height:35px;border-radius:11px;font-size:1.12rem}
 /* الأقسام */
-.picks{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
-.picks :is(span,button){font:inherit;font-weight:700;border:1px solid #d9d0c9;background:#fff;color:#14161c;border-radius:22px;padding:5px 16px;min-height:44px;display:inline-flex;align-items:center}
-.picks button{cursor:pointer}.picks span{background:#fdeceb;border-color:#f3c9c5;color:#8f0d05;min-height:0}.picks button.on{background:#e3170a;border-color:#e3170a;color:#fff}
+.pickh{font-size:1rem!important;color:#44474f;margin:0 0 6px}
+.picks{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+html.waraq body:not(.g-explore) .picks :is(a,button){font:inherit;font-weight:700;border:1px solid #d9d0c9;background:#fff;color:#14161c;border-radius:22px;padding:5px 16px;min-height:44px;display:inline-flex;align-items:center;gap:6px;text-decoration:none;cursor:pointer}
+html.waraq body:not(.g-explore) .picks .on{background:#e3170a;border-color:#e3170a;color:#fff}
+.picks small{font-size:.75rem;font-weight:600;border:1px solid;border-radius:9px;padding:0 6px}
+.note2{background:#fff;border:1px solid #f3c9c5;border-radius:14px;padding:12px 16px;margin:0 0 12px}
+.uitems{margin:0 0 14px;padding-inline:40px 16px}.uitems li{margin:4px 0}.uitems p{margin:0}
+.lvls{margin:4px 0 20px}html.waraq body:not(.g-explore) .lvls h2{display:flex;align-items:center;gap:12px;color:#8f0d05;font-size:1.3rem;margin:0 0 8px}
+.lvls h2::after{content:"";flex:1;height:1px;background:linear-gradient(270deg,#e3170a,transparent)}
+.lvls div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+html.waraq body:not(.g-explore) .lvls a{background:#fff;color:#14161c;border:1px solid #e8e2dd;border-radius:14px;padding:11px 12px;text-decoration:none;min-height:64px;display:flex;flex-direction:column;justify-content:center;line-height:1.5}
+.lvls small{color:#5a5d66}html.waraq body:not(.g-explore) .lvls a:hover{border-color:#e3170a}
+html.waraq body:not(.g-explore) .lvls .on{background:#e3170a;border-color:#e3170a;color:#fff}.lvls .on small{color:#fff}
+@media(max-width:860px){.lvls div{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .ud{margin:0 0 9px;background:#fff;border:1px solid #e8e2dd;border-radius:14px}.ud[open]{border-color:#e3170a}
 .ud summary{list-style:none;cursor:pointer}.ud summary::-webkit-details-marker{display:none}
 .ud .rows{margin:0 12px 12px;box-shadow:none}
