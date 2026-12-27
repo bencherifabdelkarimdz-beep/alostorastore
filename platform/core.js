@@ -30,7 +30,9 @@ export const KINDS = {
   bac: 'بكالوريا',
   test: 'اختبار',
   devoir: 'فرض',
-  serie: 'سلسلة تمارين'
+  serie: 'سلسلة تمارين',
+  summary: 'ملخص',
+  revision: 'موضوع مراجعة'
 };
 export const TERMS = { '': 'غير محدد', t1: 'الفصل الأول', t2: 'الفصل الثاني', t3: 'الفصل الثالث' };
 export const STATUS = { pending: 'قيد المراجعة', approved: 'مقبول', blocked: 'مرفوض' };

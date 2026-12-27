@@ -17,7 +17,7 @@ self.addEventListener('install',e=>{
 });
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('alo-')&&x!==V&&x!==L).map(x=>caches.delete(x))).then(d=>d.length)).then(async n=>{await self.clients.claim();if(!n)return;
   // تحديث وصل: صفحات التصفح تُفتح بالنسخة الجديدة فورا بدل انتظار فتح المنصة مرتين. لا نمس لوحة المشرف ولا موضوعا أو واجبا مفتوحا
-  for(const c of await self.clients.matchAll({type:'window'})){const u=new URL(c.url);if(/\/platform\/(index\.html)?$/.test(u.pathname)&&/^(#\/(mine|all|plan|me|unit\/.*|plan\/.*)?)?$/.test(u.hash))c.navigate(c.url).catch(()=>{});}}));});
+  for(const c of await self.clients.matchAll({type:'window'})){const u=new URL(c.url);if(/\/platform\/(index\.html)?$/.test(u.pathname)&&/^(#\/(mine|all|plan|me|unit\/.*|plan\/.*|term\/.*)?)?$/.test(u.hash))c.navigate(c.url).catch(()=>{});}}));});
 self.addEventListener('fetch',e=>{
   if(e.request.method!=='GET')return;
   const u=new URL(e.request.url);

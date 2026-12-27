@@ -186,7 +186,7 @@ export function unitOf(t, cur) {
   for (const [k, re] of WEAK) if (re.test(s) && resolve(cur, k)) return resolve(cur, k);
   return '';
 }
-const TYPE = { lesson: 'lesson', bac: 'bac', devoir: 'exam', test: 'exam' };
+const TYPE = { lesson: 'lesson', summary: 'summary', revision: 'rev', bac: 'bac', devoir: 'exam', test: 'exam' };
 const TITLE_TERM = [['t1', /الفصل الاول/], ['t2', /الفصل الثاني/], ['t3', /الفصل الثالث/]];
 // ترجع { term, unit, type }: الفصل 'other' إن لم يُعرف، والوحدة 'mix' للشامل و'exams' للفروض والاختبارات
 export function place(t, level, stream) {
@@ -197,4 +197,17 @@ export function place(t, level, stream) {
   // الوحدة تحدد الفصل حسب التوزيع السنوي. وإن امتدت على فصلين فالفصل الذي اختاره الأستاذ
   const term = ts.length ? (ts.includes(own) ? own : ts[0]) : own || 'other';
   return { term, unit: k || 'mix', type };
+}
+
+/* ---------- الرف: المكان الذي يراه التلميذ. الفصل ثم النوع، وللسنة الثالثة قسم التحضير للبكالوريا ---------- */
+export const BOXES = { lesson: 'الدروس', summary: 'الملخصات', ex: 'سلاسل التمارين', exam: 'الفروض والاختبارات', rev: 'مواضيع المراجعة', bacs: 'مواضيع بكالوريا' };
+export const BAC_BOXES = { model: 'نماذج ومواضيع بكالوريا', past: 'بكالوريا السنوات الماضية', revall: 'مواضيع المراجعة الشاملة' };
+export const BAC_TERM = 'التحضير للبكالوريا';
+// w ناتج place(). موضوع المراجعة الذي يجمع وحدات ولم يُحدد له فصل يذهب إلى التحضير للبكالوريا
+export function shelf(t, level, w) {
+  if (level === '3as') {
+    if (w.type === 'bac') return { term: 'bac', box: /^\s*بكالوريا\s*(دورة\s*)?\d{4}/.test(plain(t.title)) ? 'past' : 'model' };
+    if (w.type === 'rev' && w.term === 'other') return { term: 'bac', box: 'revall' };
+  }
+  return { term: w.term, box: w.type === 'bac' ? 'bacs' : w.type };
 }

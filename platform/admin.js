@@ -1,7 +1,7 @@
-import { backend, COURSES, STREAMS, fitsStream, LEVELS, KINDS, TERMS, STATUS, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, REQ_LABEL, HW, ASK, isAskReq, UNIT_NAMES, announce } from './core.js?v=publish7';
+import { backend, COURSES, STREAMS, fitsStream, LEVELS, KINDS, TERMS, STATUS, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, REQ_LABEL, HW, ASK, isAskReq, UNIT_NAMES, announce } from './core.js?v=publish8';
 import { TEMPLATES, PHRASES, holes } from './templates.js';
 import { pushPane, resumePush } from './push-send.js';
-import { curriculum, repStream, unitsIn, findUnit, place, scopeOf, SCOPE_NAMES, TERM_KEYS, termAt, weeksText } from './curriculum.js';
+import { curriculum, repStream, unitsIn, findUnit, place, scopeOf, SCOPE_NAMES, TERM_KEYS, termAt, weeksText, shelf, BOXES, BAC_BOXES, BAC_TERM } from './curriculum.js';
 
 const root = document.getElementById('app');
 const A = { reqs: null, user: null, isAdmin: false, ready: false, tab: 'req', users: null, topics: null, codes: null, fStatus: 'pending', fq: '', edit: null, send: null, hw: null, sols: [], openHw: new Set(), err: '', fl: 'all', fs: 'all' };
@@ -344,7 +344,7 @@ const SPECIAL = { mix: 'مواضيع شاملة لعدة وحدات', exams: 'ا
 const unitLabel = (cu, w) => SPECIAL[w.unit] || (findUnit(cu, w.unit, w.term) || findUnit(cu, w.unit) || {}).name || UNIT_NAMES[w.unit] || '';
 const termLabel = (k) => (k === 'other' ? 'مواضيع عامة' : TERMS[k]);
 // المكان الذي يراه التلميذ. موضوع الشعب المشتركة يُحسب بشعبة تمثلها
-const spot = (t) => { const st = repStream(t.stream, t.level), w = place(t, t.level, st); return termLabel(w.term) + '، ' + unitLabel(curriculum(t.level, st), w); };
+const spot = (t) => { const st = repStream(t.stream, t.level), w = place(t, t.level, st), h = shelf(t, t.level, w), u = w.unit === 'exams' ? '' : unitLabel(curriculum(t.level, st), w); return [h.term === 'bac' ? BAC_TERM : termLabel(h.term), BOXES[h.box] || BAC_BOXES[h.box], u].filter(Boolean).join(' ◂ '); };
 const unitOptions = (level, stream, sel, first) => {
   const st = repStream(stream, level), cu = curriculum(level, st), seen = new Set(), opt = (k, n) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(n)}</option>`;
   const groups = cu ? TERM_KEYS.map((T) => `<optgroup label="${TERMS[T]}">${unitsIn(cu, T).filter((x) => !seen.has(x.k) && seen.add(x.k)).map((x) => opt(x.k, x.name)).join('')}</optgroup>`).join('') : '';
@@ -630,6 +630,7 @@ const textToQuiz = (s) => String(s || '').split(/\n\s*\n/).map((b) => b.split('\
 });
 
 /* ---------- محرر الموضوع ---------- */
+const TITLE_OF = { lesson: 'درس', summary: 'ملخص', serie: 'سلسلة', devoir: 'فرض', test: 'اختبار', revision: 'مراجعة', bac: 'نموذج' };
 /* موضوع جديد أو تعديله، في ثلاث خطوات: القالب ثم المحتوى ثم النشر. النموذج واحد، وكل خطوة تُظهر قسمها */
 function viewEditor() {
   const t = A.edit, live = !!(t.id && t.published);
@@ -642,17 +643,18 @@ function viewEditor() {
      <div class="tpls">${TEMPLATES.map((x) => `<button type="button" class="tpl" data-act="tpl" data-id="${x.id}" style="--c:${x.c}"><b class="kuf">${x.name}</b><span>${x.use}</span></button>`).join('')}</div>
      <div class="edb"><button type="button" class="btn pri" data-act="use">ابدأ بهذا القالب</button><button type="button" class="btn" data-act="empty">صفحة فارغة</button></div></section>
    <section data-s="2"><label>العنوان</label><input name="title" value="${esc(t.title)}">
+     <button type="button" class="btn sm" id="sug" data-act="sug" hidden></button>
      <div class="row2"><div><label>المستوى</label><select name="level">${opts(LEVELS, t.level)}</select></div>
      <div><label>الشعبة</label><select name="stream">${opts(STREAMS, t.stream)}</select></div></div>
+     <div class="row2"><div><label>النوع</label><select name="kind">${opts(KINDS, t.kind)}</select></div>
+     <div><label>الفصل</label><select name="term">${opts(TERMS, t.term || '')}</select></div></div>
      <label>الوحدة</label><select name="unit"></select>
      <p class="help" id="where" role="status"></p>
      <label>نص الموضوع</label><textarea name="statement" id="st">${esc(t.statement || '')}</textarea>
      <label>الحل المفصّل</label><textarea name="solution" id="so" placeholder="اكتب الحل، أو أدرج عبارة جاهزة من الأسفل">${esc(t.solution || '')}</textarea>
      <div class="phr"><b>عبارات جاهزة بصياغتك، تُضاف إلى الحل حيث تقف</b>${PHRASES.map(([n], i) => `<button type="button" data-act="phr" data-i="${i}">+ ${n}</button>`).join('')}</div>
      <details><summary>كيف أكتب الرياضيات والعناوين؟</summary><p class="help">الرياضيات بين <code>$ $</code> داخل السطر و <code>$$ $$</code> في سطر مستقل. العناوين <code># عنوان</code>، القوائم <code>- نقطة</code> أو <code>1. نقطة</code>، الخط الغليظ <code>**نص**</code>.</p></details>
-     <details><summary>خيارات إضافية: النوع، الفصل، ملفات PDF، أسئلة الاستعداد</summary>
-     <div class="row2"><div><label>النوع</label><select name="kind">${opts(KINDS, t.kind)}</select></div>
-     <div><label>الفصل</label><select name="term">${opts(TERMS, t.term || '')}</select></div></div>
+     <details><summary>خيارات إضافية: السنة، الترتيب، ملفات PDF، أسئلة الاستعداد</summary>
      <div class="row2"><div><label>السنة</label><input name="year" value="${esc(t.year || '')}"></div>
      <div><label>الترتيب (الأكبر يظهر أولًا)</label><input name="order" type="number" value="${t.order || 0}"></div></div>
      <div class="row2"><div><label>رابط ملف الموضوع PDF</label><input name="statementUrl" dir="ltr" value="${esc(t.statementUrl || '')}"></div>
@@ -685,7 +687,12 @@ function viewEditor() {
     f.statement.value = x ? x.body : ''; if (!f.title.value.trim() || TEMPLATES.some((y) => y.title === f.title.value)) f.title.value = x ? x.title : ''; f.title.placeholder = x ? 'مثال: ' + x.eg : '';
     if (x && !t.unit) f.elements.kind.value = x.kind; where(); show(2); scrollTo(0, 0); f.title.focus(); };
   // الوحدات تتبع المستوى والشعبة، والسطر تحتها يخبر أين يجد التلميذ الموضوع
-  const el = f.elements, where = () => { f.querySelector('#where').textContent = 'يظهر للتلميذ في: ' + spot({ title: el.title.value, level: el.level.value, stream: el.stream.value, kind: el.kind.value, term: el.term.value, unit: el.unit.value, access: el.access.value, course: el.course.value, section: t.section }); };
+  const el = f.elements, where = () => { f.querySelector('#where').textContent = 'يظهر للتلميذ في: ' + spot({ title: el.title.value, level: el.level.value, stream: el.stream.value, kind: el.kind.value, term: el.term.value, unit: el.unit.value, access: el.access.value, course: el.course.value, section: t.section });
+    const s = suggest(), b = f.querySelector('#sug'); b.hidden = !s || s === el.title.value.trim(); b.textContent = 'استعمل العنوان المقترح: ' + s; b.dataset.t = s; };
+  // عنوان موحد: النوع ورقمه ثم الوحدة. الرقم هو التالي لمواضيع النوع نفسه في الوحدة نفسها والمستوى والشعبة
+  const suggest = () => { const n = TITLE_OF[el.kind.value], st = repStream(el.stream.value, el.level.value), u = el.unit.value; if (!n || !u) return '';
+    const same = A.topics.filter((x) => x.id !== t.id && x.kind === el.kind.value && x.level === el.level.value && x.stream === el.stream.value && !x.private && !/^\s*بكالوريا/.test(x.title || '') && place(x, x.level, st).unit === (/^(test|devoir)$/.test(x.kind) ? 'exams' : u) && (!/^(test|devoir)$/.test(x.kind) || x.unit === u)).length;
+    return `${n} ${same + 1}: ${unitLabel(curriculum(el.level.value, st), { unit: u })}`; };
   const fillUnits = (sel) => { el.unit.innerHTML = unitOptions(el.level.value, el.stream.value, sel, 'تلقائي من العنوان'); where(); };
   fillUnits(t.unit || '');
   const crs = () => { const v = el.access.value; f.querySelector('#crs').hidden = v !== 'course'; f.querySelector('#annb').hidden = v === 'vip'; f.querySelector('#whol').hidden = v !== 'vip'; f.querySelector('#annl span').textContent = 'عند النشر: أرسل إشعارًا إلى التلاميذ المقبولين' + (v === 'ask' ? '، ويبقى مقفلًا حتى تفعّله لمن يطلبه' : ''); }; el.access.addEventListener('change', crs); crs();
@@ -709,6 +716,7 @@ function viewEditor() {
     back: () => { A.edit = null; render(); },
     step: (b) => { show(+b.dataset.n); scrollTo(0, 0); },
     tpl: (b) => { pick = TEMPLATES.find((x) => x.id === b.dataset.id); show(1); },
+    sug: (b) => { f.title.value = b.dataset.t; where(); draw(); },
     use: () => start(pick), empty: () => start(null),
     phr: (b) => { const o = f.solution, a = o.selectionStart, p = PHRASES[+b.dataset.i][1]; o.setRangeText((a && !/\s$/.test(o.value.slice(0, a)) ? '\n' : '') + p, a, o.selectionEnd, 'end'); o.focus(); which = 'so'; tabs(); draw(); },
     pv: (el) => { which = el.dataset.w; tabs(); draw(); },

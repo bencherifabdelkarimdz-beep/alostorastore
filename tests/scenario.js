@@ -10,7 +10,7 @@
   if (saved) {
     await step('إعادة الفتح دون إنترنت', () => { go('#/'); return till('.today .tile', 'درس اليوم'); });
     await step('قراءة موضوع دون إنترنت', async () => {
-      go('#/plan'); await till('summary.urow', 'وحدة'); (await till('.ud a[href^="#/topic"]', 'المواضيع')).click(); await till('.sheet .katex', 'المعادلات');
+      go('#/term/t1'); (await till('.fd a[href^="#/topic"]', 'المواضيع')).click(); await till('.sheet .katex', 'المعادلات');
       // load يطلب الخط فعلا وينتظره، أما check فقد يسبق بدء تحميله على جهاز بطيء
       for (const [f, s] of [['16px Cairo', 'أ'], ['16px KaTeX_Main', 'x'], ['16px Naskh', 'أ'], ['16px Yad', 'أ'], ['700 16px Kufi', 'أ']]) { const l = await document.fonts.load(f, s); if (!l.length || l.some((x) => x.status !== 'loaded')) throw new Error('خط ناقص: ' + f); }
     });
@@ -19,7 +19,7 @@
   await step('فتح المنصة وظهور الدخول', () => till('#f [name=email]', 'الدخول'));
   await step('صفحة التثبيت', async () => { go('#/install'); await till('#isteps li', 'الخطوات'); });
   await step('الدخول بحساب تلميذ', async () => { go('#/'); await till('#f', 'النموذج'); localStorage.setItem('alo-follow-u_sci', '1'); $('#f').email.value = 'tilmidh@demo.dz'; $('#f').password.value = 'demo123'; $('#f button.pri').click(); await till('.today .tile', 'درس اليوم'); });
-  await step('فتح وحدة', async () => { go('#/plan'); const s = await till('summary.urow', 'وحدة فيها مواضيع'); if (!s.parentElement.open) s.click(); (await till('.ud[open] a[href^="#/unit"]', 'صفحة الوحدة')).click(); await till('.card', 'المواضيع'); });
+  await step('فتح وحدة', async () => { go('#/plan'); (await till('.tm[href="#/term/t1"]', 'الفصل')).click(); await till('.fd a[href^="#/topic"]', 'المواضيع حسب النوع'); (await till('[data-k=unit]', 'حسب الوحدة')).click(); const s = await till('summary.urow', 'وحدة فيها مواضيع'); if (!s.parentElement.open) s.click(); (await till('.ud[open] a[href^="#/unit"]', 'صفحة الوحدة')).click(); await till('.card', 'المواضيع'); });
   await step('فتح موضوع وعرض معادلاته', async () => { $('.card').click(); await till('.sheet .katex', 'المعادلات'); });
   await step('البحث في كل المواضيع', async () => { go('#/all'); await till('#q', 'البحث'); });
   await step('الواجبات', async () => { go('#/homework'); await till(() => /#\/homework/.test(location.hash) && $('main'), 'الواجبات'); });
