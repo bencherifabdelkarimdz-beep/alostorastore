@@ -1,14 +1,14 @@
 // نشر موضوع جاهز بفتح رابط واحد: publish.html?t=<المعرّف>#<المفتاح>
 // الموضوع مشفّر في inbox/<المعرّف>.enc (المستودع عام)، والمفتاح في الرابط فقط بعد # فلا يصل إلى الخادم.
 // الكتابة في Firestore تتم بحساب المشرف المسجَّل في هذا المتصفح، كما في لوحة المشرف.
-import { backend, STREAMS, LEVELS, esc, arErr, announce, fitsStream } from './core.js?v=publish5';
+import { backend, STREAMS, LEVELS, esc, arErr, announce, fitsStream } from './core.js?v=publish6';
 import './push-send.js';
 
 const root = document.getElementById('app');
 const id = new URLSearchParams(location.search).get('t') || '';
 const key = location.hash.slice(1);
-const LOCK = { free: 'مفتوح لكل التلاميذ المقبولين', course: 'لأصحاب الدورة فقط', vip: 'لكل تلميذ مقبول' };
-const opens = (t) => t.access === 'vip' && !t.ask; // ما يُفتح للجميع؛ أما الموضوع الذي بطلب فيُفعَّل لكل تلميذ وحده
+const LOCK = { free: 'مفتوح لكل التلاميذ المقبولين', course: 'لأصحاب الدورة فقط', vip: 'مقفل، تفتحه لمن تختار' };
+const opens = (t) => t.access === 'vip' && !t.ask; // حصري يفتحه الأستاذ لمن يختار؛ أما الذي بطلب فيُفعَّل لمن طلبه
 let topics = null, uid = null, busy = false;
 
 const page = (icon, title, body) => {
@@ -52,18 +52,18 @@ async function run() {
     throw e;
   }
   let n = 0;
-  try { // النشر تم: يُفتح للمقبولين ويصلهم إشعار. إن تعذر ذلك يبقى زر الفتح في الصفحة
+  try { // النشر تم: إشعار بالمواضيع التي لا تنتظر اختيار الأستاذ. الحصري يبقى مقفلا ومعه زر الاختيار
     const us = await backend.listUsers(), seen = new Set();
-    for (const t of (await backend.listAllTopics()).filter((x) => ids.includes(x.id))) { await announce(t, us); us.forEach((u) => { if (u.status === 'approved' && u.level === t.level && fitsStream(t.stream, u.stream)) seen.add(u.uid); }); }
+    for (const t of (await backend.listAllTopics()).filter((x) => ids.includes(x.id) && !opens(x))) { await announce(t, us); us.forEach((u) => { if (u.status === 'approved' && u.level === t.level && fitsStream(t.stream, u.stream)) seen.add(u.uid); }); }
     n = seen.size;
-  } catch (e) { return done(ids, 'نُشر الموضوع، ولم يكتمل فتحه للتلاميذ'); }
+  } catch (e) { return done(ids, 'نُشر الموضوع، ولم يكتمل إرسال الإشعار'); }
   await done(ids, 'نُشر الموضوع في المنصة', n);
 }
 
 // الموضوع منشور من قبل: لا نكتب فوق تعديلاتك إلا بطلبك
 function exists(old) {
   page('📌', 'هذا الموضوع موجود في المنصة', `${names(old)}<p>لم يتغير شيء. إن كان الرابط لنسخة مصححة فاضغط «حدّث المحتوى»؛ يتغير النص والحل والأسئلة فقط، ويبقى القفل والترتيب كما ضبطتهما.</p>
-  <p><button class="btn pri" id="up">حدّث المحتوى</button></p>${old.some(opens) ? openBtn : ''}${sendBtn(old)}${links}`);
+  <p><button class="btn pri" id="up">حدّث المحتوى</button></p>${openBtn(old)}${sendBtn(old)}${links}`);
   on('#up', guard(async () => {
     page('⏳', 'جارٍ التحديث', '');
     for (const o of old) {
@@ -79,12 +79,16 @@ async function done(ids, msg, n) {
   const saved = (await backend.listAllTopics()).filter((t) => ids.includes(t.id));
   if (saved.length !== ids.length) throw new Error('لم يظهر الموضوع بعد الحفظ. تحقق من لوحة المشرف.');
   const vip = saved.filter(opens), ask = saved.some((t) => t.ask);
-  page('✅', msg, `${names(saved)}${n !== undefined && ask ? `<p>${n ? `وصل إشعاره إلى ${n} من تلاميذك المقبولين. ` : ''}الموضوع مقفل: يطلبه التلميذ من صفحته، فتجد طلبه في لوحة المشرف وتفعّله له.</p>` : n !== undefined ? `<p>${n ? `فُتح لـ ${n} من تلاميذك المقبولين، ووصلهم إشعار. ويفتح لكل من تقبله لاحقًا.` : 'يفتح لكل تلميذ تقبله.'}</p>` : vip.length ? openBtn : ''}${sendBtn(saved)}${links}`);
+  page('✅', msg, `${names(saved)}${n !== undefined && ask ? `<p>${n ? `وصل إشعاره إلى ${n} من تلاميذك المقبولين. ` : ''}الموضوع مقفل: يطلبه التلميذ من صفحته، فتجد طلبه في لوحة المشرف وتفعّله له.</p>` : n ? `<p>وصل إشعاره إلى ${n} من تلاميذك المقبولين.</p>` : ''}${n !== undefined && vip.length ? '<p>الموضوع مقفل على الجميع حتى تختار لمن تفتحه.</p>' : ''}${openBtn(vip)}${sendBtn(saved)}${links}`);
   bindOpen(saved);
 }
 
 const sendBtn = (ts) => `<p><a class="btn" href="./admin.html#send=${ts.map((t) => t.id).join(',')}">📬 أرسله كواجب منزلي مع رسالة</a></p>`;
-const openBtn = '<p><button class="btn grn" id="op">🔓 افتحه لكل التلاميذ المقبولين</button></p><p class="help">لفتحه لتلميذ واحد: لوحة المشرف، ثم «فتح كل المواضيع» أمام اسمه.</p>';
+// زر لكل عنوان: نسخ الشعب تُفتح معا من نافذة «لمن أفتحه» في لوحة المشرف
+const openBtn = (ts) => {
+  const L = ts.filter(opens).filter((t, i, a) => a.findIndex((x) => x.title === t.title) === i);
+  return L.length ? L.map((t) => `<p><a class="btn pri" href="./admin.html#who=${t.id}">🔑 ${L.length > 1 ? 'لمن تفتح: ' + esc(t.title) : 'اختر لمن تفتحه'}</a></p>`).join('') + '<p><button class="btn" id="op">افتحه لكل التلاميذ المقبولين</button></p>' : '';
+};
 function bindOpen(list) {
   if (!root.querySelector('#op')) return;
   on('#op', guard(async () => {
@@ -93,7 +97,7 @@ function bindOpen(list) {
     if (!confirm(`سيُفتح هذا الموضوع وحده لـ ${us.length} تلميذًا مقبولًا. متابعة؟`)) return;
     page('⏳', 'جارٍ الفتح', '');
     for (const u of us) { await backend.setVipTopics(u.uid, ids); await backend.notify(u.uid, 'فتح لك الأستاذ موضوعًا جديدًا 🎉 تجده في «حصرياتي».').catch(() => {}); }
-    page('🔓', `فُتح الموضوع لـ ${us.length} تلميذًا`, `${links}<p class="help">ويفتح لكل من تقبله لاحقًا.</p>`);
+    page('🔓', `فُتح الموضوع لـ ${us.length} تلميذًا`, `${links}`);
   }));
 }
 

@@ -599,7 +599,7 @@ function viewDash() {
    ${year2Box()}
    ${S.topics ? `<div class="rows">
      ${lastT && fresh && fresh.id !== lastT.id ? `<a class="row" href="#/topic/${encodeURIComponent(fresh.id)}">${ic('file', 22)}<span><small>آخر موضوع منشور، ${fmtDate(pubAt(fresh))}</small><b>${esc(fresh.title)}</b></span></a>` : ''}
-     <a class="row" href="#/mine">${ic(own ? 'open' : 'lock', 22)}<span><b>${MINE}</b><small>${own ? count(own, N.exam) + ' مفتوحة لك' : 'ستجد هنا كل موضوع حصري يفتحه لك الأستاذ'}</small></span></a></div>` : '<div class="skel"></div>'}
+     <a class="row" href="#/mine">${ic(own ? 'open' : 'lock', 22)}<span><b>${MINE}</b><small>${own ? 'المفتوح لك: ' + count(own, N.exam) : 'ستجد هنا كل موضوع حصري يفتحه لك الأستاذ'}</small></span></a></div>` : '<div class="skel"></div>'}
    ${notesBox()}
    ${p.preview || S.offline ? '' : pushCard()}
    ${after.length ? `<section class="next"><h2 class="kuf">بعدها في برنامجك</h2>${after.map((x, i) => unitRow(x.term, x.k, i, false)).join('')}<a class="btn" href="#/plan">اعرض برنامج السنة كله</a></section>` : ''}

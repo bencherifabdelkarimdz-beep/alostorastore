@@ -319,9 +319,9 @@ async function firebaseBackend() {
     // الأستاذ يكتب الرمز فقط على جهاز التلميذ؛ الرمز هو كلمة سر حساب المنح في Firebase ولا يُخزَّن في الموقع
     // المنح (الحصريات) يتم من لوحة المشرف فقط عبر setVipTopics بحساب المشرف المسجَّل.
     // أُزيلت grantCourse و grantTopics: كانتا تسجّلان الدخول بكلمة سر تُكتب على جهاز التلميذ.
-    revokeVip: (uid, keep = []) => S.updateDoc(S.doc(db, 'users', uid), { vipTopics: keep }),
     // فتح مجموعة مواضيع حصرية لتلميذ عن بعد من لوحة المشرف
     setVipTopics: (uid, ids) => S.updateDoc(S.doc(db, 'users', uid), { vipTopics: S.arrayUnion(...ids) }),
+    shutVip: (uid, ids) => S.updateDoc(S.doc(db, 'users', uid), { vipTopics: S.arrayRemove(...ids) }),
     async syncVipIndex() {
       const all = (await S.getDocs(S.collection(db, 'topics'))).docs.map(topic);
       let n = 0;
@@ -486,7 +486,7 @@ function demoBackend() {
       for (const x of rows) if (x.revoke) { const p = data.users[x.uid].profile; p.vipTopics = (p.vipTopics || []).filter((t) => t !== x.topicId); } save();
     },
     watchSubmissions: (cb) => watch(() => jget('alo_req').filter(isHwReq).sort((a, b) => b.createdAt - a.createdAt), cb),
-    async revokeVip(uid, keep = []) { data.users[uid].profile.vipTopics = keep; save(); },
+    async shutVip(uid, ids) { const p = data.users[uid].profile; p.vipTopics = (p.vipTopics || []).filter((x) => !ids.includes(x)); save(); },
     async setVipTopics(uid, ids) { const p = data.users[uid].profile; p.vipTopics = [...new Set([...(p.vipTopics || []), ...ids])]; save(); },
     async syncVipIndex() { return 0; },
     async checkVip(code) { await wait(); if (code !== 'demo123') throw new Error('x'); },
@@ -525,12 +525,12 @@ function demoBackend() {
 
 export const backend = DEMO ? demoBackend() : await firebaseBackend();
 
-// موضوع منشور جديد: يُفتح لكل تلميذ مقبول تناسبه شعبته ومستواه، ويصله إشعار يفتح الموضوع نفسه. تعيد عدد من وصلهم
-// الموضوع الذي بطلب يصل إشعاره فقط ويبقى مقفلا
+// إشعار بموضوع منشور جديد لكل تلميذ مقبول تناسبه شعبته ومستواه. تعيد عدد من وصلهم. لا تفتح شيئا:
+// الموضوع الذي بطلب يبقى مقفلا، والحصري لا يُعلن هنا بل يصل إشعاره إلى من يفتحه لهم الأستاذ
 export async function announce(t, users) {
+  if (t.access === 'vip' && !t.ask) return 0;
   const us = users.filter((u) => u.status === 'approved' && u.level === t.level && fitsStream(t.stream, u.stream) && (t.access !== 'course' || (u.courses || []).includes(t.course || 'functions')));
   for (const u of us) {
-    if (t.access === 'vip' && !t.ask) await backend.setVipTopics(u.uid, [t.id]);
     await backend.notify(u.uid, '📘 موضوع جديد: ' + t.title + (t.ask ? '. افتحه واضغط «اطلب التفعيل».' : ''), t.id).catch(() => {});
   }
   return us.length;
