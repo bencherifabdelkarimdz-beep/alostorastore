@@ -269,6 +269,13 @@ function vSettings() {
         <label>الربح ٪<input data-op="${k}" data-f="profit" inputmode="decimal" value="${esc(o.profit)}"></label>
       </div></div>`; }).join('')}
     <p class="hint">في كود USSD: <code>{n}</code> الرقم، <code>{a}</code> المبلغ، <code>{pin}</code> الرمز السرّي.</p>
+    <h3 class="sh">التثبيت والمشاركة</h3>
+    <div class="send">
+      <button class="btn main" id="installApp">📲 تثبيت التطبيق</button>
+      <button class="btn alt" id="shareApp">🔗 مشاركة الرابط</button>
+    </div>
+    <a class="btn alt" id="dlBridge" href="bridge/flexy-modem-bridge.zip" download style="width:100%;margin-top:8px">⬇ تحميل جسر المودم (للكمبيوتر)</a>
+    <p class="hint">«جسر المودم» لازمٌ فقط لمن يُرسل عبر مودم USB على الكمبيوتر. لا يلزم للهاتف.</p>
     <h3 class="sh">النسخ الاحتياطي</h3>
     <div class="send">
       <button class="btn alt" id="backup">⬇ حفظ نسخة</button>
@@ -282,6 +289,11 @@ function vSettings() {
   $('#mode').onchange = (e) => { state.settings.sendMode = e.target.value; S.save(state); toast('حُفظ'); };
   $('#theme').onchange = (e) => { state.settings.theme = e.target.value; commit(); };
   app.querySelectorAll('input[data-op]').forEach((inp) => { inp.onchange = () => { const o = state.settings.operators[inp.dataset.op]; o[inp.dataset.f] = inp.dataset.f === 'profit' ? Number(inp.value) || 0 : inp.value; S.save(state); toast('حُفظ المتعامل'); }; });
+  $('#installApp').onclick = installApp;
+  $('#shareApp').onclick = async () => {
+    const url = location.origin + location.pathname;
+    try { if (navigator.share) await navigator.share({ title: 'GSM Flexy Pro', text: 'برنامج إدارة محل الفليكسي', url }); else { await navigator.clipboard.writeText(url); toast('نُسخ الرابط'); } } catch {}
+  };
   $('#backup').onclick = () => downloadFile('flexy-backup-' + new Date().toISOString().slice(0, 10) + '.json', S.exportJson(state), 'application/json');
   $('#restoreBtn').onclick = () => $('#restore').click();
   $('#restore').onchange = (e) => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { state = S.importJson(r.result); commit(); toast('تمّت الاستعادة'); } catch { toast('ملف غير صالح', 'err'); } }; r.readAsText(f); };
@@ -294,6 +306,18 @@ function downloadFile(name, text, type) {
 }
 
 nav.addEventListener('click', (e) => { const b = e.target.closest('button[data-tab]'); if (b) { tab = b.dataset.tab; render(); } });
+
+// ---- تثبيت التطبيق (PWA) ----
+let deferredInstall = null;
+const installBtn = document.getElementById('installBtn');
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstall = e; if (installBtn) installBtn.hidden = false; });
+window.addEventListener('appinstalled', () => { deferredInstall = null; if (installBtn) installBtn.hidden = true; toast('تم تثبيت التطبيق ✅'); });
+export async function installApp() {
+  if (deferredInstall) { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; if (installBtn) installBtn.hidden = true; }
+  else if (/iPhone|iPad|iPod/i.test(navigator.userAgent)) alert('للتثبيت على آيفون: افتح في Safari، اضغط زر المشاركة ⬆️ ثم «أضِف إلى الشاشة الرئيسية».');
+  else toast('إن لم يظهر خيار التثبيت: افتح قائمة المتصفّح ← «تثبيت التطبيق».', 'err');
+}
+if (installBtn) installBtn.onclick = installApp;
 
 // تسجيل الـ Service Worker للعمل دون إنترنت
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
