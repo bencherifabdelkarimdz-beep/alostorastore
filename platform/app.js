@@ -6,7 +6,9 @@ import { pushCard, pushSwitch, wirePush, refreshPush, leavePush } from './push.j
 import { doInstall, installCard, canPrompt, inAppBar, installHtml, wireInstall, checkHtml, runCheck, adoptDevice, leaveInstall } from './install.js';
 
 const root = document.getElementById('app');
-const S = { user: null, profile: null, topics: null, kind: 'all', q: '', utab: {}, route: '', homeY: 0, tab: 'in', ready: false, vtab: 'st', shown: {}, busy: false, err: '', loadingTopics: false, zoom: 1, notes: [], reqs: [], offline: false, offNow: 0 };
+// رابط مباشر لتسجيل مستوى معين: ?level=2as
+const LVL0 = ((l) => (LEVELS[l] ? l : ''))(new URLSearchParams(location.search).get('level'));
+const S = { user: null, profile: null, topics: null, kind: 'all', q: '', utab: {}, route: '', homeY: 0, tab: LVL0 ? 'up' : 'in', lvl: LVL0 || '3as', ready: false, vtab: 'st', shown: {}, busy: false, err: '', loadingTopics: false, zoom: 1, notes: [], reqs: [], offline: false, offNow: 0 };
 const demo = backend.mode === 'demo';
 const sub = (p) => subInfo(p, S.offline ? S.offNow : Date.now());
 const OFF_MSG = 'لا يوجد اتصال بالإنترنت. اتصل ثم أعد المحاولة.';
@@ -144,6 +146,8 @@ if ('serviceWorker' in navigator) { // قد ينتهي تحميل الصفحة �
 const header = (right) => `<header class="top"><div class="wrap">
   <a class="brand" href="#/"><img class="logo-badge logo-wide" src="logo-h.png" alt="Alostoramath — الأستاذ بن شريف عبد الكريم" height="58"><span class="brandtxt"><b>منصة الأسطورة</b></span></a>
   <span class="sp"></span>${right || ''}</div></header>`;
+// قسم السنة الثانية ثانوي
+const Y2 = '2as';
 const NAV = [['#/', 'home', 'اليوم'], ['#/plan', 'cal', 'البرنامج'], ['#/mine', 'open', 'حصرياتي'], ['#/all', 'search', 'كل المواضيع'], ['#/me', 'user', 'حسابي']];
 const navOn = (h) => { const r = location.hash || '#/'; return h === '#/' ? r === '#/' : h === '#/plan' ? /^#\/(plan|unit)/.test(r) : h === '#/me' ? /^#\/(me|homework|hw|services|subscribe)/.test(r) : r.startsWith(h); };
 const navLinks = (n) => NAV.map(([h, i, t]) => `<a href="${h}" ${navOn(h) ? 'aria-current="page"' : ''}>${ic(i, n)}<span>${t}</span>${h === '#/me' && hwTodo().length ? `<b class="nb">${hwTodo().length}</b>` : ''}</a>`).join('');
@@ -152,10 +156,10 @@ const top = () => `${demoBar()}${header(topNav())}`;
 const offBar = () => (S.offline ? `<div class="demo offbar">📴 أنت دون إنترنت: تقرأ مواضيعك المحفوظة على هذا الجهاز حتى ${fmtDate(S.offUntil)} <button class="btn sm" onclick="window.__on()">أعد الاتصال</button></div>` : '');
 const demoBar = () => offBar() + (S.profile && S.profile.preview
   ? `<div class="demo" style="background:#14325a;color:#cfe6ff;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap">معاينة المشرف: ترى المنصة كما يراها التلميذ. شعبة التلميذ:
-     <select onchange="window.__pv(this.value)" style="width:auto;padding:4px 8px">${['sciences', 'maths', 'tech'].map((k) => `<option value="${k}" ${S.profile.stream === k ? 'selected' : ''}>${STREAMS[k]}</option>`).join('')}</select>
+     <select onchange="window.__pv(this.value)" style="width:auto;padding:4px 8px">${[['3as', 'sciences'], ['3as', 'maths'], ['3as', 'tech'], [Y2, 'sciences']].map(([l, k]) => `<option value="${l}/${k}" ${S.profile.level === l && S.profile.stream === k ? 'selected' : ''}>${LEVELS[l]}، ${STREAMS[k]}</option>`).join('')}</select>
      <a class="btn sm" href="admin.html" style="margin:0">العودة للوحة المشرف</a></div>`
   : demo ? '<div class="demo">وضع تجريبي: البيانات وهمية ومحفوظة في متصفحك فقط</div>' : '');
-window.__pv = (st) => { S.profile.stream = st; if (/^#\/unit\//.test(location.hash)) location.hash = '#/'; S.profile.vipTopics = []; S.topics = null; render(); };
+window.__pv = (v) => { [S.profile.level, S.profile.stream] = v.split('/'); if (/^#\/unit\//.test(location.hash)) location.hash = '#/'; S.profile.vipTopics = []; S.topics = null; render(); };
 // شريط سفلي ثابت على الهاتف. خارج الرأس كي لا يقيّده تمويه الرأس
 // في صفحة الموضوع يحل شريط أدوات القراءة محل شريط الأقسام على الهاتف
 const footer = () => `${S.profile && S.profile.status === 'approved' && S.topics ? `<nav class="botnav" aria-label="أقسام المنصة">${navLinks(22)}</nav>` : ''}<div class="foot"><span class="motto">الأسطورة مر من هنا، أفسحوا الطريق</span><span class="pw">تحيات أبو حرب أسيد في العالم الموازي</span>${socials()}© 2026 الأستاذ بن شريف عبد الكريم · <a href="../">متجر الأسطورة</a> · <a href="#/install">تثبيت التطبيق</a> · <a href="#/check">فحص الجهاز</a></div>`;
@@ -293,7 +297,7 @@ const doLogout = () => { if (S.user) clearOffline(S.user.uid); S.topics = null; 
 /* ---------- الدخول والتسجيل ---------- */
 function viewAuth() {
   const up = S.tab === 'up';
-  const lvl = document.getElementById('lvl') ? document.getElementById('lvl').value : '3as';
+  const lvl = document.getElementById('lvl') ? document.getElementById('lvl').value : S.lvl;
   root.innerHTML = `${demoBar()}${header('<a class="btn sm" href="../">المتجر</a>')}
   ${inAppBar()}<main class="wrap auth">
    <section class="hero">
@@ -302,6 +306,7 @@ function viewAuth() {
      <div class="motto">أبسط مما ترى، وأعمق مما تظن</div><div class="slogan">الأسطورة مر من هنا · أفسحوا الطريق</div>
      <h1>كل الرياضيات <span>في مكان واحد</span> — من المتوسط إلى الجامعة</h1>
      <p>مهما كانت سنتك وشعبتك، تجد كل ما تبحث عنه في الرياضيات في مشوارك الدراسي جاهزًا بحلوله المفصّلة: <b>المتوسط</b> حتى الرابعة متوسط، <b>الثانوي</b> بجميع سنواته، و<b>الجامعي</b> — وبكالوريا جميع الشعب العلمية.</p>
+     <div class="years" role="group" aria-label="اختر سنتك">${[['3as', 'السنة الثالثة ثانوي', 'بكالوريا 2027'], [Y2, 'السنة الثانية ثانوي', 'دروس وكتيبات']].map(([l, a, b]) => `<button type="button" class="${up && lvl === l ? 'on' : ''}" data-act="year" data-l="${l}"><b>${a}</b><small>${b}</small></button>`).join('')}</div>
      <div class="social" style="justify-content:flex-start;margin-top:22px"><a href="${LINKS.fb}" target="_blank" rel="noopener">فيسبوك</a><a href="${LINKS.tg}" target="_blank" rel="noopener">تيليغرام</a><a href="${LINKS.ig}" target="_blank" rel="noopener">إنستغرام</a><a href="${LINKS.tt}" target="_blank" rel="noopener">تيك توك</a></div>
      <div class="feat">
        <div><i>🎯</i><span><b>لكل مستوى وكل سنة</b><span>من الرابعة متوسط إلى البكالوريا والجامعة — بكالوريا جميع الشعب العلمية.</span></span></div>
@@ -325,6 +330,7 @@ function viewAuth() {
   </main>${footer()}`;
   acts({
     tab: (el) => { S.tab = el.dataset.t; S.err = ''; viewAuth(); },
+    year: (el) => { const old = document.getElementById('lvl'); if (old) old.remove(); S.tab = 'up'; S.lvl = el.dataset.l; S.err = ''; viewAuth(); const n = root.querySelector('#f-n'); n.scrollIntoView({ block: 'center' }); n.focus({ preventScroll: true }); },
     fill: (el) => { const f = root.querySelector('#f'); f.email.value = el.dataset.e; f.password.value = 'demo123'; },
     reset: () => { backend.resetDemo(); toast('أُعيدت البيانات التجريبية'); }
   });
@@ -547,6 +553,15 @@ function viewPlan() {
   acts({ install: doInstall });
 }
 
+/* ---------- قسم السنة الثانية ثانوي: كل الدروس (الكتيبات) بترتيب التوزيع السنوي ---------- */
+function year2Box() {
+  if (S.profile.level !== Y2 || !S.topics) return '';
+  const pos = TERM_KEYS.flatMap((term) => unitKeys(term).map((k) => term + '/' + k)), at = (t) => { const w = whereIs(t), i = pos.indexOf(w.term + '/' + w.unit); return i < 0 ? 99 : i; };
+  const L = S.topics.filter((t) => t.kind === 'lesson' && !t.private).sort((a, b) => at(a) - at(b) || (a.order || 0) - (b.order || 0)), done = getDone();
+  return `<section class="y2" aria-labelledby="y2h"><h2 class="kuf" id="y2h">السنة الثانية ثانوي</h2><h3>دروس</h3>
+    ${L.length ? `<div class="rows">${L.map((t) => `<a class="row" href="#/topic/${encodeURIComponent(t.id)}">${ic(t.locked ? 'lock' : done.has(t.id) ? 'check' : 'book', 22)}<span><b>${esc(t.title)}</b><small>${whereText(t)}${t.locked ? '، مقفل' : ''}</small></span></a>`).join('')}</div>` : '<div class="empty">لم يُنشر درس لشعبتك بعد.</div>'}</section>`;
+}
+
 /* ---------- الرئيسية: درس اليوم ---------- */
 function viewDash() {
   const p = S.profile, all = S.topics || [];
@@ -567,8 +582,9 @@ function viewDash() {
    </div></section>
    <div class="wrap">
    ${sub(p).active ? '' : subBanner(p)}
-   ${now ? `<nav class="tiles" aria-label="أقسام الوحدة">${tile('lesson', 'book', 'الدروس', of('lesson'))}${tile('ex', 'pen', 'التمارين', of('ex'))}${tile('bac', 'cap', 'البكالوريا', of('bac'))}</nav>` : ''}
+   ${now ? `<nav class="tiles" aria-label="أقسام الوحدة">${tile('lesson', 'book', 'الدروس', of('lesson'))}${tile('ex', 'pen', 'التمارين', of('ex'))}${p.level === '3as' ? tile('bac', 'cap', 'البكالوريا', of('bac')) : ''}</nav>` : ''}
    ${hwBanner()}
+   ${year2Box()}
    ${S.topics ? `<div class="rows">
      ${lastT && fresh && fresh.id !== lastT.id ? `<a class="row" href="#/topic/${encodeURIComponent(fresh.id)}">${ic('file', 22)}<span><small>آخر موضوع منشور، ${fmtDate(pubAt(fresh))}</small><b>${esc(fresh.title)}</b></span></a>` : ''}
      <a class="row" href="#/mine">${ic(own ? 'open' : 'lock', 22)}<span><b>${MINE}</b><small>${own ? count(own, N.exam) + ' مفتوحة لك' : 'ستجد هنا كل موضوع حصري يفتحه لك الأستاذ'}</small></span></a></div>` : '<div class="skel"></div>'}
@@ -613,7 +629,7 @@ function viewUnit(term, k) {
   if (!S.topics) return viewDash();
   if (!name || !(TERMS[term] || term === 'other')) { location.hash = '#/'; return; }
   const L = inUnit(term, k), u = findUnit(cur(), k, term), sc = scopeOf(S.profile.level, S.profile.stream, k), done = getDone(), fav = getFav();
-  const books = k === 'mix' ? [] : unitBooks(k), of = (ty) => L.filter((t) => whereIs(t).type === ty && !books.includes(t)), id = term + '/' + k, tabs = k === 'exams' ? [] : UTABS;
+  const books = k === 'mix' ? [] : unitBooks(k), of = (ty) => L.filter((t) => whereIs(t).type === ty && !books.includes(t)), id = term + '/' + k, tabs = k === 'exams' ? [] : UTABS.filter(([ty]) => ty !== 'bac' || S.profile.level === '3as' || of(ty).length);
   const tab = S.utab[id] || (tabs.find(([ty]) => of(ty).length) || ['lesson'])[0], show = tabs.length ? of(tab) : L, empty = tab === 'lesson' && books.length ? 'درس هذه الوحدة في كتابها أعلاه.' : UEMPTY[tab];
   const other = TERM_KEYS.find((t) => t !== term && findUnit(cur(), k, t));
   const i = keys.indexOf(k), step = (j, lab) => (keys[j] ? `<a class="btn" href="#/unit/${term}/${keys[j]}"><small>${lab}</small> ${esc(unitTitle(keys[j], term))}</a>` : '<span></span>');
