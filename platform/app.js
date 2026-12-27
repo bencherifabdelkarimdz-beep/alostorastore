@@ -157,10 +157,11 @@ const header = (right) => `<header class="top"><div class="wrap">
 const Y2 = '2as';
 // أيقونات تطبيق Education: رمز على مربع متدرج اللون
 const em = (e, k, k2) => `<i class="em" style="--k:${k};--k2:${k2}" aria-hidden="true">${e}</i>`;
-const EM = { home: em('🏠', '#e3170d', '#ff7a6b'), plan: em('📚', '#ff7a18', '#ffb347'), mine: em('🔐', '#7b2ff7', '#b57bff'), books: em('📘', '#00a86b', '#5be3a0'), me: em('🦁', '#0aa7b8', '#6fe3ee') };
+// أيقونات الشريط السفلي صور ثلاثية الأبعاد (nav-*.webp)
+const n3 = (k) => `<img class="n3" src="nav-${k}.webp" width="48" height="48" alt="">`;
 const NAV = [['#/', 'home', 'الرئيسية'], ['#/plan', 'plan', 'الأقسام'], ['#/mine', 'mine', 'حصرياتي'], ['#/all', 'books', 'الكتب'], ['#/me', 'me', 'حسابي']];
 const navOn = (h) => { const r = location.hash || '#/'; return h === '#/' ? r === '#/' : h === '#/plan' ? /^#\/(plan|unit)/.test(r) : h === '#/me' ? /^#\/(me|homework|hw|services|subscribe)/.test(r) : r.startsWith(h); };
-const navLinks = () => NAV.map(([h, i, t]) => `<a href="${h}" ${navOn(h) ? 'aria-current="page"' : ''}>${EM[i]}<span>${t}</span>${h === '#/me' && hwTodo().length ? `<b class="nb">${hwTodo().length}</b>` : ''}</a>`).join('');
+const navLinks = () => NAV.map(([h, i, t]) => `<a href="${h}" ${navOn(h) ? 'aria-current="page"' : ''}>${n3(i)}<span>${t}</span>${h === '#/me' && hwTodo().length ? `<b class="nb">${hwTodo().length}</b>` : ''}</a>`).join('');
 const topNav = () => `<nav class="topnav" aria-label="أقسام المنصة">${navLinks()}</nav><button class="btn sm" id="inst" data-act="install" ${canPrompt() ? '' : 'hidden'}>ثبّت التطبيق</button>`;
 const top = () => `${demoBar()}${header(topNav())}`;
 const offBar = () => (S.offline ? `<div class="demo offbar">📴 أنت دون إنترنت: تقرأ مواضيعك المحفوظة على هذا الجهاز حتى ${fmtDate(S.offUntil)} <button class="btn sm" onclick="window.__on()">أعد الاتصال</button></div>` : '');

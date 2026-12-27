@@ -130,11 +130,15 @@ html.waraq body:not(.g-explore) .tiles{gap:12px}
 html.waraq body:not(.g-explore) .tile{flex-direction:row;align-items:center;text-align:start;gap:12px;padding:13px;border:1px solid #e8e2dd;border-bottom:4px solid var(--k);border-radius:15px}
 html.waraq body:not(.g-explore) .tiles .tile.tile{border-bottom-color:var(--k)}html.waraq body:not(.g-explore) .tiles .tile:hover{border-color:var(--k)}
 .tile span{min-width:0}.tile span b,.tile span small{display:block}
-/* الشريط السفلي */
-.topnav .em{display:none}
-html.waraq body:not(.g-explore) .botnav{border-top:1px solid #e3170a}
-html.waraq body:not(.g-explore) .botnav a[aria-current] .em{outline:3px solid #f2c94c}
-.botnav .em{width:35px;height:35px;border-radius:11px;font-size:1.12rem}
+/* الشريط السفلي: أيقونات ثلاثية الأبعاد، والمختارة ترتفع وتكبر */
+.topnav .n3{display:none}
+html.waraq body:not(.g-explore) .botnav{border-top:0;border-radius:22px 22px 0 0;box-shadow:0 -6px 24px #14161c24;padding-top:6px;overflow:visible}
+html.waraq body:not(.g-explore) .botnav a{gap:3px;font-size:.8rem}
+.botnav .n3{width:46px;height:46px;object-fit:contain;filter:drop-shadow(0 4px 4px #14161c47);transition:transform .22s cubic-bezier(.3,1.6,.5,1)}
+.botnav [aria-current] .n3{transform:translateY(-9px) scale(1.24);filter:drop-shadow(0 7px 6px #14161c59)}
+html.waraq body:not(.g-explore) .botnav a[aria-current] span{font-weight:800}
+.botnav a:active .n3{transform:scale(.92)}
+@media(prefers-reduced-motion:reduce){.botnav .n3{transition:none}}
 /* الأقسام */
 .pickh{font-size:1rem!important;color:#44474f;margin:0 0 6px}
 .picks{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
@@ -163,3 +167,4 @@ html.waraq body:not(.g-explore) .top .wrap{justify-content:center}.top .sp{displ
 html.waraq body:not(.g-explore) .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 html.waraq body:not(.g-explore) .tile{padding:11px;gap:10px}.tile .em{width:42px;height:42px}
 }
+@media(max-width:860px){body:has(.botnav) #g-fab{bottom:calc(98px + env(safe-area-inset-bottom))}body:has(.botnav) #toasts{bottom:calc(104px + env(safe-area-inset-bottom))}}
