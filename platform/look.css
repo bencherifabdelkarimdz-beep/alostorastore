@@ -19,6 +19,8 @@
 .tile{display:flex;flex-direction:column;gap:4px;background:#fff;border:1.5px solid #1b1f2a;border-radius:8px;padding:14px;text-decoration:none;color:#1b1f2a}
 .tile .ic{color:var(--c)}.tile b{font-size:1.1rem;line-height:1.4}.tile small{color:#4a5262}
 .tile:hover{border-color:var(--c);background:#f6f8fb}
+.years{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:20px;max-width:560px}.years button{font:inherit;cursor:pointer;text-align:start;background:#fff;color:#1b1f2a;border:1.5px solid #1b1f2a;border-radius:8px;padding:12px 14px;min-height:64px}.years b{display:block;font-size:1.08rem;line-height:1.5}.years small{color:#4a5262}.years button:hover,.years button:focus-visible{border-color:#126b52;background:#f6f8fb}.years .on{background:#126b52;border-color:#126b52;color:#fff}.years .on small{color:#fff}
+.y2 h2{font-size:1.6rem;margin:4px 0 0}.y2 h3{font-size:1.2rem;margin:0 0 8px;color:var(--c,#126b52)}
 .rows{margin:0 0 18px;background:#fff;border:1px solid #cdd4df;border-radius:8px}
 .row{display:flex;align-items:center;gap:14px;padding:11px 16px;min-height:58px;text-decoration:none;color:#1b1f2a}
 .row+.row{border-top:1px solid #dfe4ec}.row .ic{flex:none;color:var(--c,#126b52)}.row b{display:block;line-height:1.5}.row small{display:block;color:#4a5262}
