@@ -1,6 +1,16 @@
 // اختبارات وحدة لمنطق GSM Flexy Pro — node --test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { parseBalance } from '../flexypro/logic.js';
+
+test('parseBalance يستخرج الرصيد من ردود الشبكة', () => {
+  assert.equal(parseBalance('Votre solde est de 12450 DA'), 12450);
+  assert.equal(parseBalance('رصيدك هو 2500 دج'), 2500);
+  assert.equal(parseBalance('Solde: 1 800,00 DA'), 1800);
+  assert.equal(parseBalance('رصيدك ٣٢٠٠ دج'), 3200);
+  assert.equal(parseBalance(''), null);
+  assert.equal(parseBalance('خطأ في الشبكة'), null);
+});
 import {
   normalizePhone, detectOperator, isValidPhone, buildUssd, telUri,
   isDuplicate, profitOf, debtBalance, rangeStart, report, toCsv, DEFAULT_OPERATORS,

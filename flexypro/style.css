@@ -27,6 +27,14 @@ header b{font-size:18px}header small{opacity:.9;font-size:12px;display:block;mar
 .setupbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:var(--soft,#eaf5ee);border:1px solid var(--green);border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:14px;font-weight:600;color:var(--green)}
 .setupbar input{flex:1;min-width:140px;padding:8px 10px;border:1px solid #cdd8d0;border-radius:8px;font-size:14px}
 .setupbar .save{background:var(--green);color:#fff;border:0;padding:8px 16px;border-radius:8px;font-weight:700;cursor:pointer}
+.balstrip{display:flex;gap:6px;margin-bottom:10px;overflow-x:auto}
+.balchip{flex:1;min-width:0;display:flex;flex-direction:column;align-items:stretch;gap:2px;background:var(--card,#fff);border:1.5px solid #ccc;border-radius:12px;padding:6px 8px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
+.balchip .bn{color:#fff;border-radius:6px;padding:2px 4px;font-size:11px;text-align:center}
+.balchip .bv{text-align:center;font-size:13px}
+.balchip.low{border-color:#d4361e;background:#fde8e4;color:#a12817;animation:lowpulse 1.4s ease-in-out infinite}
+@keyframes lowpulse{50%{background:#f9d2c9}}
+.qline{font-size:13px;font-weight:700;color:var(--green);margin:6px 0}
+.mini.resend{background:#fff3e0;border-color:#e0a030;color:#b06a00}
 #nav{position:fixed;inset-inline:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;z-index:6}
 #nav button{all:unset;flex:1;text-align:center;padding:8px 2px;font-size:11.5px;color:var(--mute);cursor:pointer;touch-action:manipulation}
 #nav button span{display:block;font-size:20px;line-height:1.4}

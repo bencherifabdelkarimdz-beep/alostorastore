@@ -3,9 +3,9 @@
 
 // المتعاملون الافتراضيون (قابلون للتعديل من الإعدادات). القوالب حسب صيغ الشبكات الجزائرية.
 export const DEFAULT_OPERATORS = {
-  mobilis: { name: 'موبيليس', prefixes: ['06'], ussd: '*630*{n}*04*{a}*{pin}#', pin: '11111', profit: 5, color: '#1f8a4c' },
-  djezzy: { name: 'جازي', prefixes: ['07'], ussd: '*770*{n}*{a}*{pin}#', pin: '00000', profit: 5, color: '#d4361e' },
-  ooredoo: { name: 'أوريدو', prefixes: ['05'], ussd: '*580*{n}*{a}*{pin}#', pin: '0000', profit: 5, color: '#c8102e' },
+  mobilis: { name: 'موبيليس', prefixes: ['06'], ussd: '*630*{n}*04*{a}*{pin}#', pin: '11111', profit: 5, color: '#1f8a4c', balUssd: '*222#' },
+  djezzy: { name: 'جازي', prefixes: ['07'], ussd: '*770*{n}*{a}*{pin}#', pin: '00000', profit: 5, color: '#d4361e', balUssd: '*710#' },
+  ooredoo: { name: 'أوريدو', prefixes: ['05'], ussd: '*580*{n}*{a}*{pin}#', pin: '0000', profit: 5, color: '#c8102e', balUssd: '*222#' },
 };
 
 export const OP_KEYS = Object.keys(DEFAULT_OPERATORS);
@@ -39,6 +39,17 @@ export function buildUssd(opKey, phone, amount, operators = DEFAULT_OPERATORS) {
   if (!op) throw new Error('متعامل غير معروف: ' + opKey);
   const n = normalizePhone(phone);
   return op.ussd.replace('{n}', n).replace('{a}', String(amount)).replace('{pin}', op.pin ?? '');
+}
+
+// استخراج قيمة الرصيد (بالدينار) من ردّ الشبكة. يُرجع عددًا أو null.
+export function parseBalance(text) {
+  if (!text) return null;
+  const s = String(text).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)); // أرقام عربية-هندية → لاتينية
+  // رقم ملاصق لعملة/كلمة رصيد
+  let m = s.match(/(\d[\d.,\s]*\d|\d)\s*(?:DA|DZD|دج|دينار|credit|crédit)/i) || s.match(/(?:solde|رصيد|رصيدك|balance)[^\d]{0,12}(\d[\d.,\s]*\d|\d)/i);
+  if (!m) { const all = s.match(/\d[\d.,\s]*\d|\d/g); if (!all) return null; m = [null, all.sort((a, b) => b.replace(/\D/g, '').length - a.replace(/\D/g, '').length)[0]]; }
+  const num = parseFloat(String(m[1]).replace(/\s/g, '').replace(/,/g, '.').replace(/\.(?=\d{3}\b)/g, ''));
+  return Number.isFinite(num) ? num : null;
 }
 
 // رابط اتصال USSD للهاتف (الرمز # يُرمَّز إلى %23).

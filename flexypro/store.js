@@ -13,11 +13,14 @@ const FRESH = () => ({
     receiptWidth: 58, // عرض الطابعة الحرارية: 58 أو 80 مم
     receiptAuto: false, // طباعة الوصل تلقائيًّا بعد كل عملية «تمّت»
     receiptProfit: false, // إظهار الربح في الوصل (يُنصح بإبقائه مطفأً أمام الزبون)
+    lowBalance: 2000, // حدّ التنبيه على انخفاض رصيد الخط (دج)
+    opPorts: {}, // منفذ/شريحة لكل متعامل: { mobilis:'COM3', ... }
     operators: structuredClone(DEFAULT_OPERATORS),
   },
   customers: [], // {id,name,phone,note}
   txns: [], // {id,ts,phone,op,amount,profit,status}
   ledger: [], // {id,ts,customerId,type:'debt'|'pay',amount,note}
+  balances: {}, // رصيد كل خط: { mobilis:{amount,ts,text}, ... }
 });
 
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -30,10 +33,16 @@ export function load() {
     const base = FRESH();
     // دمج آمن يحافظ على الحقول الجديدة إن حُدّث البرنامج
     return {
-      settings: { ...base.settings, ...(d.settings || {}), operators: { ...base.settings.operators, ...((d.settings || {}).operators || {}) } },
+      settings: {
+        ...base.settings,
+        ...(d.settings || {}),
+        operators: { ...base.settings.operators, ...((d.settings || {}).operators || {}) },
+        opPorts: { ...((d.settings || {}).opPorts || {}) },
+      },
       customers: d.customers || [],
       txns: d.txns || [],
       ledger: d.ledger || [],
+      balances: d.balances || {},
     };
   } catch {
     return FRESH();
