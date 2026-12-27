@@ -287,7 +287,8 @@ function paneReq(pane) {
      ${u.status !== 'pending' ? `<button class="btn sm" data-act="st" data-u="${u.uid}" data-s="pending">إعادة للمراجعة</button>` : ''}
      ${u.status === 'approved' ? `<div class="crsrow">${Object.entries(COURSES).map(([k, v]) => { const on = (u.courses || []).includes(k); return `<button class="cchip ${on ? 'on' : ''}" data-act="crs" data-u="${u.uid}" data-c="${k}" data-on="${on ? 0 : 1}" title="${on ? 'اضغط لسحب' : 'اضغط لفتح'} ${esc(v)}">${on ? '✓' : '🔒'} ${esc(v.replace('دورة ', '').replace(' الحصرية', ''))} (${inCourse(u, k)})</button>`; }).join('')}${Object.keys(COURSES).every((k) => (u.courses || []).includes(k)) ? '' : `<button class="btn sm grn" data-act="all" data-u="${u.uid}">🔑 فتح كل الدورات</button>`}</div>` : ''}
      ${u.status === 'approved' && askFor(u).length ? `<div class="crsrow">${askFor(u).map((t) => `<button class="cchip ${hasTopic(u, t.id) ? 'on' : ''}" data-act="askon" data-u="${u.uid}" data-i="${t.id}" title="${esc(t.title)}" ${hasTopic(u, t.id) ? 'disabled' : ''}>${hasTopic(u, t.id) ? '✓ مفعّل: ' : '🔑 فعّل له: '}${esc(t.title.length > 44 ? t.title.slice(0, 44) + '…' : t.title)}</button>`).join('')}</div>` : ''}
-     ${u.deviceId ? `<button class="btn sm" data-act="dev" data-u="${u.uid}">📱 مرتبط بجهاز — تفريغ الجهاز</button>` : (u.status === 'approved' ? '<small>📱 لم يدخل بعد</small>' : '')}
+     ${u.status === 'approved' && (u.anyDevice || A.fq.trim()) ? `<button class="btn sm" data-act="anydev" data-u="${u.uid}" data-on="${u.anyDevice ? 0 : 1}">${u.anyDevice ? '📱 يدخل من أي جهاز — أعد القفل' : '📱 اسمح بأي جهاز (لمراجعي المتجر)'}</button>` : ''}
+     ${u.anyDevice ? '' : u.deviceId ? `<button class="btn sm" data-act="dev" data-u="${u.uid}">📱 مرتبط بجهاز — تفريغ الجهاز</button>` : (u.status === 'approved' ? '<small>📱 لم يدخل بعد</small>' : '')}
      ${u.status === 'approved' ? `<button class="btn sm grn" data-act="mine" data-u="${u.uid}">🔑 مواضيعه</button>` : ''}
      ${u.status === 'approved' ? subRow(u) : ''}</div>`).join('') : '<div class="empty">لا يوجد تلاميذ في هذه القائمة.</div>'}</div>`;
   pane.querySelector('#fs').addEventListener('change', (e) => { A.fStatus = e.target.value; viewMain(); });
@@ -321,6 +322,11 @@ function paneReq(pane) {
   pane.querySelectorAll('[data-act=dev]').forEach((b) => b.addEventListener('click', async () => {
     if (!confirm('تفريغ الجهاز؟ سيُربط حساب التلميذ بأول جهاز يدخل منه بعد ذلك.')) return;
     try { await backend.resetDevice(b.dataset.u); await loadUsers(); toast('تم التفريغ'); viewMain(); } catch (e) { toast(arErr(e), 'err'); }
+  }));
+  pane.querySelectorAll('[data-act=anydev]').forEach((b) => b.addEventListener('click', async () => {
+    const on = b.dataset.on === '1';
+    if (on && !confirm('السماح لهذا الحساب بالدخول من أي جهاز؟ هذا لحساب مراجعي المتجر وحده، لا لتلميذ.')) return;
+    try { await backend.setAnyDevice(b.dataset.u, on); await loadUsers(); toast(on ? 'يدخل الآن من أي جهاز' : 'عاد القفل: يُربط بأول جهاز يدخل منه'); viewMain(); } catch (e) { toast(arErr(e), 'err'); }
   }));
   pane.querySelectorAll('[data-act=gsub]').forEach((b) => b.addEventListener('click', async () => {
     const days = +b.dataset.d;

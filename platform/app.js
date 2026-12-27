@@ -245,7 +245,8 @@ async function render() {
   // قفل الحساب على جهاز واحد: يُربط بأول جهاز يدخل منه بعد القبول
   if (!S.profile.preview) {
     const did = deviceId();
-    if (!S.profile.deviceId) { try { await backend.bindDevice(S.user.uid, did); S.profile.deviceId = did; } catch (e) { /* يُعاد عند الدخول التالي */ } }
+    if (S.profile.anyDevice) { /* حساب مراجعي المتجر: يدخل من أجهزة عديدة، ويفعّله المشرف وحده */ }
+    else if (!S.profile.deviceId) { try { await backend.bindDevice(S.user.uid, did); S.profile.deviceId = did; } catch (e) { /* يُعاد عند الدخول التالي */ } }
     else if (S.profile.deviceId !== did) return viewState('📱', 'هذا الحساب مرتبط بجهاز آخر', 'حسابك مفتوح على جهاز واحد فقط. إن غيّرتَ هاتفك أو حاسوبك فتواصل مع الأستاذ ليفرّغ الجهاز القديم.');
     if (!S.offline && !stopNotes) watchNotes();
   }
