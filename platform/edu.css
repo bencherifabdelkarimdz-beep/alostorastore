@@ -191,9 +191,9 @@ html.waraq body:not(.g-explore):has(.ent){background:#fcfbf9}
 .ent::before{content:"";position:absolute;z-index:-1;inset:0 calc(50% - 50vw) auto;height:560px;background:repeating-linear-gradient(#e6e1da 0 1px,transparent 1px 28px),repeating-linear-gradient(90deg,#e6e1da 0 1px,transparent 1px 28px);opacity:.55;-webkit-mask:linear-gradient(#000,transparent);mask:linear-gradient(#000,transparent)}
 .ent-top{text-align:center}.ent-greet{display:block;width:min(100%,440px);height:auto;margin:0 auto 26px}
 .tstamp{display:inline-flex;flex-direction:column;align-items:center;color:#c4101c;background:#fff;border:3.5px solid #c4101c;border-radius:9px;padding:12px 26px 11px;outline:1.5px solid #c4101c;outline-offset:-9.5px;transform:rotate(-3deg);font:800 1.5rem/1.5 Cairo,sans-serif}
-.tstamp b+b{font-size:1.22rem}
-html.waraq body:not(.g-explore) .ent h1{font-size:clamp(1.42rem,2.6vw,2rem);font-weight:800;line-height:1.5;color:#1c1f27;margin:24px 0 2px;text-shadow:none}
-html.waraq body:not(.g-explore) .ent .lead{color:#50545f;font-size:1.05rem;line-height:1.7;margin:0}
+.tstamp b+b{font-size:1.22rem}.stamps{display:flex;justify-content:center;align-items:center;gap:20px}.tstamp.grn{color:#0b6b45;border-color:#0b6b45;outline-color:#0b6b45;transform:rotate(4deg);padding-inline:20px}.tstamp.grn b+b{font-size:1.36rem}
+html.waraq body:not(.g-explore) .ent h1{font-size:clamp(1.42rem,2.6vw,2rem);font-weight:800;line-height:1.5;color:#1c1f27;margin:24px 0 2px;text-shadow:none;text-wrap:balance}
+html.waraq body:not(.g-explore) .ent .lead{color:#50545f;font-size:1.02rem;line-height:1.8;margin:0 auto;max-width:27em;text-wrap:balance}
 html.waraq body:not(.g-explore) .ent .panel{border:1px solid #e6e1da;border-radius:18px;box-shadow:0 14px 40px #1c1f2712;padding:26px}
 html.waraq body:not(.g-explore) .ent .tabs{background:#f3f0ec;border-radius:12px}
 html.waraq body:not(.g-explore) .ent .tabs button.on{background:#fff;color:#1c1f27;box-shadow:0 1px 4px #1c1f2724}
@@ -202,8 +202,8 @@ html.waraq body:not(.g-explore) .ent :is(input,select):focus-visible{outline:2.5
 html.waraq body:not(.g-explore) .ent-more h2{grid-column:1/-1;font-size:1.2rem;color:#1c1f27;margin:0 0 4px}
 .ent-more .years{margin:0;max-width:none}html.waraq body:not(.g-explore) .ent-more .years button{border:1px solid #d9d2c9;border-radius:12px}
 .ent-more ul{list-style:none;margin:0;padding:0;color:#50545f;line-height:1.8}.ent-more li{padding:3px 0}.ent-more li b{color:#1c1f27}
-.ent-more .ent-motto{grid-column:1/-1;text-align:center}.ent-motto{color:#8a660a;font-weight:700;font-size:1.1rem;margin:16px 0 0}
-@media(max-width:860px){.ent{grid-template-columns:minmax(0,1fr);gap:22px;padding-block:22px 8px}.ent-greet{width:min(88%,350px);margin-bottom:16px}.tstamp{font-size:1.25rem;padding:10px 22px 9px}.tstamp b+b{font-size:1.02rem}html.waraq body:not(.g-explore) .ent h1{margin-top:16px}html.waraq body:not(.g-explore) .ent .panel{padding:18px}.ent-more{grid-template-columns:minmax(0,1fr);gap:14px}}
-@media(prefers-reduced-motion:no-preference){.tstamp.press{animation:press .42s .35s cubic-bezier(.2,.9,.3,1) backwards}@keyframes press{from{opacity:0;transform:rotate(-7deg) scale(1.5)}60%{opacity:1;transform:rotate(-3deg) scale(.97)}}}
+.ent-lv{grid-column:1/-1;text-align:center;color:#50545f;font-weight:700;margin:14px 0 0}html.waraq body:not(.g-explore) .ent-motto{color:#8a660a;font-weight:700;font-size:1.12rem;line-height:1.7;margin:2px 0 6px}
+@media(max-width:860px){.ent{grid-template-columns:minmax(0,1fr);gap:22px;padding-block:22px 8px}.ent-greet{width:min(88%,350px);margin-bottom:16px}.tstamp{font-size:1.25rem;padding:10px 22px 9px}.tstamp b+b{font-size:1.02rem}.stamps{gap:12px}.stamps .tstamp{font-size:1.12rem;padding:9px 17px 8px}.stamps .tstamp b+b{font-size:.92rem}.stamps .grn{padding-inline:15px}.stamps .grn b+b{font-size:1.04rem}html.waraq body:not(.g-explore) .ent h1{margin-top:16px}html.waraq body:not(.g-explore) .ent .panel{padding:18px}.ent-more{grid-template-columns:minmax(0,1fr);gap:14px}}
+@media(prefers-reduced-motion:no-preference){.press .tstamp{animation:press .42s .35s cubic-bezier(.2,.9,.3,1) backwards}@keyframes press{from{opacity:0;transform:rotate(-7deg) scale(1.5)}60%{opacity:1;transform:rotate(-3deg) scale(.97)}}.press .grn{animation-name:pressg;animation-delay:.6s}@keyframes pressg{from{opacity:0;transform:rotate(8deg) scale(1.5)}60%{opacity:1;transform:rotate(4deg) scale(.97)}}}
 html.waraq body:not(.g-explore):has(.splash){background:#fcfbf9}.splash .ent-greet{width:min(86vw,380px);margin-bottom:10px}
 html.waraq body:not(.g-explore) .ent-more .years .on small{color:#fff}.state.splash{min-height:80vh;display:grid;place-content:center;justify-items:center}

@@ -321,9 +321,10 @@ function viewAuth() {
   ${inAppBar()}<main class="wrap ent">
    <section class="ent-top">
      <img class="ent-greet" src="madkhal.webp" width="800" height="275" alt="Alostoramath، الأستاذ بن شريف عبد الكريم. تحيات أبو حرب أسيد إليكم">
-     <div class="tstamp ${first ? 'press' : ''}"><b>مواضيع الأستاذ</b><b>بن شريف عبد الكريم</b></div>
-     <h1>BAC كل ما تحتاجه في الرياضيات</h1>
-     <p class="lead">${PLAY ? 'من الثانوي وصولا إلى الجامعة' : 'من المتوسط مرورا بالثانوي وصولا إلى الجامعة'}</p>
+     <div class="stamps ${first ? 'press' : ''}"><div class="tstamp"><b>مواضيع الأستاذ</b><b>بن شريف عبد الكريم</b></div><div class="tstamp grn"><b>حصريات</b><b>الأسطورة</b></div></div>
+     <h1>كل ما تحتاجه للعلامة الكاملة في بكالوريا الرياضيات</h1>
+     <p class="ent-motto">أبسط مما ترى، وأعمق مما تظن</p>
+     <p class="lead">مواضيع الأسطورة وسلاسلها حصرية، كُتبت خصيصا&nbsp;لك، ولن تجدها في أي مكان آخر. هذا ضمان الأسطورة.</p>
    </section>
    <section class="panel">
      ${demo ? `<div class="note">وضع تجريبي. جرّب بحساب جاهز:<br><button class="btn sm" data-act="fill" data-e="tilmidh@demo.dz">تلميذ مقبول</button><button class="btn sm" data-act="fill" data-e="jadid@demo.dz">تلميذ قيد المراجعة</button><button class="btn sm" data-act="reset">إعادة التجربة</button><br><small>كلمة السر لكل الحسابات: demo123</small></div>` : ''}
@@ -347,7 +348,7 @@ function viewAuth() {
        <li><b>كل شيء مرتب.</b> سنتك، ثم شعبتك، ثم الفصل ونوع الموضوع.</li>
        <li><b>تابع تقدمك.</b> تعرف ما أنجزته وما بقي لك.</li>
      </ul>
-     <p class="ent-motto">أبسط مما ترى، وأعمق مما تظن</p>
+     <p class="ent-lv">${PLAY ? 'من الثانوي وصولا إلى الجامعة' : 'من المتوسط مرورا بالثانوي وصولا إلى الجامعة'}</p>
    </section>
   </main>${footer()}`;
   acts({
