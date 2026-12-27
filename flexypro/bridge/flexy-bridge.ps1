@@ -15,7 +15,7 @@ $VERSION   = '1.0'
 
 function Log($m) { Write-Host ("[{0}] {1}" -f (Get-Date -Format 'HH:mm:ss'), $m) }
 
-function Get-Ports { [System.IO.Ports.SerialPort]::GetPortNames() | Sort-Object }
+function Get-Ports { try { @([System.IO.Ports.SerialPort]::GetPortNames() | Sort-Object) } catch { @() } }
 
 # تهريب نصّ ليوضع داخل سلسلة JSON
 function Esc([string]$s) {
