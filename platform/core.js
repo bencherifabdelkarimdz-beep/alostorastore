@@ -262,6 +262,7 @@ async function firebaseBackend() {
     // قفل الحساب على جهاز واحد: يُربط عند أول دخول بعد القبول، ويفرّغه المشرف
     bindDevice: (uid, deviceId) => S.updateDoc(S.doc(db, 'users', uid), { deviceId }),
     resetDevice: (uid) => S.updateDoc(S.doc(db, 'users', uid), { deviceId: '' }),
+    setAnyDevice: (uid, on) => S.updateDoc(S.doc(db, 'users', uid), { anyDevice: on, deviceId: '' }),
     // إشعارات داخل المنصة
     async notify(uid, text, topicId) {
       await S.addDoc(S.collection(db, 'notifications'), { uid, text, ...(topicId ? { topicId } : {}), read: false, createdAt: S.serverTimestamp() });
@@ -502,6 +503,7 @@ function demoBackend() {
     async setCourse(uid, course, on) { const pr = data.users[uid].profile; const st = new Set(pr.courses || []); on ? st.add(course) : st.delete(course); pr.courses = [...st]; save(); },
     async bindDevice(uid, deviceId) { data.users[uid].profile.deviceId = deviceId; save(); },
     async resetDevice(uid) { data.users[uid].profile.deviceId = ''; save(); },
+    async setAnyDevice(uid, on) { Object.assign(data.users[uid].profile, { anyDevice: on, deviceId: '' }); save(); },
     async notify(uid, text, topicId) { const a = JSON.parse(localStorage.getItem('alo_nt') || '[]'); a.push({ id: 'n' + rid(), uid, text, topicId, read: false, createdAt: Date.now() }); localStorage.setItem('alo_nt', JSON.stringify(a)); },
     async myNotifications(uid) { return JSON.parse(localStorage.getItem('alo_nt') || '[]').filter((n) => n.uid === uid).sort((a, b) => b.createdAt - a.createdAt); },
     async markRead(id) { const a = JSON.parse(localStorage.getItem('alo_nt') || '[]'); a.forEach((n) => { if (n.id === id) n.read = true; }); localStorage.setItem('alo_nt', JSON.stringify(a)); },

@@ -158,7 +158,7 @@ const Y2 = '2as';
 // أيقونات الشريط السفلي ومربعات الرئيسية: صور ثلاثية الأبعاد (nav-*.webp)
 const n3 = (k) => `<img class="n3" src="nav-${k}.webp" width="48" height="48" alt="">`;
 const NAV = [['#/', 'home', 'الرئيسية'], ['#/plan', 'plan', 'الأقسام'], ['#/mine', 'mine', 'حصرياتي'], ['#/all', 'books', 'الكتب'], ['#/me', 'me', 'حسابي']];
-const navOn = (h) => { const r = location.hash || '#/'; return h === '#/' ? r === '#/' : h === '#/plan' ? /^#\/(plan|unit|term)/.test(r) : h === '#/me' ? /^#\/(me|homework|hw|services|subscribe)/.test(r) : r.startsWith(h); };
+const navOn = (h) => { const r = location.hash || '#/'; return h === '#/' ? r === '#/' : h === '#/plan' ? /^#\/(plan|unit|term|year)/.test(r) : h === '#/me' ? /^#\/(me|homework|hw|services|subscribe)/.test(r) : r.startsWith(h); };
 const navLinks = () => NAV.map(([h, i, t]) => `<a href="${h}" ${navOn(h) ? 'aria-current="page"' : ''}>${n3(i)}<span>${t}</span>${h === '#/me' && hwTodo().length ? `<b class="nb">${hwTodo().length}</b>` : ''}</a>`).join('');
 const topNav = () => `<nav class="topnav" aria-label="أقسام المنصة">${navLinks()}</nav><button class="btn sm" id="inst" data-act="install" ${canPrompt() ? '' : 'hidden'}>ثبّت التطبيق</button>`;
 const top = () => `${demoBar()}${header(topNav())}`;
@@ -245,7 +245,8 @@ async function render() {
   // قفل الحساب على جهاز واحد: يُربط بأول جهاز يدخل منه بعد القبول
   if (!S.profile.preview) {
     const did = deviceId();
-    if (!S.profile.deviceId) { try { await backend.bindDevice(S.user.uid, did); S.profile.deviceId = did; } catch (e) { /* يُعاد عند الدخول التالي */ } }
+    if (S.profile.anyDevice) { /* حساب مراجعي المتجر: يدخل من أجهزة عديدة، ويفعّله المشرف وحده */ }
+    else if (!S.profile.deviceId) { try { await backend.bindDevice(S.user.uid, did); S.profile.deviceId = did; } catch (e) { /* يُعاد عند الدخول التالي */ } }
     else if (S.profile.deviceId !== did) return viewState('📱', 'هذا الحساب مرتبط بجهاز آخر', 'حسابك مفتوح على جهاز واحد فقط. إن غيّرتَ هاتفك أو حاسوبك فتواصل مع الأستاذ ليفرّغ الجهاز القديم.');
     if (!S.offline && !stopNotes) watchNotes();
   }
@@ -272,6 +273,7 @@ async function render() {
   }
   if (h === '#/me') return viewMe();
   if (h === '#/all') return viewAll();
+  if (h === '#/year') return viewYear();
   const tm = h.match(/^#\/term\/(t[123]|bac|other)$/);
   if (tm) return viewTerm(tm[1]);
   if (h === '#/mine') return viewMine();
@@ -631,10 +633,27 @@ function viewPlan(l, st) {
    <h2 class="pickh">السنة والمستوى</h2>
    <nav class="picks" aria-label="السنة والمستوى">${levelKeys().map((k) => chip(k === l, '#/plan/' + k, LEVELS[k], k === S.profile.level)).join('')}</nav>
    ${streams.length > 1 ? `<h2 class="pickh">الشعبة</h2><nav class="picks" aria-label="الشعبة">${streams.map((k) => chip(k === st, `#/plan/${l}/${k}`, STREAMS[k], mine(l, k))).join('')}</nav>` : ''}
-   ${own ? `<h2 class="pickh">الفصل</h2>${termCards()}` : otherPlan(l, st)}
+   ${own ? `<h2 class="pickh">الفصل</h2>${termCards()}<div class="rows" style="margin-top:14px"><a class="row" href="#/year">${ic('cal', 22)}<span><b>برنامج السنة كله</b><small>كل الوحدات بترتيبها وأسابيعها في صفحة واحدة</small></span></a></div>` : otherPlan(l, st)}
   </main>${footer()}`;
   if (!own) typeset(root.querySelector('main'));
   acts({ install: doInstall });
+}
+/* برنامج السنة كله في صفحة واحدة: الوحدات بأسابيعها، ووحدة اليوم مبرزة */
+function viewYear() {
+  if (!S.topics) return viewDash();
+  const T = [...TERM_KEYS, ...(S.topics.some((t) => whereIs(t).term === 'other') ? ['other'] : [])], now = todayUnit() || {};
+  root.innerHTML = `${top()}
+  <main class="wrap plan"><div class="vh band"><a class="btn sm" href="#/plan">${ic('back', 16)} الأقسام</a><h1>برنامج السنة كله</h1><p class="crumb">${LEVELS[S.profile.level] || ''} <i aria-hidden="true">◂</i> ${STREAMS[S.profile.stream] || ''}</p></div>
+   ${T.map((term) => { const keys = unitKeys(term); return keys.length ? `<section class="yterm" style="--c:${tcol(term)}" aria-labelledby="yt-${term}"><h2 id="yt-${term}">${termTitle(term)}</h2><div>${keys.map((k, i) => unitRow(term, k, i, now.term === term && now.k === k)).join('')}</div></section>` : ''; }).join('') || '<div class="empty">لم تُضف مواضيع لشعبتك بعد.</div>'}
+  </main>${footer()}`;
+  acts({ install: doInstall });
+}
+/* السنة الثانية ثانوي: كل الدروس (الكتيبات) بترتيب التوزيع السنوي */
+function year2Box() {
+  if (S.profile.level !== Y2 || !S.topics) return '';
+  const pos = TERM_KEYS.flatMap((term) => unitKeys(term).map((k) => term + '/' + k)), at = (t) => { const w = whereIs(t), i = pos.indexOf(w.term + '/' + w.unit); return i < 0 ? 99 : i; };
+  const L = S.topics.filter((t) => t.kind === 'lesson' && !t.private).sort((a, b) => at(a) - at(b) || (a.order || 0) - (b.order || 0)), done = getDone();
+  return `<section class="blk"><h2>دروس السنة الثانية ثانوي</h2>${L.length ? `<div class="rows">${L.map((t) => topicRow(t, done, whereText(t))).join('')}</div>` : '<div class="empty">لم يُنشر درس لشعبتك بعد.</div>'}</section>`;
 }
 const levelsBox = () => `<section class="lvls" aria-labelledby="lvh"><h2 id="lvh">السنوات والمستويات</h2><div>${levelKeys().map((k) => `<a href="#/plan/${k}" class="${k === S.profile.level ? 'on' : ''}"><b>${LEVELS[k]}</b><small>${k === S.profile.level ? 'قسمك' : k === '3as' ? 'بكالوريا' : k === '4am' ? 'شهادة التعليم المتوسط' : ''}</small></a>`).join('')}</div></section>`;
 
@@ -671,7 +690,8 @@ function viewDash() {
    ${hwBanner()}
    ${block('مواضيعك المفتوحة لك', mineL.slice(0, 3), own > 3 ? `<a class="row more" href="#/mine"><span><b>كل مواضيعك المفتوحة: ${own}</b></span>${ic('fwd', 20)}</a>` : '')}
    ${block('جديد هذا الأسبوع', news)}
-   ${S.topics ? `<section class="blk"><h2>فصول السنة</h2>${termCards()}</section>` : ''}
+   ${year2Box()}
+   ${S.topics ? `<section class="blk"><h2>فصول السنة</h2>${termCards()}<div class="rows" style="margin-top:12px"><a class="row" href="#/year">${ic('cal', 22)}<span><b>ما يأتي بعد درس اليوم</b><small>برنامج السنة كله بأسابيعه</small></span></a></div></section>` : ''}
    ${levelsBox()}
    ${S.topics ? '' : '<div class="skel"></div>'}
    ${notesBox()}
