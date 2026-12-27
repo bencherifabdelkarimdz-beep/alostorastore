@@ -46,3 +46,13 @@ test('المؤلفات: كل كتاب في الموسوعة موجود في ال
     assert.equal(+(m.match(new RegExp(`"b":"${w.b}","c":(\\d+)`)) || [])[1], w.c, w.b);
   });
 });
+
+test('المؤلفات: الأرقام الدولية صحيحة، وغلاف كل كتاب موجود', () => {
+  const L = WORKS.filter((w) => w.isbn);
+  assert.equal(L.length, 4);
+  L.forEach((w) => {
+    const d = w.isbn.replace(/-/g, '');
+    assert.equal([...d].reduce((a, x, i) => a + x * (i % 2 ? 3 : 1), 0) % 10, 0, w.n);
+    if (w.img) assert.ok(existsSync(new URL('../platform/' + w.img, import.meta.url)), w.img);
+  });
+});
