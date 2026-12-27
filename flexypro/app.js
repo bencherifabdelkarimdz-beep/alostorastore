@@ -1,8 +1,17 @@
 // واجهة GSM Flexy Pro — تطبيق صفحة واحدة يعمل دون إنترنت.
 import * as L from './logic.js';
 import * as S from './store.js';
+import * as B from './bridge.js';
 
 let state = S.load();
+let bridge = { checked: false, ok: false, ports: [], ver: '' };
+let sending = false;
+async function checkBridge() {
+  const s = await B.bridgeStatus();
+  bridge = { checked: true, ok: !!s.ok, ports: s.ports || [], ver: s.version || '' };
+  if (!state.settings.modemPort && bridge.ports.length) { state.settings.modemPort = bridge.ports[0]; S.save(state); }
+  if (tab === 'charge' || tab === 'settings') render();
+}
 const $ = (s, r = document) => r.querySelector(s);
 const app = $('#app');
 const nav = $('#nav');
@@ -46,6 +55,7 @@ function vCharge() {
   const amt = Number(charge.amount) || 0;
   const ussd = op && valid && amt > 0 ? L.buildUssd(op, charge.phone, amt, state.settings.operators) : '';
   const mode = state.settings.sendMode;
+  if (mode === 'modem' && !bridge.checked) setTimeout(checkBridge, 0);
   const quick = [100, 200, 500, 1000, 2000];
   app.innerHTML = `
   <section class="pad">
@@ -63,6 +73,7 @@ function vCharge() {
     <div class="field"><label>الزبون (اختياري)</label>
       <select id="custSel"><option value="">— بلا زبون —</option>${state.customers.map((c) => `<option value="${c.id}" ${c.id === charge.customerId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
     ${ussd ? `<div class="ussd"><b>كود الإرسال:</b> <code>${esc(ussd)}</code></div>` : ''}
+    ${mode === 'modem' ? modemBlock(ussd) : ''}
     <div class="send">
       ${mode === 'phone' && ussd ? `<a class="btn main" href="${L.telUri(ussd)}">📞 اتصال USSD</a>` : ''}
       ${ussd ? `<button class="btn alt" data-act="copy" data-v="${esc(ussd)}">📋 نسخ الكود</button>` : ''}
@@ -77,13 +88,46 @@ function vCharge() {
 
   $('#amtIn').oninput = (e) => { charge.amount = e.target.value.replace(/\D/g, ''); liveScreen(); };
   $('#custSel').onchange = (e) => { charge.customerId = e.target.value; };
+  const portSel = $('#portSel'); if (portSel) portSel.onchange = (e) => { state.settings.modemPort = e.target.value; S.save(state); };
   app.onclick = (e) => {
     const b = e.target.closest('button,a'); if (!b) return;
     if (b.dataset.k) { keypad(b.dataset.k); liveScreen(); }
     else if (b.dataset.amt) { charge.amount = b.dataset.amt; liveScreen(); }
     else if (b.dataset.act === 'copy') { navigator.clipboard?.writeText(b.dataset.v); toast('نُسخ الكود'); }
+    else if (b.dataset.act === 'recheck') { bridge.checked = false; toast('جارٍ التحقّق...'); checkBridge(); }
+    else if (b.dataset.act === 'modemsend') sendViaModem();
     else if (b.dataset.act === 'rec') recordCharge(b.dataset.status);
   };
+}
+function modemBlock(ussd) {
+  let status;
+  if (!bridge.checked) status = '<span class="muted">… جارٍ التحقّق من الجسر</span>';
+  else if (bridge.ok) {
+    const ports = [...bridge.ports, 'SIM'];
+    status = `<span class="bok">✅ المودم متصل${bridge.ver ? ' (جسر v' + esc(bridge.ver) + ')' : ''}</span>
+      <select id="portSel">${ports.map((p) => `<option value="${esc(p)}" ${p === state.settings.modemPort ? 'selected' : ''}>${p === 'SIM' ? 'SIM (تجربة)' : esc(p)}</option>`).join('')}</select>`;
+  } else status = '<span class="bbad">⚠ الجسر غير متصل</span> <button class="mini" data-act="recheck">تحقّق</button>';
+  return `<div class="bridge">${status}</div>
+    ${bridge.ok && ussd ? `<button class="btn main" data-act="modemsend" ${sending ? 'disabled' : ''}>${sending ? '… جارٍ الإرسال' : '📶 إرسال عبر المودم'}</button>` : ''}`;
+}
+async function sendViaModem() {
+  if (sending) return;
+  if (!L.isValidPhone(charge.phone)) return toast('رقم غير صحيح', 'err');
+  const amt = Number(charge.amount); if (!amt) return toast('أدخل المبلغ', 'err');
+  const op = charge.op || L.detectOperator(charge.phone, state.settings.operators);
+  if (!op) return toast('المتعامل غير معروف', 'err');
+  if (L.isDuplicate(state.txns, charge.phone, amt) && !confirm('⚠ عملية مطابقة سُجّلت قبل قليل. تأكيد الإرسال؟')) return;
+  const ussd = L.buildUssd(op, charge.phone, amt, state.settings.operators);
+  const port = state.settings.modemPort || bridge.ports[0] || 'SIM';
+  sending = true; vCharge();
+  const r = await B.bridgeSend(ussd, port);
+  sending = false;
+  const status = r.ok ? 'done' : 'pending';
+  const cid = charge.customerId;
+  state.txns.unshift({ id: S.uid(), ts: Date.now(), phone: L.normalizePhone(charge.phone), op, amount: amt, profit: L.profitOf(amt, op, state.settings.operators), status, customerId: cid || '', note: r.text });
+  toast(r.text, r.ok ? 'ok' : 'err');
+  if (r.ok) charge = { phone: '', amount: '', op: '', customerId: '' };
+  commit();
 }
 function liveScreen() { if (tab === 'charge') { const amtIn = $('#amtIn'); const f = document.activeElement === amtIn; vCharge(); if (f) { const n = $('#amtIn'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); } } }
 function keypad(k) {

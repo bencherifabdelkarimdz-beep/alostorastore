@@ -53,6 +53,9 @@ header b{font-size:18px}header small{opacity:.9;font-size:12px;display:block;mar
 .field label{display:block;font-size:13px;color:var(--mute);margin-bottom:5px}
 .field input,.field select,.addbox input{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
 .ussd{background:var(--soft);border-radius:10px;padding:10px 14px;margin:10px 0;font-size:15px}
+.bridge{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:10px 0;font-size:14px}
+.bridge select{margin-inline-start:auto;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--paper)}
+.bok{color:var(--ok);font-weight:700}.bbad{color:var(--debt);font-weight:700}.muted{color:var(--mute)}
 .send,.save{display:flex;gap:8px;margin-top:10px}
 .hint{color:var(--mute);font-size:13.5px;margin-top:12px}
 
