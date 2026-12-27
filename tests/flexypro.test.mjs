@@ -13,8 +13,17 @@ test('parseBalance يستخرج الرصيد من ردود الشبكة', () => 
 });
 import {
   normalizePhone, detectOperator, isValidPhone, buildUssd, telUri,
-  isDuplicate, profitOf, debtBalance, rangeStart, report, toCsv, DEFAULT_OPERATORS,
+  isDuplicate, profitOf, debtBalance, rangeStart, report, toCsv, DEFAULT_OPERATORS, templateFor,
 } from '../flexypro/logic.js';
+
+test('templateFor و buildUssd حسب نوع الإرسال', () => {
+  const ops = { djezzy: { name: 'جازي', ussd: '*770*{n}*{a}*{pin}#', ussdSub: '*700*{n}*{a}*{pin}#', pin: '0', prefixes: ['07'] } };
+  assert.equal(templateFor(ops.djezzy, 'normal'), '*770*{n}*{a}*{pin}#');
+  assert.equal(templateFor(ops.djezzy, 'sub'), '*700*{n}*{a}*{pin}#');
+  assert.equal(templateFor(ops.djezzy, 'intl'), ''); // غير مضبوط
+  assert.equal(buildUssd('djezzy', '0712345678', 200, ops, 'sub'), '*700*0712345678*200*0#');
+  assert.equal(buildUssd('djezzy', '0712345678', 200, ops, 'intl'), '*770*0712345678*200*0#'); // يعود للعادي
+});
 
 test('normalizePhone يوحّد الصيغ المختلفة', () => {
   assert.equal(normalizePhone('0699 12 34 56'), '0699123456');

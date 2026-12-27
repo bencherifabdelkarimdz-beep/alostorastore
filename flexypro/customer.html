@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>شاشة الزبون — GSM Flexy Pro</title>
+<style>
+  :root { --green:#1f6f4a; --gold:#b98622; }
+  * { margin:0; box-sizing:border-box; -webkit-user-select:none; user-select:none; }
+  html,body { height:100%; }
+  body { background:linear-gradient(160deg,#17231d,#0c140f); color:#fff; font-family:'Tahoma','Arial',sans-serif; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:24px; }
+  .shop { font-size:clamp(20px,4vw,34px); font-weight:800; color:var(--gold); margin-bottom:8px; }
+  .hello { font-size:clamp(16px,2.5vw,22px); opacity:.8; margin-bottom:28px; }
+  .card { background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12); border-radius:28px; padding:clamp(24px,4vw,48px); width:min(680px,92vw); }
+  .label { font-size:clamp(14px,2vw,18px); opacity:.65; margin-bottom:6px; }
+  .num { font-size:clamp(40px,10vw,86px); font-weight:800; letter-spacing:2px; direction:ltr; line-height:1.1; word-break:break-all; }
+  .op { display:inline-block; margin-top:14px; padding:6px 20px; border-radius:999px; font-size:clamp(16px,2.5vw,24px); font-weight:700; }
+  .amt { font-size:clamp(44px,12vw,100px); font-weight:800; color:#7ee6a8; margin-top:22px; }
+  .amt small { font-size:.4em; opacity:.8; }
+  .type { margin-top:10px; font-size:clamp(15px,2.2vw,20px); color:var(--gold); font-weight:700; }
+  .check { margin-top:26px; font-size:clamp(15px,2.2vw,20px); opacity:.85; }
+  .done { color:#7ee6a8; font-weight:800; font-size:clamp(28px,6vw,56px); margin-top:20px; }
+  .done.bad { color:#ff9c8a; }
+  .ph { opacity:.4; }
+  .foot { position:fixed; bottom:14px; font-size:12px; opacity:.4; }
+</style>
+</head>
+<body>
+  <div class="shop" id="shop"></div>
+  <div class="hello">تأكّد من رقمك والمبلغ قبل الإرسال 🙏</div>
+  <div class="card">
+    <div class="label">رقم الهاتف</div>
+    <div class="num" id="num"><span class="ph">—</span></div>
+    <div id="opWrap"></div>
+    <div class="amt" id="amt"><span class="ph">—</span></div>
+    <div class="type" id="type"></div>
+    <div class="check" id="check">في انتظار العملية…</div>
+  </div>
+  <div class="foot">GSM Flexy Pro · شاشة الزبون</div>
+<script>
+  (function () {
+    var hasBC = 'BroadcastChannel' in window;
+    var bc = hasBC ? new BroadcastChannel('flexy-display') : null;
+    var fmt = function (n) { return (Number(n) || 0).toLocaleString('en-US'); };
+    function render(d) {
+      document.getElementById('shop').textContent = d.shop || '';
+      var num = document.getElementById('num');
+      num.innerHTML = d.phone ? d.phone.replace(/</g, '&lt;') : '<span class="ph">—</span>';
+      var ow = document.getElementById('opWrap');
+      ow.innerHTML = d.op ? '<span class="op" style="background:' + (d.color || '#1f6f4a') + '">' + String(d.op).replace(/</g, '&lt;') + '</span>' : '';
+      var amt = document.getElementById('amt');
+      amt.innerHTML = d.amount ? (fmt(d.amount) + ' <small>دج</small>') : '<span class="ph">—</span>';
+      document.getElementById('type').textContent = d.typeLabel ? ('نوع: ' + d.typeLabel) : '';
+      var ch = document.getElementById('check');
+      if (d.t === 'done') {
+        var ok = d.status === 'done';
+        ch.className = 'done' + (ok ? '' : ' bad');
+        ch.textContent = ok ? 'تمّت العملية ✓' : (d.status === 'debt' ? 'سُجّلت كدين' : 'غير مؤكدة');
+      } else {
+        ch.className = 'check';
+        ch.textContent = (d.phone || d.amount) ? 'تأكّد من المعلومات أعلاه 👆' : 'في انتظار العملية…';
+      }
+    }
+    var doneUntil = 0;
+    if (bc) {
+      bc.onmessage = function (e) {
+        if (!e || !e.data) return;
+        var d = e.data;
+        if (d.t === 'done') { doneUntil = Date.now() + 4000; render(d); return; }
+        if (d.t === 'live' && Date.now() < doneUntil && !d.phone && !d.amount) return; // لا تمحُ نتيجة «تمّت» فورًا
+        render(d);
+      };
+      try { bc.postMessage({ t: 'hello' }); } catch (x) {}
+    } else {
+      document.getElementById('check').textContent = 'المتصفّح لا يدعم الشاشة المزدوجة.';
+    }
+  })();
+</script>
+</body>
+</html>

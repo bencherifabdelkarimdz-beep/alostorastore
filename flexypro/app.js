@@ -64,12 +64,16 @@ function render() {
 }
 
 // ===================== شحن =====================
-let charge = { phone: '', amount: '', op: '', customerId: '' };
+let charge = { phone: '', amount: '', op: '', customerId: '', type: 'normal' };
+const SEND_TYPES = [['normal', 'عادي'], ['sub', 'اشتراك/عرض'], ['intl', 'دولي']];
 function vCharge() {
   const op = charge.op || L.detectOperator(charge.phone, state.settings.operators);
   const valid = L.isValidPhone(charge.phone);
   const amt = Number(charge.amount) || 0;
-  const ussd = op && valid && amt > 0 ? L.buildUssd(op, charge.phone, amt, state.settings.operators) : '';
+  const type = charge.type || 'normal';
+  const tplMissing = op && type !== 'normal' && !L.templateFor(state.settings.operators[op], type);
+  const ussd = op && valid && amt > 0 && !tplMissing ? L.buildUssd(op, charge.phone, amt, state.settings.operators, type) : '';
+  postDisplay(); // مزامنة شاشة الزبون
   const mode = state.settings.sendMode;
   if (mode === 'modem' && !bridge.checked) setTimeout(checkBridge, 0);
   const quick = [100, 200, 500, 1000, 2000];
@@ -83,6 +87,7 @@ function vCharge() {
         ${op ? `<span class="chip" style="background:${opColor(op)}">${opName(op)}</span>` : (charge.phone && valid ? '<span class="chip warn">غير معروف</span>' : '')}</div>
       <div class="amt">${amt ? dz(amt) : '<span class="ph">المبلغ</span>'}</div>
     </div>
+    <div class="tabs2 stypes">${SEND_TYPES.map(([k, n]) => `<button data-stype="${k}" class="${type === k ? 'on' : ''}">${n}</button>`).join('')}</div>
     <div class="quick">${quick.map((q) => `<button data-amt="${q}" class="q ${amt === q ? 'on' : ''}">${q}</button>`).join('')}</div>
     <div class="keys">
       ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => `<button data-k="${d}">${d}</button>`).join('')}
@@ -91,11 +96,13 @@ function vCharge() {
     <div class="field"><label>المبلغ (دج)</label><input id="amtIn" inputmode="numeric" value="${charge.amount}" placeholder="اكتب المبلغ"></div>
     <div class="field"><label>الزبون (اختياري)</label>
       <select id="custSel"><option value="">— بلا زبون —</option>${state.customers.map((c) => `<option value="${c.id}" ${c.id === charge.customerId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
+    ${tplMissing ? `<div class="ussd warnmsg">⚠ أضِف كود «${type === 'sub' ? 'الاشتراك/العرض' : 'الدولي'}» لـ${opName(op)} من الإعدادات.</div>` : ''}
     ${ussd ? `<div class="ussd"><b>كود الإرسال:</b> <code>${esc(ussd)}</code></div>` : ''}
     ${mode === 'modem' ? modemBlock(ussd) : ''}
     <div class="send">
       ${mode === 'phone' && ussd ? `<a class="btn main" href="${L.telUri(ussd)}">📞 اتصال USSD</a>` : ''}
       ${ussd ? `<button class="btn alt" data-act="copy" data-v="${esc(ussd)}">📋 نسخ الكود</button>` : ''}
+      <button class="btn alt" data-act="display">🖥️ شاشة الزبون</button>
     </div>
     <div class="save">
       <button class="btn ok" data-act="rec" data-status="done" ${valid && amt ? '' : 'disabled'}>✅ تمّت</button>
@@ -112,6 +119,8 @@ function vCharge() {
   app.onclick = (e) => {
     const b = e.target.closest('button,a'); if (!b) return;
     if (b.dataset.k) { keypad(b.dataset.k); liveScreen(); }
+    else if (b.dataset.stype) { charge.type = b.dataset.stype; vCharge(); }
+    else if (b.dataset.act === 'display') { openDisplay(); }
     else if (b.dataset.amt) { charge.amount = b.dataset.amt; liveScreen(); }
     else if (b.dataset.act === 'copy') { navigator.clipboard?.writeText(b.dataset.v); toast('نُسخ الكود'); }
     else if (b.dataset.act === 'recheck') { bridge.checked = false; toast('جارٍ التحقّق...'); checkBridge(); }
@@ -139,11 +148,13 @@ function sendViaModem() {
   const amt = Number(charge.amount); if (!amt) return toast('أدخل المبلغ', 'err');
   const op = charge.op || L.detectOperator(charge.phone, state.settings.operators);
   if (!op) return toast('المتعامل غير معروف', 'err');
+  const type = charge.type || 'normal';
+  if (type !== 'normal' && !L.templateFor(state.settings.operators[op], type)) return toast('أضِف كود هذا النوع في الإعدادات', 'err');
   if (L.isDuplicate(state.txns, charge.phone, amt) && !sendQ.some((q) => q.phone === L.normalizePhone(charge.phone) && q.amount === amt)) {
     if (!confirm('⚠ عملية مطابقة سُجّلت قبل قليل. تأكيد الإرسال؟')) return;
   }
-  sendQ.push({ phone: L.normalizePhone(charge.phone), op, amount: amt, customerId: charge.customerId || '' });
-  charge = { phone: '', amount: '', op: '', customerId: '' }; // جاهز للعملية التالية فورًا
+  sendQ.push({ phone: L.normalizePhone(charge.phone), op, amount: amt, customerId: charge.customerId || '', type });
+  charge = { phone: '', amount: '', op: '', customerId: '', type: 'normal' }; // جاهز للعملية التالية فورًا
   toast(sending ? `أُضيفت للطابور (${sendQ.length})` : 'جارٍ الإرسال…');
   vCharge();
   drainQ();
@@ -156,7 +167,7 @@ async function drainQ() {
   if (tab === 'charge') vCharge();
   let r;
   try {
-    const ussd = L.buildUssd(item.op, item.phone, item.amount, state.settings.operators);
+    const ussd = L.buildUssd(item.op, item.phone, item.amount, state.settings.operators, item.type || 'normal');
     r = await B.bridgeSend(ussd, opPort(item.op));
   } catch (e) { r = { ok: false, text: 'تعذّر الإرسال: ' + (e && e.message ? e.message : e) }; }
   const status = r.ok ? 'done' : 'pending';
@@ -165,9 +176,8 @@ async function drainQ() {
     const t = state.txns.find((x) => x.id === item.resendId);
     if (t) { t.status = status; t.note = r.text; doneId = t.id; }
   } else {
-    const t = { id: S.uid(), ts: Date.now(), phone: item.phone, op: item.op, amount: item.amount, profit: L.profitOf(item.amount, item.op, state.settings.operators), status, customerId: item.customerId || '', note: r.text };
+    const t = { id: S.uid(), ts: Date.now(), phone: item.phone, op: item.op, amount: item.amount, profit: L.profitOf(item.amount, item.op, state.settings.operators), status, customerId: item.customerId || '', note: r.text, type: item.type || 'normal' };
     state.txns.unshift(t); doneId = t.id;
-    if (status === 'debt') { /* لا يحدث هنا */ }
   }
   sending = false;
   toast(r.text, r.ok ? 'ok' : 'err');
@@ -180,10 +190,10 @@ async function drainQ() {
 function resend(id) {
   const t = state.txns.find((x) => x.id === id); if (!t) return;
   if (state.settings.sendMode === 'modem' && bridge.ok) {
-    sendQ.push({ phone: t.phone, op: t.op, amount: t.amount, customerId: t.customerId || '', resendId: id });
+    sendQ.push({ phone: t.phone, op: t.op, amount: t.amount, customerId: t.customerId || '', type: t.type || 'normal', resendId: id });
     toast(sending ? `أُعيدت للطابور (${sendQ.length})` : 'جارٍ إعادة الإرسال…'); render(); drainQ();
   } else {
-    try { window.location.href = L.telUri(L.buildUssd(t.op, t.phone, t.amount, state.settings.operators)); } catch { toast('تعذّر', 'err'); }
+    try { window.location.href = L.telUri(L.buildUssd(t.op, t.phone, t.amount, state.settings.operators, t.type || 'normal')); } catch { toast('تعذّر', 'err'); }
   }
 }
 // كشف رصيد خطّ متعامل عبر الجسر، أو إدخاله يدويًّا.
@@ -220,6 +230,23 @@ function balanceStrip() {
   }).join('');
   return `<div class="balstrip">${chips}</div>`;
 }
+// ---- الشاشة المزدوجة (شاشة الزبون) عبر BroadcastChannel ----
+const disp = 'BroadcastChannel' in window ? new BroadcastChannel('flexy-display') : null;
+if (disp) disp.onmessage = (e) => { if (e.data && e.data.t === 'hello') postDisplay(); };
+function dispPayload(extra = {}) {
+  const op = charge.op || L.detectOperator(charge.phone, state.settings.operators);
+  const o = op ? state.settings.operators[op] : null;
+  const typeLabel = { normal: '', sub: 'اشتراك', intl: 'دولي' }[charge.type || 'normal'];
+  return { shop: state.settings.shop || '', phone: charge.phone || '', amount: Number(charge.amount) || 0, op: o ? o.name : '', color: o ? o.color : '#1f6f4a', typeLabel, ...extra };
+}
+function postDisplay() { if (disp) { try { disp.postMessage({ t: 'live', ...dispPayload() }); } catch { /* */ } } }
+function displayDone(status) { if (disp) { try { disp.postMessage({ t: 'done', status, ...dispPayload() }); } catch { /* */ } } }
+function openDisplay() {
+  const w = window.open('customer.html', 'flexyCustomer', 'width=720,height=900');
+  if (!w) return toast('اسمح بالنوافذ المنبثقة لفتح شاشة الزبون', 'err');
+  setTimeout(postDisplay, 500);
+  toast('فُتحت شاشة الزبون — انقلها إلى الشاشة الثانية');
+}
 function liveScreen() { if (tab === 'charge') { const amtIn = $('#amtIn'); const f = document.activeElement === amtIn; vCharge(); if (f) { const n = $('#amtIn'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); } } }
 function keypad(k) {
   if (k === 'back') charge.phone = charge.phone.slice(0, -1);
@@ -236,10 +263,11 @@ function recordCharge(status) {
   if (status === 'done' && L.isDuplicate(state.txns, charge.phone, amt)) {
     if (!confirm('⚠ عملية مطابقة سُجّلت قبل قليل (نفس الرقم والمبلغ). هل تؤكّد أنها عملية جديدة؟')) return;
   }
-  const t = { id: S.uid(), ts: Date.now(), phone: L.normalizePhone(charge.phone), op, amount: amt, profit: L.profitOf(amt, op, state.settings.operators), status, customerId: charge.customerId || '' };
+  const t = { id: S.uid(), ts: Date.now(), phone: L.normalizePhone(charge.phone), op, amount: amt, profit: L.profitOf(amt, op, state.settings.operators), status, customerId: charge.customerId || '', type: charge.type || 'normal' };
   state.txns.unshift(t);
   if (status === 'debt' && charge.customerId) state.ledger.unshift({ id: S.uid(), ts: Date.now(), customerId: charge.customerId, type: 'debt', amount: amt, note: 'شحن ' + opName(op) });
-  charge = { phone: '', amount: '', op: '', customerId: '' };
+  displayDone(status); // أعلِم شاشة الزبون بالنتيجة
+  charge = { phone: '', amount: '', op: '', customerId: '', type: 'normal' };
   toast(status === 'debt' ? 'سُجّلت كدين' : status === 'pending' ? 'سُجّلت كغير مؤكدة' : 'تمّت وسُجّلت');
   commit();
   if (status === 'done' && state.settings.receiptAuto) printReceipt(t.id);
@@ -365,6 +393,8 @@ function vSettings() {
         <label>PIN<input data-op="${k}" data-f="pin" value="${esc(o.pin)}"></label>
         <label>الربح ٪<input data-op="${k}" data-f="profit" inputmode="decimal" value="${esc(o.profit)}"></label>
         <label>كود كشف الرصيد<input data-op="${k}" data-f="balUssd" value="${esc(o.balUssd || '')}" placeholder="*222#"></label>
+        <label>كود الاشتراك/العرض<input data-op="${k}" data-f="ussdSub" value="${esc(o.ussdSub || '')}" placeholder="اختياري"></label>
+        <label>كود الدولي<input data-op="${k}" data-f="ussdIntl" value="${esc(o.ussdIntl || '')}" placeholder="اختياري"></label>
         <label>الشريحة/المنفذ<select data-opport="${k}">${ports.map((p) => `<option value="${esc(p)}" ${p === (st.opPorts[k] || '') ? 'selected' : ''}>${p === '' ? 'افتراضي' : p === 'SIM' ? 'SIM (تجربة)' : esc(p)}</option>`).join('')}</select></label>
       </div></div>`; }).join('')}
     <div class="field"><label>تنبيه عند انخفاض رصيد الخط عن (دج)</label><input id="lowBal" inputmode="numeric" value="${esc(st.lowBalance)}"></div>

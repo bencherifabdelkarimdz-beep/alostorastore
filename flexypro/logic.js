@@ -33,12 +33,21 @@ export function isValidPhone(phone) {
   return /^0[5-7]\d{8}$/.test(n);
 }
 
-// بناء كود USSD من قالب المتعامل. amount بالدينار (عدد صحيح).
-export function buildUssd(opKey, phone, amount, operators = DEFAULT_OPERATORS) {
+// قالب الإرسال حسب النوع: عادي | اشتراك | دولي. يعود للعادي إن لم يُضبط الخاص.
+export function templateFor(op, type = 'normal') {
+  if (!op) return '';
+  if (type === 'sub') return op.ussdSub || '';
+  if (type === 'intl') return op.ussdIntl || '';
+  return op.ussd || '';
+}
+
+// بناء كود USSD من قالب المتعامل. amount بالدينار (عدد صحيح). type: normal|sub|intl.
+export function buildUssd(opKey, phone, amount, operators = DEFAULT_OPERATORS, type = 'normal') {
   const op = operators[opKey];
   if (!op) throw new Error('متعامل غير معروف: ' + opKey);
+  const tpl = templateFor(op, type) || op.ussd;
   const n = normalizePhone(phone);
-  return op.ussd.replace('{n}', n).replace('{a}', String(amount)).replace('{pin}', op.pin ?? '');
+  return tpl.replace('{n}', n).replace('{a}', String(amount)).replace('{pin}', op.pin ?? '');
 }
 
 // استخراج قيمة الرصيد (بالدينار) من ردّ الشبكة. يُرجع عددًا أو null.
