@@ -27,8 +27,8 @@ const SETS = IOS ? { 'iphone-se': D['iPhone SE'], 'iphone-15': D['iPhone 15'], i
         const cdp = await c.newCDPSession(p), er = (await cdp.send('Page.getInstallabilityErrors')).installabilityErrors.filter((x) => x.errorId !== 'in-incognito');
         say(!er.length, name, 'قابلة للتثبيت ' + JSON.stringify(er));
         const mf = await cdp.send('Page.getAppManifest'); say(!mf.errors.length, name, 'ملف التطبيق سليم ' + JSON.stringify(mf.errors));
-        await c.setOffline(true); await p.reload(); await p.waitForSelector('.today .tile', { timeout: 15000 }); await p.evaluate(() => { location.hash = '#/plan'; }); await p.waitForSelector('.urow');
-        await p.click('.urow:not(.none)'); await p.click('.card'); await p.waitForSelector('.sheet .katex'); 
+        await c.setOffline(true); await p.reload(); await p.waitForSelector('.today .tile', { timeout: 15000 }); await p.evaluate(() => { location.hash = '#/plan'; }); await p.waitForSelector('.ud a[href^="#/topic"]', { state: 'attached' });
+        await p.evaluate(() => document.querySelector('.ud a[href^="#/topic"]').click()); await p.waitForSelector('.sheet .katex'); 
         say(await p.evaluate(async () => (await Promise.all([document.fonts.load('16px Cairo', 'أ'), document.fonts.load('16px KaTeX_Main', 'x')])).every((l) => l.length && l.every((x) => x.status === 'loaded'))), name, 'تعمل دون إنترنت بخطوطها ومعادلاتها');
       }
     } catch (e) { say(false, name, e.message.split('\n')[0]); await p.screenshot({ path: path.join(OUT, `${which}-${name}-fail.png`) }).catch(() => {}); }
