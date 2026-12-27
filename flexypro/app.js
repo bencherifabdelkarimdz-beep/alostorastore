@@ -72,6 +72,8 @@ function vCharge() {
   const quick = [100, 200, 500, 1000, 2000];
   app.innerHTML = `
   <section class="pad">
+    ${!state.settings.shop ? `<div class="setupbar">✍️ اكتب اسم محلّك (سيظهر على الوصل):
+      <input id="shopQuick" placeholder="مثال: محل النور للهاتف" value=""><button class="mini save" id="shopQuickSave">حفظ</button></div>` : ''}
     <div class="screen">
       <div class="num">${charge.phone ? esc(charge.phone) : '<span class="ph">رقم الزبون</span>'}
         ${op ? `<span class="chip" style="background:${opColor(op)}">${opName(op)}</span>` : (charge.phone && valid ? '<span class="chip warn">غير معروف</span>' : '')}</div>
@@ -102,6 +104,7 @@ function vCharge() {
   $('#amtIn').oninput = (e) => { charge.amount = e.target.value.replace(/\D/g, ''); liveScreen(); };
   $('#custSel').onchange = (e) => { charge.customerId = e.target.value; };
   const portSel = $('#portSel'); if (portSel) portSel.onchange = (e) => { state.settings.modemPort = e.target.value; S.save(state); };
+  const sqBtn = $('#shopQuickSave'); if (sqBtn) sqBtn.onclick = () => { const v = $('#shopQuick').value.trim(); if (!v) return toast('اكتب اسم المحل', 'err'); state.settings.shop = v; commit(); toast('حُفظ اسم محلّك ✅'); };
   app.onclick = (e) => {
     const b = e.target.closest('button,a'); if (!b) return;
     if (b.dataset.k) { keypad(b.dataset.k); liveScreen(); }
@@ -269,7 +272,7 @@ function vSettings() {
   const st = state.settings;
   app.innerHTML = `
   <section class="pad">
-    <div class="field"><label>اسم المحل</label><input id="shop" value="${esc(st.shop)}"></div>
+    <div class="field"><label>اسم محلّك (يظهر على الوصل)</label><input id="shop" value="${esc(st.shop)}" placeholder="مثال: محل النور للهاتف"></div>
     <div class="field"><label>طريقة الإرسال</label>
       <select id="mode">
         <option value="auto" ${st.sendModeAuto !== false ? 'selected' : ''}>تلقائي (حسب الجهاز)</option>

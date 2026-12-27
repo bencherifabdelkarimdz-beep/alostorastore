@@ -5,7 +5,7 @@ const KEY = 'flexypro.v1';
 
 const FRESH = () => ({
   settings: {
-    shop: 'محلّي',
+    shop: '', // اسم محل التاجر — يكتبه عند أول استخدام ويمكنه تعديله
     sendMode: 'phone', // modem | phone | wallet
     sendModeAuto: true, // يُضبط حسب الجهاز ما لم يختر المستخدم يدويًّا
     theme: 'light',
