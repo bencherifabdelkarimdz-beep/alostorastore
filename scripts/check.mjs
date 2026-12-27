@@ -67,7 +67,7 @@ else ok('لا تسرّب لنسخة الوضع التجريبي');
 // 4) لا روابط محلية مكسورة في صفحات المنصّة (كل ملف مشار إليه موجود فعلًا)
 console.log('\n• الروابط المحلية في صفحات المنصّة');
 let lbad = 0;
-for (const page of ['platform/index.html', 'platform/admin.html', 'flexypro/index.html']) {
+for (const page of ['platform/index.html', 'platform/admin.html', 'platform/privacy.html', 'platform/delete-account.html', 'flexypro/index.html']) {
   const h = read(page);
   const baseDir = page.slice(0, page.lastIndexOf('/'));
   const refs = [...h.matchAll(/(?:href|src)="([^"]+)"/g)].map((m) => m[1]).filter((u) => !/^(https?:)?\/\/|^data:|^mailto:|^#/.test(u));

@@ -205,6 +205,23 @@ async function firebaseBackend() {
     },
     signIn: (email, password) => A.signInWithEmailAndPassword(auth, email, password),
     signOut: () => A.signOut(auth),
+    // حذف نهائي بطلب صاحب الحساب: كل ما يحمل معرّفه، ثم ملفه، ثم حساب الدخول نفسه.
+    // كلمة السر تُطلب أولا لأن Firebase يرفض حذف حساب لم يدخل صاحبه حديثا، فلا نصل إلى نصف حذف
+    async deleteAccount(password) {
+      const u = auth.currentUser;
+      await A.reauthenticateWithCredential(u, A.EmailAuthProvider.credential(u.email, password));
+      if (await this.isAdmin(u.uid)) throw new Error('هذا حساب المشرف، ولا يُحذف من هنا.');
+      for (const c of ['requests', 'notifications', 'pushTokens']) {
+        const ds = (await S.getDocs(S.query(S.collection(db, c), S.where('uid', '==', u.uid)))).docs;
+        for (let i = 0; i < ds.length; i += 400) {
+          const b = S.writeBatch(db);
+          ds.slice(i, i + 400).forEach((d) => b.delete(d.ref));
+          await b.commit();
+        }
+      }
+      await S.deleteDoc(S.doc(db, 'users', u.uid));
+      await A.deleteUser(u);
+    },
     async getProfile(uid) { return prof(await S.getDoc(S.doc(db, 'users', uid))); },
     async isAdmin(uid) { try { return (await S.getDoc(S.doc(db, 'admins', uid))).exists(); } catch (e) { return false; } },
     async listUsers() {
@@ -462,6 +479,14 @@ function demoBackend() {
       data.session = e[0]; save(); emit();
     },
     async signOut() { data.session = null; save(); emit(); },
+    async deleteAccount(password) {
+      await wait();
+      const uid = data.session, u = data.users[uid];
+      if (u.pw !== password) throw { code: 'auth/invalid-credential' };
+      if (u.admin) throw new Error('هذا حساب المشرف، ولا يُحذف من هنا.');
+      for (const k of ['alo_nt', 'alo_req']) jset(k, jget(k).filter((x) => x.uid !== uid));
+      delete data.users[uid]; data.session = null; save(); emit();
+    },
     async getProfile(uid) { await wait(); return prof(uid); },
     async isAdmin(uid) { return !!(data.users[uid] && data.users[uid].admin); },
     async listUsers() { await wait(); return Object.keys(data.users).filter((u) => !data.users[u].admin).map(prof).sort((a, b) => b.createdAt - a.createdAt); },
