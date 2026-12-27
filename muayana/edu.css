@@ -239,3 +239,11 @@ html.waraq body:not(.g-explore) .wtx h3{font-size:1.05rem;line-height:1.5;margin
 .wcov{flex:none;width:104px;height:146px;border-radius:4px 9px 9px 4px;background:var(--w);color:#fff;display:flex;flex-direction:column;align-items:center;text-align:center;padding:8px 7px;box-shadow:inset -5px 0 0 #0003,0 5px 12px #14161c33}
 .wcov.k-a{--w:#8f0d05}.wcov.k-b{--w:#00704a}.wcov.k-c{--w:#1b4fae}
 .wcov img{width:64px;height:auto;background:#fff;border-radius:4px;padding:2px 4px}.wcov b{flex:1;display:grid;place-items:center;font:700 .84rem/1.5 Naskh,Cairo,serif}.wcov i{font:600 .58rem/1.4 Cairo,sans-serif;border-top:1px solid #ffffff80;padding-top:4px}
+
+/* فصول السنة أول ما يراه التلميذ في الرئيسية */
+.fsl{margin:0 0 16px}.fsl>div:first-child{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 8px}
+html.waraq body:not(.g-explore) .fsl h2{font-size:1.3rem;line-height:1.5;margin:0}.fsl>div:first-child a{color:#8f0d05;font-weight:700;padding:6px 0}
+.fsl .tms{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+@media(max-width:560px){html.waraq body:not(.g-explore) .fsl .tm{padding:9px 11px;gap:6px;position:relative}.fsl .tm em{position:absolute;inset-block-start:-9px;inset-inline-end:10px;padding:5px 9px;font-size:.74rem}.fsl .tm .ic{display:none}}
+.wimg{flex:none;width:104px;height:146px;object-fit:cover;border-radius:4px 9px 9px 4px;box-shadow:0 5px 12px #14161c33}.wtx .btn{margin-top:6px}
+html.waraq body:not(.g-explore) .wkh{font-size:1.1rem;margin:0;padding:12px 16px 0;border-top:1px solid #e8e2dd;color:#14161c}.wkh+.wks{border-top:0}.wtx .pr{font-weight:700;color:#0b6b45}
