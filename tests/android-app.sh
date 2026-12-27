@@ -20,10 +20,10 @@ adb install -r "$APK"
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
 adb logcat -c
 shot() { adb exec-out screencap -p > "tests/out/$1.png"; }
-adb shell am start -W -n $PKG/.LauncherActivity; sleep 25; shot app-start
+adb shell am start -W -n $PKG/.LauncherActivity; sleep 60; shot app-start
 # رابط من الموقع يفتح التطبيق، ويجب أن يبقى في نسخة المتجر
 adb shell am force-stop $PKG; adb shell am force-stop com.android.chrome
-adb shell am start -W -a android.intent.action.VIEW -d "https://bencherifabdelkarimdz-beep.github.io/alostorastore/platform/#/all" -n $PKG/.LauncherActivity; sleep 15; shot app-link
+adb shell am start -W -a android.intent.action.VIEW -d "https://bencherifabdelkarimdz-beep.github.io/alostorastore/platform/#/all" -n $PKG/.LauncherActivity; sleep 45; shot app-link
 adb logcat -d > tests/out/logcat.txt
 adb shell uiautomator dump /sdcard/u.xml >/dev/null && adb pull /sdcard/u.xml tests/out/ui.xml >/dev/null || true
 adb shell dumpsys activity activities | grep -m3 -i "ResumedActivity" | tee tests/out/activity.txt || true
