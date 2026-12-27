@@ -125,7 +125,7 @@ html.waraq body:not(.g-explore) .hero2 .hi{color:#44474f;font-size:.98rem;margin
 .gkinds{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px;margin-top:10px}
 .gkinds a{text-align:center;text-decoration:none;border:1px solid #d9d0c9;border-radius:12px;padding:7px 4px;color:#14161c;line-height:1.5}.gkinds b{display:block}.gkinds small{color:#5a5d66;display:block}.gkinds a:hover{border-color:#e3170a}
 /* المربعات والأيقونات الملونة */
-.em{font-style:normal;flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:13px;font-size:1.4rem;line-height:1;background:linear-gradient(135deg,var(--k),var(--k2));box-shadow:0 3px 8px #0003}
+.tile .n3{flex:none;width:58px;height:58px;object-fit:contain;filter:drop-shadow(0 5px 5px #14161c40);transition:transform .22s}.tile:hover .n3{transform:translateY(-3px) scale(1.07)}
 html.waraq body:not(.g-explore) .tiles{gap:12px}
 html.waraq body:not(.g-explore) .tile{flex-direction:row;align-items:center;text-align:start;gap:12px;padding:13px;border:1px solid #e8e2dd;border-bottom:4px solid var(--k);border-radius:15px}
 html.waraq body:not(.g-explore) .tiles .tile.tile{border-bottom-color:var(--k)}html.waraq body:not(.g-explore) .tiles .tile:hover{border-color:var(--k)}
@@ -165,6 +165,6 @@ html.waraq body:not(.g-explore) .urow.yr.here .uno{background:#e3170a;border-col
 html.waraq body:not(.g-explore) .top .brandtxt{display:none}
 html.waraq body:not(.g-explore) .top .wrap{justify-content:center}.top .sp{display:none}
 html.waraq body:not(.g-explore) .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-html.waraq body:not(.g-explore) .tile{padding:11px;gap:10px}.tile .em{width:42px;height:42px}
+html.waraq body:not(.g-explore) .tile{padding:11px;gap:10px}.tile .n3{width:50px;height:50px}
 }
 @media(max-width:860px){body:has(.botnav) #g-fab{bottom:calc(98px + env(safe-area-inset-bottom))}body:has(.botnav) #toasts{bottom:calc(104px + env(safe-area-inset-bottom))}}

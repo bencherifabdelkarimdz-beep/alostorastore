@@ -155,9 +155,7 @@ const header = (right) => `<header class="top"><div class="wrap">
   <span class="sp"></span>${right || ''}</div></header>`;
 // قسم السنة الثانية ثانوي
 const Y2 = '2as';
-// أيقونات تطبيق Education: رمز على مربع متدرج اللون
-const em = (e, k, k2) => `<i class="em" style="--k:${k};--k2:${k2}" aria-hidden="true">${e}</i>`;
-// أيقونات الشريط السفلي صور ثلاثية الأبعاد (nav-*.webp)
+// أيقونات الشريط السفلي ومربعات الرئيسية: صور ثلاثية الأبعاد (nav-*.webp)
 const n3 = (k) => `<img class="n3" src="nav-${k}.webp" width="48" height="48" alt="">`;
 const NAV = [['#/', 'home', 'الرئيسية'], ['#/plan', 'plan', 'الأقسام'], ['#/mine', 'mine', 'حصرياتي'], ['#/all', 'books', 'الكتب'], ['#/me', 'me', 'حسابي']];
 const navOn = (h) => { const r = location.hash || '#/'; return h === '#/' ? r === '#/' : h === '#/plan' ? /^#\/(plan|unit)/.test(r) : h === '#/me' ? /^#\/(me|homework|hw|services|subscribe)/.test(r) : r.startsWith(h); };
@@ -625,7 +623,7 @@ function viewDash() {
   const units = TERM_KEYS.flatMap((term) => unitKeys(term).map((k) => ({ term, k }))), at = now ? units.findIndex((x) => x.term === now.term && x.k === now.k) : -1, after = at < 0 ? [] : units.slice(at + 1).filter((x) => !SPECIAL[x.k]).slice(0, 3);
   const week = weekAt(Date.now()), own = mineGroups().flatMap((g) => g.L).filter((t) => t.access === 'vip' || t.access === 'course').length;
   const kind = (ty, name) => { const n = of(ty); return `<a href="#/unit/${now.term}/${now.k}" data-act="tile" data-k="${ty}"><b>${name}</b><small>${n ? count(n, N[ty]) : 'لا شيء بعد'}</small></a>`; };
-  const tile = (h, e, k, k2, name, small) => `<a class="tile" style="--k:${k}" href="${h}">${em(e, k, k2)}<span><b>${name}</b>${small ? `<small>${small}</small>` : ''}</span></a>`;
+  const tile = (h, e, k, name, small) => `<a class="tile" style="--k:${k}" href="${h}">${n3(e)}<span><b>${name}</b>${small ? `<small>${small}</small>` : ''}</span></a>`;
   const todo = hwTodo().length;
   root.innerHTML = `${top()}
   <main class="today" style="--c:${tcol(now && now.term)}">
@@ -641,12 +639,12 @@ function viewDash() {
      ${go ? `<a class="go" href="#/topic/${encodeURIComponent(go.id)}"><span><small>${lastT ? 'تابع من حيث توقفت' : 'آخر موضوع منشور'}</small><b>${esc(go.title)}</b></span>${ic('fwd', 24)}</a>` : ''}
      ${now ? `<nav class="gkinds" aria-label="أقسام الوحدة">${kind('lesson', 'الدروس')}${kind('ex', 'التمارين')}${p.level === '3as' ? kind('bac', 'البكالوريا') : ''}</nav>` : ''}</section>
    <nav class="tiles" aria-label="أقسام المنصة">
-     ${tile('#/plan', '📚', '#ff7a18', '#ffb347', 'أقسام الأسطورة')}
-     ${tile('#/mine', '🔐', '#7b2ff7', '#b57bff', 'حصرياتي', own ? 'المفتوح لك: ' + own : '')}
-     ${tile('#/all', '📘', '#00a86b', '#5be3a0', 'الكتب والمواضيع')}
-     ${tile('#/homework', '📝', '#1f6feb', '#6fb1ff', 'واجباتي', todo ? count(todo, ['واجب ينتظرك', 'واجبان ينتظرانك', 'واجبات تنتظرك', 'واجبًا ينتظرك']) : '')}
-     ${tile(fresh ? '#/topic/' + encodeURIComponent(fresh.id) : '#/all', '🔔', '#e91e63', '#ff7aa8', 'جديد الأسطورة', fresh ? fmtDate(pubAt(fresh)) : '')}
-     ${tile('#/services', '🎥', '#0aa7b8', '#6fe3ee', 'حصة على زوم')}</nav>
+     ${tile('#/plan', 'plan', '#ff7a18', 'أقسام الأسطورة')}
+     ${tile('#/mine', 'mine', '#7b2ff7', 'حصرياتي', own ? 'المفتوح لك: ' + own : '')}
+     ${tile('#/all', 'books', '#00a86b', 'الكتب والمواضيع')}
+     ${tile('#/homework', 'hw', '#1f6feb', 'واجباتي', todo ? count(todo, ['واجب ينتظرك', 'واجبان ينتظرانك', 'واجبات تنتظرك', 'واجبًا ينتظرك']) : '')}
+     ${tile(fresh ? '#/topic/' + encodeURIComponent(fresh.id) : '#/all', 'news', '#e91e63', 'جديد الأسطورة', fresh ? fmtDate(pubAt(fresh)) : '')}
+     ${tile('#/services', 'zoom', '#0aa7b8', 'حصة على زوم')}</nav>
    ${levelsBox()}
    ${hwBanner()}
    ${year2Box()}
