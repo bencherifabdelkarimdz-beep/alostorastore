@@ -45,7 +45,10 @@ export const LINKS = {
 export const COURSES = { functions: 'دورة الدوال الحصرية', parametric: 'دورة الدوال الوسيطية', sequences: 'دورة المتتاليات', complex: 'دورة الأعداد المركبة', probability: 'دورة الاحتمالات' };
 export const VIP_EMAIL = 'vip@alostora.dz';
 // تسميات طلبات لا تظهر كبطاقات في صفحة الخدمات
-export const REQ_LABEL = (t) => REQ_TYPES[t] || { vip: 'فتح المواضيع الحصرية' }[t] || t;
+// موضوع بطلب (ask): لا يفتحه القبول ولا «فتح كل المواضيع»، بل يطلبه التلميذ من صفحته ويفعّله الأستاذ له وحده. النوع ask:<معرّف الموضوع>
+export const ASK = 'ask:';
+export const isAskReq = (r) => String(r.type || '').startsWith(ASK);
+export const REQ_LABEL = (t) => (isAskReq({ type: t }) ? 'تفعيل موضوع' : '') || REQ_TYPES[t] || { vip: 'فتح المواضيع الحصرية' }[t] || t;
 // حل واجب منزلي: يُحفظ في requests بنوع hw:<معرّف الواجب>، فلا يحتاج إلى تغيير قواعد Firestore
 export const HW = 'hw:';
 export const isHwReq = (r) => String(r.type || '').startsWith(HW);
@@ -183,7 +186,7 @@ async function firebaseBackend() {
   // فهرس خفيف (عنوان فقط) للمواضيع الحصرية ليرى التلميذ أنّها موجودة ومقفلة دون محتواها
   const mirror = async (id, t) => {
     const ref = S.doc(db, 'vipIndex', id);
-    if (t.access === 'vip' && !t.private) await S.setDoc(ref, { title: t.title || '', stream: t.stream, level: t.level, kind: t.kind || 'serie', year: t.year || '', term: t.term || '', unit: t.unit || '', section: t.section || '', order: t.order || 0, published: t.published === true, access: 'vip' });
+    if (t.access === 'vip' && !t.private) await S.setDoc(ref, { title: t.title || '', stream: t.stream, level: t.level, kind: t.kind || 'serie', year: t.year || '', term: t.term || '', unit: t.unit || '', section: t.section || '', order: t.order || 0, published: t.published === true, access: 'vip', ask: t.ask === true });
     else { try { await S.deleteDoc(ref); } catch (e) { /* لا شيء */ } }
   };
   return {
@@ -523,11 +526,12 @@ function demoBackend() {
 export const backend = DEMO ? demoBackend() : await firebaseBackend();
 
 // موضوع منشور جديد: يُفتح لكل تلميذ مقبول تناسبه شعبته ومستواه، ويصله إشعار يفتح الموضوع نفسه. تعيد عدد من وصلهم
+// الموضوع الذي بطلب يصل إشعاره فقط ويبقى مقفلا
 export async function announce(t, users) {
   const us = users.filter((u) => u.status === 'approved' && u.level === t.level && fitsStream(t.stream, u.stream) && (t.access !== 'course' || (u.courses || []).includes(t.course || 'functions')));
   for (const u of us) {
-    if (t.access === 'vip') await backend.setVipTopics(u.uid, [t.id]);
-    await backend.notify(u.uid, '📘 موضوع جديد: ' + t.title, t.id).catch(() => {});
+    if (t.access === 'vip' && !t.ask) await backend.setVipTopics(u.uid, [t.id]);
+    await backend.notify(u.uid, '📘 موضوع جديد: ' + t.title + (t.ask ? '. افتحه واضغط «اطلب التفعيل».' : ''), t.id).catch(() => {});
   }
   return us.length;
 }

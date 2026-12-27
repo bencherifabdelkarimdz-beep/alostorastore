@@ -1,4 +1,4 @@
-import { backend, STREAMS, LEVELS, KINDS, TERMS, LINKS, REQ_TYPES, REQ_LABEL, HW, isHwReq, COURSES, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, TRIAL_DAYS, UNIT_NAMES } from './core.js';
+import { backend, STREAMS, LEVELS, KINDS, TERMS, LINKS, REQ_TYPES, REQ_LABEL, HW, isHwReq, ASK, COURSES, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, TRIAL_DAYS, UNIT_NAMES } from './core.js';
 import { curriculum, unitsIn, findUnit, place, scopeOf, SCOPE_NAMES, TERM_KEYS, weekAt, termAt, weeksText } from './curriculum.js';
 import { saveOffline, loadOffline, clearOffline } from './offline.js';
 import { bookOf, bookHtml, mountBook, pageJpeg } from './book.js';
@@ -110,8 +110,10 @@ function lazyTypeset(doc) {
 /* نسخة من هذه؟ يُكتب حساب التلميذ في تذييل كل ورقة بدل العلامة المائية */
 const copyOf = () => { const p = S.profile || {}; return p.preview ? '' : (S.user && S.user.email) || p.email || p.name || ''; };
 /* عارض بشكل ورقة PDF: كل تمرين في صفحة مستقلة برأسها (الشعار + الختم) وتذييلها */
+// موضوع بنسختين من صفحاته: تُعرض النسخة التي اختارها التلميذ من زر «الخط»
+const bkPick = (html) => (paper() === 'note' && bookOf(html, 1)) || bookOf(html);
 function paperHtml(html, t) {
-  const bk = bookOf(html);
+  const bk = bkPick(html);
   if (bk) return bookHtml(bk, copyOf());
   const vip = t.access === 'vip';
   const re = /<h[1-6][^>]*>(?:(?!<\/h[1-6]>)[\s\S])*?(?:تمرين|التمرين)/g;
@@ -405,10 +407,10 @@ function viewComplete() {
 const lockedVip = () => (S.topics || []).filter((t) => t.access === 'vip' && t.locked);
 const pubVip = (t) => t.access === 'vip' && !t.private;
 function vipBanner() {
-  const L = lockedVip(), tot = (S.topics || []).filter(pubVip).length;
+  const L = lockedVip(), gen = L.some((t) => !t.ask), tot = (S.topics || []).filter(pubVip).length;
   if (!tot) return '';
-  return `<div class="promo vipb"><div>${STAMP}<span>${tot - L.length ? `مفتوح لك ${tot - L.length} من ${tot}. ` : ''}${L.length ? 'الباقي مقفل: يفتحه لك الأستاذ من لوحته بعد حضورك الحصة.' : 'كل الحصريات مفتوحة لحسابك.'}</span></div>
-    ${L.length ? `<button class="btn pri" style="width:auto;margin:0" data-act="reqvip">${ic('lock', 16)} اطلب فتح الحصريات</button>` : ''}</div>`;
+  return `<div class="promo vipb"><div>${STAMP}<span>${tot - L.length ? `مفتوح لك ${tot - L.length} من ${tot}. ` : ''}${gen ? 'الباقي مقفل: يفتحه لك الأستاذ من لوحته بعد حضورك الحصة.' : L.length ? 'الباقي يُفعَّل بطلب منك: افتح الموضوع واضغط «اطلب التفعيل».' : 'كل الحصريات مفتوحة لحسابك.'}</span></div>
+    ${gen ? `<button class="btn pri" style="width:auto;margin:0" data-act="reqvip">${ic('lock', 16)} اطلب فتح الحصريات</button>` : ''}</div>`;
 }
 function loadScript(src) {
   return new Promise((ok, no) => { if (document.querySelector(`script[src="${src}"]`)) return ok(); const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
@@ -431,7 +433,7 @@ function pdfDialog(t) {
     try { await backend.checkVip(code); } catch (e) { btn.disabled = false; toast('كلمة السر غير صحيحة', 'err'); return; }
     try {
       pg.textContent = 'جارٍ تحميل أدوات الإنشاء…';
-      const bk = bookOf(renderRich(S.vtab === 'sol' ? t.solution : t.statement));
+      const bk = bkPick(renderRich(S.vtab === 'sol' ? t.solution : t.statement));
       await Promise.all([bk || loadScript('vendor/pdf/html2canvas.min.js'), loadScript('vendor/pdf/jspdf.umd.min.js')]);
       const { jsPDF } = window.jspdf;
       const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true, encryption: { userPassword: code, ownerPassword: code + '·' + Math.random().toString(36).slice(2), userPermissions: ['print'] } });
@@ -451,6 +453,13 @@ function pdfDialog(t) {
   });
 }
 // الفتح لا يتم على جهاز التلميذ. التلميذ يرسل طلبًا، والأستاذ يفتح من لوحته بحسابه.
+const askPending = (t) => S.reqs.some((r) => r.type === ASK + t.id && r.status !== 'done');
+async function reqAsk(t) {
+  if (askPending(t)) return;
+  const r = { uid: S.user.uid, name: S.profile.name, email: S.user.email, phone: S.profile.phone || '', type: ASK + t.id, message: 'أرجو تفعيل: ' + t.title };
+  try { await sendReq(r); S.reqs = [{ ...r, id: 'l' + Date.now(), status: 'new', createdAt: Date.now() }, ...S.reqs]; toast('✅ وصل طلبك إلى الأستاذ. سيصلك إشعار عند تفعيل الموضوع.', 'ok'); viewTopic(t.id); }
+  catch (e) { toast(arErr(e), 'err'); }
+}
 async function reqVip() {
   try { await sendReq({ uid: S.user.uid, name: S.profile.name, email: S.user.email, phone: S.profile.phone || '', type: 'vip', message: 'أرجو فتح المواضيع الحصرية لحسابي' }); toast('✅ تم إرسال طلبك بنجاح — بعد قبوله من الأستاذ سيصلك إشعار ويُفتح لك الموضوع', 'ok'); }
   catch (e) { toast(arErr(e), 'err'); }
@@ -660,7 +669,7 @@ function mineGroups() {
     { h: 'مفتوحة لكل تلميذ مقبول', L: open.filter((t) => t.access !== 'vip' && t.access !== 'course') }
   ].filter((g) => g.L.length);
 }
-const mineNone = () => `<div class="empty">حسابك مقبول، ولم يفتح لك الأستاذ أي موضوع حصري بعد. ستجد هنا كل موضوع يفتحه لك.${lockedVip().length ? '<br><button class="btn pri" style="width:auto" data-act="reqvip">اطلب فتح الحصريات</button>' : ''}</div>`;
+const mineNone = () => `<div class="empty">حسابك مقبول، ولم يفتح لك الأستاذ أي موضوع حصري بعد. ستجد هنا كل موضوع يفتحه لك.${lockedVip().some((t) => !t.ask) ? '<br><button class="btn pri" style="width:auto" data-act="reqvip">اطلب فتح الحصريات</button>' : ''}</div>`;
 // آخر موضوع نُشر ويستطيع التلميذ فتحه
 const pubAt = (t) => t.stampAt || t.createdAt || 0;
 const latestTopic = () => (S.topics || []).filter((x) => !x.locked && !x.private && pubAt(x)).sort((a, b) => pubAt(b) - pubAt(a))[0];
@@ -828,10 +837,11 @@ function viewTopic(id) {
      <div class="panel" style="max-width:520px;margin:24px auto;text-align:center">
       <div style="font-size:2.4em;line-height:1">${ic('lock', 44)}</div>
       <h3>هذا الموضوع مقفل</h3>
-      <p>يُفتح لك من الأستاذ بعد حضورك الحصة. يفتحه من لوحته مباشرةً.</p>
-      <button class="btn pri" style="width:auto" data-act="reqvip">${ic('key', 16)} اطلب الفتح من الأستاذ</button>
+      ${t.ask ? `<p>${askPending(t) ? 'طلبك عند الأستاذ. سيصلك إشعار عند تفعيل الموضوع.' : 'يُفعَّل هذا الموضوع بطلب منك. اضغط الزر، ويصلك إشعار حين يفعّله الأستاذ لحسابك.'}</p>
+      <button class="btn pri" style="width:auto" data-act="reqask" ${askPending(t) ? 'disabled' : ''}>${ic('key', 16)} ${askPending(t) ? 'أُرسل الطلب' : 'اطلب التفعيل'}</button>` : `<p>يُفتح لك من الأستاذ بعد حضورك الحصة. يفتحه من لوحته مباشرةً.</p>
+      <button class="btn pri" style="width:auto" data-act="reqvip">${ic('key', 16)} اطلب الفتح من الأستاذ</button>`}
      </div></main>${footer()}`;
-    acts({ reqvip: reqVip, logout: doLogout });
+    acts({ reqvip: reqVip, reqask: () => reqAsk(t), logout: doLogout });
     return;
   }
   const sb = sub(S.profile);
@@ -845,12 +855,12 @@ function viewTopic(id) {
   }
   const hw = S.notes.find((n) => isHw(n) && n.topicId === id), todo = hw && !hwReqs(hw).length && !t.solOpen;
   const showSol = S.vtab === 'sol';
-  const bk = bookOf(renderRich(showSol ? t.solution : t.statement));
+  const rich = renderRich(showSol ? t.solution : t.statement), bk = bkPick(rich), two = !!bookOf(rich, 1);
   const unlocked = !!S.shown[id] || getUnlocked().has(id) || !(t.quiz && t.quiz.length);
   localStorage.setItem('alostora_last_' + S.user.uid, id);
   const fav = getFav().has(id);
   const w = whereIs(t), sib = all.filter((x) => { const y = whereIs(x); return y.term === w.term && y.unit === w.unit && y.type === w.type; }), si = sib.indexOf(t);
-  const prev = sib[si - 1], next = sib[si + 1], lesson = t.kind === 'lesson', inBook = !!bookOf(renderRich(t.statement)), hasSol = !(lesson || t.hwOf || inBook) || t.solution || t.solutionUrl; // كتاب التمارين فيه حلوله
+  const prev = sib[si - 1], next = sib[si + 1], lesson = t.kind === 'lesson', inBook = !!bookOf(renderRich(t.statement)) && !bookOf(renderRich(t.statement), 1), hasSol = !(lesson || t.hwOf || inBook) || t.solution || t.solutionUrl; // كتاب التمارين فيه حلوله
   const shut = showSol && (todo || !unlocked);
   root.innerHTML = `${top()}
   <main class="wrap topic" style="--c:${tcol(w.term)}">
@@ -862,7 +872,7 @@ function viewTopic(id) {
    ${S.timer && S.timer.id === id ? '<div class="timerbar">⏱ الوقت المتبقي: <b id="tm">--:--:--</b> <button class="btn sm" data-act="stopt">إيقاف</button></div>' : ''}
    ${showSol && todo ? `<div class="doc quiz" style="text-align:center"><h3>الحل يُفتح بعد أن ترسل حلك</h3><p class="meta">هذا الموضوع واجب منزلي. أرسل محاولتك للأستاذ أولًا.</p><a class="btn pri" style="width:auto" href="#/hw/${encodeURIComponent(hw.id)}">أرسل حلك</a></div>`
      : showSol && !unlocked ? quizHtml(t)
-     : `${bk ? '' : `<div class="pswitch noprint"><span>الخط</span>${PAPERS.map(([k, v]) => `<button aria-pressed="${paper() === k}" data-act="paper" data-k="${k}">${v}</button>`).join('')}</div>`}
+     : `${bk && !two ? '' : `<div class="pswitch noprint"><span>الخط</span>${(two ? [['off', 'خط البكالوريا'], ['note', 'الخط اليدوي']] : PAPERS).map(([k, v]) => `<button aria-pressed="${paper() === k}" data-act="paper" data-k="${k}">${v}</button>`).join('')}</div>`}
      <article class="doc pdfview${bk ? ' bkdoc' : ' pp-' + paper()}" id="doc" style="--z:${S.zoom}">${paperHtml(renderRich(showSol ? t.solution : t.statement), t) || '<p class="meta">لا يوجد محتوى نصي هنا.</p>'}
         ${(showSol ? t.solutionUrl : t.statementUrl) ? `<p><a class="btn" target="_blank" rel="noopener" href="${esc(showSol ? t.solutionUrl : t.statementUrl)}">فتح الملف المرفق (PDF)</a></p>` : ''}</article>`}
    <div class="nav2 noprint">${next ? `<a class="btn" href="#/topic/${encodeURIComponent(next.id)}">← ${esc(next.title.slice(0, 30))}</a>` : '<span></span>'}${prev ? `<a class="btn" href="#/topic/${encodeURIComponent(prev.id)}">${esc(prev.title.slice(0, 30))} →</a>` : '<span></span>'}</div>
