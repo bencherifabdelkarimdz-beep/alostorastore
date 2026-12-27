@@ -67,20 +67,21 @@ else ok('لا تسرّب لنسخة الوضع التجريبي');
 // 4) لا روابط محلية مكسورة في صفحات المنصّة (كل ملف مشار إليه موجود فعلًا)
 console.log('\n• الروابط المحلية في صفحات المنصّة');
 let lbad = 0;
-for (const page of ['platform/index.html', 'platform/admin.html']) {
+for (const page of ['platform/index.html', 'platform/admin.html', 'flexypro/index.html']) {
   const h = read(page);
+  const baseDir = page.slice(0, page.lastIndexOf('/'));
   const refs = [...h.matchAll(/(?:href|src)="([^"]+)"/g)].map((m) => m[1]).filter((u) => !/^(https?:)?\/\/|^data:|^mailto:|^#/.test(u));
   for (const u of new Set(refs)) {
     const clean = u.split(/[?#]/)[0];
     try {
-      statSync(join(ROOT, 'platform', clean));
+      statSync(join(ROOT, baseDir, clean));
     } catch {
       bad(`${page}: رابط مكسور إلى ${u}`);
       lbad++;
     }
   }
 }
-if (!lbad) ok('كل الروابط المحلية في المنصّة تشير إلى ملفات موجودة');
+if (!lbad) ok('كل الروابط المحلية في صفحات المنصّة وتطبيق الفليكسي تشير إلى ملفات موجودة');
 const idx = read('platform/index.html');
 if (/vendor\/katex\/katex\.min\.js/.test(idx)) ok('KaTeX مستضاف محليًّا (يعمل دون إنترنت)');
 else bad('مرجع KaTeX مفقود في platform/index.html');

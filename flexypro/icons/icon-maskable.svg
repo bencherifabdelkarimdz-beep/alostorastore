@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#1f6f4a"/>
+  <g transform="translate(256,256) scale(0.74) translate(-256,-256)">
+    <rect x="150" y="96" width="212" height="320" rx="34" fill="#0f1a22" stroke="#b98622" stroke-width="10"/>
+    <rect x="178" y="128" width="156" height="78" rx="12" fill="#13222c"/>
+    <text x="256" y="183" font-family="Segoe UI,Tahoma,sans-serif" font-size="46" font-weight="bold" fill="#eaf4fb" text-anchor="middle">DZD</text>
+    <g fill="#16262f" stroke="#2a3b45" stroke-width="3">
+      <rect x="182" y="226" width="44" height="40" rx="9"/><rect x="234" y="226" width="44" height="40" rx="9"/><rect x="286" y="226" width="44" height="40" rx="9"/>
+      <rect x="182" y="274" width="44" height="40" rx="9"/><rect x="234" y="274" width="44" height="40" rx="9"/><rect x="286" y="274" width="44" height="40" rx="9"/>
+    </g>
+    <rect x="182" y="322" width="148" height="44" rx="11" fill="#b98622"/>
+    <text x="256" y="353" font-family="Segoe UI,Tahoma,sans-serif" font-size="30" font-weight="bold" fill="#1a1205" text-anchor="middle">شحن</text>
+  </g>
+</svg>

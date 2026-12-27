@@ -1,0 +1,257 @@
+// واجهة GSM Flexy Pro — تطبيق صفحة واحدة يعمل دون إنترنت.
+import * as L from './logic.js';
+import * as S from './store.js';
+
+let state = S.load();
+const $ = (s, r = document) => r.querySelector(s);
+const app = $('#app');
+const nav = $('#nav');
+
+// ---- أدوات مساعدة ----
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const dz = (n) => Number(n || 0).toLocaleString('en-US') + ' دج';
+const opName = (k) => (state.settings.operators[k] || {}).name || k;
+const opColor = (k) => (state.settings.operators[k] || {}).color || '#777';
+const fmtTime = (ts) => new Date(ts).toLocaleString('ar', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+const commit = () => { S.save(state); render(); };
+
+let toastT;
+function toast(msg, kind = 'ok') {
+  let t = $('#toast');
+  if (!t) { t = document.createElement('div'); t.id = 'toast'; document.body.appendChild(t); }
+  t.className = 'show ' + kind; t.textContent = msg;
+  clearTimeout(toastT); toastT = setTimeout(() => (t.className = ''), 2600);
+}
+
+// ---- التوجيه ----
+const TABS = [
+  ['charge', 'شحن', '⚡'], ['log', 'السجل', '🧾'], ['customers', 'الزبائن', '👥'],
+  ['debts', 'الديون', '💳'], ['reports', 'التقارير', '📊'], ['settings', 'الإعدادات', '⚙️'],
+];
+let tab = 'charge';
+const views = { charge: vCharge, log: vLog, customers: vCustomers, debts: vDebts, reports: vReports, settings: vSettings };
+
+function render() {
+  document.documentElement.dataset.theme = state.settings.theme || 'light';
+  nav.innerHTML = TABS.map(([k, n, i]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}"><span>${i}</span>${n}</button>`).join('');
+  app.innerHTML = '';
+  views[tab]();
+}
+
+// ===================== شحن =====================
+let charge = { phone: '', amount: '', op: '', customerId: '' };
+function vCharge() {
+  const op = charge.op || L.detectOperator(charge.phone, state.settings.operators);
+  const valid = L.isValidPhone(charge.phone);
+  const amt = Number(charge.amount) || 0;
+  const ussd = op && valid && amt > 0 ? L.buildUssd(op, charge.phone, amt, state.settings.operators) : '';
+  const mode = state.settings.sendMode;
+  const quick = [100, 200, 500, 1000, 2000];
+  app.innerHTML = `
+  <section class="pad">
+    <div class="screen">
+      <div class="num">${charge.phone ? esc(charge.phone) : '<span class="ph">رقم الزبون</span>'}
+        ${op ? `<span class="chip" style="background:${opColor(op)}">${opName(op)}</span>` : (charge.phone && valid ? '<span class="chip warn">غير معروف</span>' : '')}</div>
+      <div class="amt">${amt ? dz(amt) : '<span class="ph">المبلغ</span>'}</div>
+    </div>
+    <div class="quick">${quick.map((q) => `<button data-amt="${q}" class="q ${amt === q ? 'on' : ''}">${q}</button>`).join('')}</div>
+    <div class="keys">
+      ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => `<button data-k="${d}">${d}</button>`).join('')}
+      <button data-k="back">⌫</button><button data-k="0">0</button><button data-k="clear" class="clr">C</button>
+    </div>
+    <div class="field"><label>المبلغ (دج)</label><input id="amtIn" inputmode="numeric" value="${charge.amount}" placeholder="اكتب المبلغ"></div>
+    <div class="field"><label>الزبون (اختياري)</label>
+      <select id="custSel"><option value="">— بلا زبون —</option>${state.customers.map((c) => `<option value="${c.id}" ${c.id === charge.customerId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
+    ${ussd ? `<div class="ussd"><b>كود الإرسال:</b> <code>${esc(ussd)}</code></div>` : ''}
+    <div class="send">
+      ${mode === 'phone' && ussd ? `<a class="btn main" href="${L.telUri(ussd)}">📞 اتصال USSD</a>` : ''}
+      ${ussd ? `<button class="btn alt" data-act="copy" data-v="${esc(ussd)}">📋 نسخ الكود</button>` : ''}
+    </div>
+    <div class="save">
+      <button class="btn ok" data-act="rec" data-status="done" ${valid && amt ? '' : 'disabled'}>✅ تمّت</button>
+      <button class="btn warnb" data-act="rec" data-status="pending" ${valid && amt ? '' : 'disabled'}>❔ غير مؤكدة</button>
+      <button class="btn debtb" data-act="rec" data-status="debt" ${valid && amt && charge.customerId ? '' : 'disabled'}>💳 دين</button>
+    </div>
+    <p class="hint">${mode === 'modem' ? 'انسخ الكود والصقه في برنامج المودم على الكمبيوتر.' : mode === 'wallet' ? 'سجّل العملية بعد الإرسال من حساب المحفظة.' : 'اضغط «اتصال USSD» ليُرسلها هاتفك، ثم سجّل النتيجة.'}</p>
+  </section>`;
+
+  $('#amtIn').oninput = (e) => { charge.amount = e.target.value.replace(/\D/g, ''); liveScreen(); };
+  $('#custSel').onchange = (e) => { charge.customerId = e.target.value; };
+  app.onclick = (e) => {
+    const b = e.target.closest('button,a'); if (!b) return;
+    if (b.dataset.k) { keypad(b.dataset.k); liveScreen(); }
+    else if (b.dataset.amt) { charge.amount = b.dataset.amt; liveScreen(); }
+    else if (b.dataset.act === 'copy') { navigator.clipboard?.writeText(b.dataset.v); toast('نُسخ الكود'); }
+    else if (b.dataset.act === 'rec') recordCharge(b.dataset.status);
+  };
+}
+function liveScreen() { if (tab === 'charge') { const amtIn = $('#amtIn'); const f = document.activeElement === amtIn; vCharge(); if (f) { const n = $('#amtIn'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); } } }
+function keypad(k) {
+  if (k === 'back') charge.phone = charge.phone.slice(0, -1);
+  else if (k === 'clear') charge.phone = '';
+  else if (charge.phone.length < 10) charge.phone += k;
+  charge.op = '';
+}
+function recordCharge(status) {
+  if (!L.isValidPhone(charge.phone)) return toast('رقم غير صحيح', 'err');
+  const amt = Number(charge.amount);
+  if (!amt) return toast('أدخل المبلغ', 'err');
+  const op = charge.op || L.detectOperator(charge.phone, state.settings.operators);
+  if (!op) return toast('المتعامل غير معروف — اختر من الإعدادات', 'err');
+  if (status === 'done' && L.isDuplicate(state.txns, charge.phone, amt)) {
+    if (!confirm('⚠ عملية مطابقة سُجّلت قبل قليل (نفس الرقم والمبلغ). هل تؤكّد أنها عملية جديدة؟')) return;
+  }
+  const t = { id: S.uid(), ts: Date.now(), phone: L.normalizePhone(charge.phone), op, amount: amt, profit: L.profitOf(amt, op, state.settings.operators), status, customerId: charge.customerId || '' };
+  state.txns.unshift(t);
+  if (status === 'debt' && charge.customerId) state.ledger.unshift({ id: S.uid(), ts: Date.now(), customerId: charge.customerId, type: 'debt', amount: amt, note: 'شحن ' + opName(op) });
+  charge = { phone: '', amount: '', op: '', customerId: '' };
+  toast(status === 'debt' ? 'سُجّلت كدين' : status === 'pending' ? 'سُجّلت كغير مؤكدة' : 'تمّت وسُجّلت');
+  commit();
+}
+
+// ===================== السجل =====================
+let logFilter = 'day';
+function vLog() {
+  const from = L.rangeStart(logFilter === 'all' ? '' : logFilter);
+  const list = state.txns.filter((t) => Number(t.ts) >= from);
+  const r = L.report(state.txns, logFilter === 'all' ? '' : logFilter);
+  app.innerHTML = `
+  <section class="pad">
+    <div class="tabs2">${[['day', 'اليوم'], ['week', 'الأسبوع'], ['month', 'الشهر'], ['all', 'الكل']].map(([k, n]) => `<button data-f="${k}" class="${k === logFilter ? 'on' : ''}">${n}</button>`).join('')}</div>
+    <div class="sumbar"><b>${r.count}</b> عملية · مبيعات <b>${dz(r.sales)}</b> · ربح <b class="green">${dz(r.profit)}</b></div>
+    ${list.length ? list.map(rowTxn).join('') : '<p class="empty">لا عمليات في هذه المدة.</p>'}
+  </section>`;
+  app.onclick = (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.f) { logFilter = b.dataset.f; render(); }
+    else if (b.dataset.done) { const t = state.txns.find((x) => x.id === b.dataset.done); if (t) { t.status = 'done'; toast('أُكّدت'); commit(); } }
+    else if (b.dataset.del) { if (confirm('حذف هذه العملية؟')) { state.txns = state.txns.filter((x) => x.id !== b.dataset.del); commit(); } }
+  };
+}
+function rowTxn(t) {
+  const badge = { done: '<span class="b ok">تمّت</span>', pending: '<span class="b warn">غير مؤكدة</span>', debt: '<span class="b debt">دين</span>', cancelled: '<span class="b">ملغاة</span>' }[t.status] || '';
+  return `<div class="row">
+    <div class="rmain"><span class="dot" style="background:${opColor(t.op)}"></span>
+      <div><b dir="ltr">${esc(t.phone)}</b><small>${opName(t.op)} · ${fmtTime(t.ts)}</small></div></div>
+    <div class="rend"><b>${dz(t.amount)}</b>${badge}
+      ${t.status === 'pending' ? `<button class="mini" data-done="${t.id}">تأكيد</button>` : ''}
+      <button class="mini del" data-del="${t.id}">حذف</button></div>
+  </div>`;
+}
+
+// ===================== الزبائن =====================
+function vCustomers() {
+  app.innerHTML = `
+  <section class="pad">
+    <div class="addbox">
+      <input id="cName" placeholder="اسم الزبون">
+      <input id="cPhone" inputmode="numeric" placeholder="الهاتف (اختياري)">
+      <button class="btn main" id="cAdd">إضافة</button>
+    </div>
+    ${state.customers.length ? state.customers.map((c) => {
+      const bal = L.debtBalance(state.ledger, c.id);
+      return `<div class="row"><div class="rmain"><div><b>${esc(c.name)}</b>${c.phone ? `<small dir="ltr">${esc(c.phone)}</small>` : ''}</div></div>
+        <div class="rend">${bal > 0 ? `<span class="b debt">دين ${dz(bal)}</span>` : '<span class="b ok">خالص</span>'}
+        <button class="mini del" data-del="${c.id}">حذف</button></div></div>`;
+    }).join('') : '<p class="empty">لا زبائن بعد.</p>'}
+  </section>`;
+  $('#cAdd').onclick = () => {
+    const name = $('#cName').value.trim(); if (!name) return toast('اكتب الاسم', 'err');
+    state.customers.push({ id: S.uid(), name, phone: L.normalizePhone($('#cPhone').value), note: '' });
+    toast('أُضيف الزبون'); commit();
+  };
+  app.onclick = (e) => { const b = e.target.closest('button[data-del]'); if (b && confirm('حذف الزبون؟ (تبقى عملياته في السجل)')) { state.customers = state.customers.filter((c) => c.id !== b.dataset.del); commit(); } };
+}
+
+// ===================== الديون =====================
+function vDebts() {
+  const debtors = state.customers.map((c) => ({ c, bal: L.debtBalance(state.ledger, c.id) })).filter((x) => x.bal !== 0);
+  const total = debtors.reduce((s, x) => s + Math.max(0, x.bal), 0);
+  app.innerHTML = `
+  <section class="pad">
+    <div class="sumbar">إجمالي الديون المستحقّة: <b class="debtc">${dz(total)}</b></div>
+    ${debtors.length ? debtors.map(({ c, bal }) => `
+      <div class="row"><div class="rmain"><div><b>${esc(c.name)}</b><small>${esc((state.ledger.filter((e) => e.customerId === c.id).slice(0, 1)[0] || {}).note || '')}</small></div></div>
+      <div class="rend"><b class="debtc">${dz(bal)}</b>
+        <button class="mini" data-pay="${c.id}">تسديد</button></div></div>`).join('') : '<p class="empty">لا ديون. 👏</p>'}
+    <p class="hint">تُسجَّل الديون تلقائيًّا عند اختيار «دين» في شاشة الشحن مع تحديد زبون.</p>
+  </section>`;
+  app.onclick = (e) => {
+    const b = e.target.closest('button[data-pay]'); if (!b) return;
+    const c = state.customers.find((x) => x.id === b.dataset.pay); const bal = L.debtBalance(state.ledger, c.id);
+    const v = prompt(`تسديد من دين «${c.name}» (المستحقّ ${bal} دج):`, String(bal));
+    if (v == null) return; const amt = Number(String(v).replace(/\D/g, '')); if (!amt) return;
+    state.ledger.unshift({ id: S.uid(), ts: Date.now(), customerId: c.id, type: 'pay', amount: amt, note: 'تسديد' });
+    toast('سُجّل التسديد'); commit();
+  };
+}
+
+// ===================== التقارير =====================
+function vReports() {
+  const cards = ['day', 'week', 'month'].map((p) => { const r = L.report(state.txns, p); const nm = { day: 'اليوم', week: 'الأسبوع', month: 'الشهر' }[p]; return { p, nm, r }; });
+  const all = L.report(state.txns, '');
+  app.innerHTML = `
+  <section class="pad">
+    ${cards.map(({ nm, r }) => `<div class="rep"><h3>${nm}</h3>
+      <div class="repg"><div><b>${dz(r.sales)}</b><small>المبيعات</small></div><div><b class="green">${dz(r.profit)}</b><small>الربح</small></div><div><b>${r.count}</b><small>عملية</small></div></div>
+      ${Object.keys(r.byOp).length ? `<div class="ops">${Object.entries(r.byOp).map(([k, v]) => `<span class="opill" style="border-color:${opColor(k)}">${opName(k)}: ${dz(v.sales)} (${v.count})</span>`).join('')}</div>` : ''}
+    </div>`).join('')}
+    <div class="rep"><h3>الإجمالي الكلّي</h3><div class="repg"><div><b>${dz(all.sales)}</b><small>المبيعات</small></div><div><b class="green">${dz(all.profit)}</b><small>الربح</small></div><div><b>${all.count}</b><small>عملية</small></div></div></div>
+    <button class="btn main" id="csv">⬇ تصدير السجل (CSV)</button>
+  </section>`;
+  $('#csv').onclick = () => downloadFile('flexy-' + new Date().toISOString().slice(0, 10) + '.csv', '\uFEFF' + L.toCsv(state.txns), 'text/csv');
+}
+
+// ===================== الإعدادات =====================
+function vSettings() {
+  const st = state.settings;
+  app.innerHTML = `
+  <section class="pad">
+    <div class="field"><label>اسم المحل</label><input id="shop" value="${esc(st.shop)}"></div>
+    <div class="field"><label>طريقة الإرسال</label>
+      <select id="mode">
+        <option value="phone" ${st.sendMode === 'phone' ? 'selected' : ''}>الهاتف (اتصال USSD)</option>
+        <option value="modem" ${st.sendMode === 'modem' ? 'selected' : ''}>مودم على الكمبيوتر (نسخ الكود)</option>
+        <option value="wallet" ${st.sendMode === 'wallet' ? 'selected' : ''}>حساب موزّع/محفظة (تسجيل فقط)</option>
+      </select></div>
+    <div class="field"><label>المظهر</label>
+      <select id="theme"><option value="light" ${st.theme === 'light' ? 'selected' : ''}>نهاري</option><option value="dark" ${st.theme === 'dark' ? 'selected' : ''}>ليلي</option></select></div>
+    <h3 class="sh">المتعاملون</h3>
+    ${L.OP_KEYS.map((k) => { const o = st.operators[k]; return `<div class="opcard" style="border-color:${o.color}">
+      <b>${esc(o.name)}</b>
+      <div class="opg">
+        <label>كود USSD<input data-op="${k}" data-f="ussd" value="${esc(o.ussd)}"></label>
+        <label>PIN<input data-op="${k}" data-f="pin" value="${esc(o.pin)}"></label>
+        <label>الربح ٪<input data-op="${k}" data-f="profit" inputmode="decimal" value="${esc(o.profit)}"></label>
+      </div></div>`; }).join('')}
+    <p class="hint">في كود USSD: <code>{n}</code> الرقم، <code>{a}</code> المبلغ، <code>{pin}</code> الرمز السرّي.</p>
+    <h3 class="sh">النسخ الاحتياطي</h3>
+    <div class="send">
+      <button class="btn alt" id="backup">⬇ حفظ نسخة</button>
+      <button class="btn alt" id="restoreBtn">⬆ استعادة نسخة</button>
+      <input type="file" id="restore" accept="application/json" hidden>
+    </div>
+    <button class="btn danger" id="reset">🗑 مسح كل البيانات</button>
+    <p class="ver">الأسطورة GSM Flexy Pro — نسخة الويب · تعمل دون إنترنت · بياناتك على جهازك وحده.</p>
+  </section>`;
+  $('#shop').onchange = (e) => { state.settings.shop = e.target.value; S.save(state); };
+  $('#mode').onchange = (e) => { state.settings.sendMode = e.target.value; S.save(state); toast('حُفظ'); };
+  $('#theme').onchange = (e) => { state.settings.theme = e.target.value; commit(); };
+  app.querySelectorAll('input[data-op]').forEach((inp) => { inp.onchange = () => { const o = state.settings.operators[inp.dataset.op]; o[inp.dataset.f] = inp.dataset.f === 'profit' ? Number(inp.value) || 0 : inp.value; S.save(state); toast('حُفظ المتعامل'); }; });
+  $('#backup').onclick = () => downloadFile('flexy-backup-' + new Date().toISOString().slice(0, 10) + '.json', S.exportJson(state), 'application/json');
+  $('#restoreBtn').onclick = () => $('#restore').click();
+  $('#restore').onchange = (e) => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { state = S.importJson(r.result); commit(); toast('تمّت الاستعادة'); } catch { toast('ملف غير صالح', 'err'); } }; r.readAsText(f); };
+  $('#reset').onclick = () => { if (confirm('مسح كل البيانات نهائيًّا؟ احفظ نسخة أولًا.')) { state = S.FRESH(); commit(); toast('مُسح كل شيء'); } };
+}
+
+// ---- مشترك ----
+function downloadFile(name, text, type) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+nav.addEventListener('click', (e) => { const b = e.target.closest('button[data-tab]'); if (b) { tab = b.dataset.tab; render(); } });
+
+// تسجيل الـ Service Worker للعمل دون إنترنت
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+render();
