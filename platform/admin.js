@@ -1,4 +1,5 @@
-import { backend, COURSES, STREAMS, fitsStream, LEVELS, KINDS, TERMS, STATUS, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, REQ_LABEL, HW, ASK, isAskReq, UNIT_NAMES, announce } from './core.js?v=publish12';
+import { sameDevice } from './device.js';
+import { backend, COURSES, STREAMS, fitsStream, LEVELS, KINDS, TERMS, STATUS, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, REQ_LABEL, HW, ASK, isAskReq, UNIT_NAMES, announce } from './core.js?v=publish13';
 import { TEMPLATES, PHRASES, holes } from './templates.js';
 import { pushPane, resumePush } from './push-send.js';
 import { isClsReq, isClsCourse, joinReqs } from './marks.js';
@@ -89,7 +90,7 @@ function viewMain() {
   <main class="wrap"><div class="atabs">${tabs.map(([k, v]) => `<button class="${A.tab === k ? 'on' : ''}" data-act="tab" data-t="${k}">${v}${k === 'req' && pend ? `<b>${pend}</b>` : ''}${k === 'hw' && nsol ? `<b>${nsol}</b>` : ''}${k === 'qism' && ncls ? `<b>${ncls}</b>` : ''}${k === 'svc' && nreq ? `<b>${nreq}</b>` : ''}</button>`).join('')}</div>
   <div id="pane"></div></main>`;
   bind({ out: () => backend.signOut(), tab: (el) => { A.tab = el.dataset.t; viewMain(); } });
-  ({ req: paneReq, cur: paneCur, top: paneTop, hw: paneHw, subs: paneSubs, svc: paneSvc, acc: paneAcc, qism: async (p) => (await import('./qism.js')).paneQism(p, { users: A.users, reqs: A.reqs, topics: A.topics, pack: () => { const x = A.pack; A.pack = ''; return x; }, pickBox, again: viewMain, reload: () => Promise.all([loadUsers(), loadReqs()]) }), ov: paneOv })[A.tab](root.querySelector('#pane'));
+  ({ req: paneReq, cur: paneCur, top: paneTop, hw: paneHw, subs: paneSubs, svc: paneSvc, acc: paneAcc, qism: async (p) => (await import('./qism.js')).paneQism(p, { users: A.users, reqs: A.reqs, topics: A.topics, pack: () => { const x = A.pack; A.pack = ''; return x; }, pickBox, devLine, again: viewMain, reload: () => Promise.all([loadUsers(), loadReqs()]) }), ov: paneOv })[A.tab](root.querySelector('#pane'));
 }
 
 function subRow(u) {
@@ -282,6 +283,11 @@ function relockBox() {
 }
 const tell = (uid, text) => backend.notify(uid, text).catch(() => {}); // الفتح تم، والإشعار إضافة
 
+// جهاز التسجيل، ومن سجّل من الجهاز نفسه. يستعملها تبويب الأقسام أيضا
+export function devLine(users, u) {
+  const S = sameDevice(users, u);
+  return `${u.dev ? `<small class="dvn">📱 سجّل من: <bdi>${esc(u.dev.name)}</bdi></small>` : ''}${S.length ? `<small class="dvs">⚠ الجهاز نفسه عليه ${S.length === 1 ? 'حساب آخر' : 'حسابات أخرى'}: ${S.slice(0, 4).map((x) => `<bdi>${esc(x.name)}</bdi>`).join('، ')}${S.length > 4 ? '…' : ''}</small>` : ''}`;
+}
 function paneReq(pane) {
   const q = A.fq.trim().toLowerCase();
   const rows = A.users.filter((u) => (A.fStatus === 'all' || u.status === A.fStatus) && (!q || (u.name + u.email).toLowerCase().includes(q)));
@@ -289,7 +295,7 @@ function paneReq(pane) {
    <input id="fq" type="search" placeholder="بحث بالاسم أو البريد" value="${esc(A.fq)}"></div>
    ${relockable().length ? `<div class="item"><div class="grow"><b>لـ ${relockable().length} من تلاميذك المقبولين مواضيع أو دورات مفتوحة</b><small>لتغيير مواضيع تلميذ واحد اضغط «مواضيعه» أمام اسمه.</small></div><button class="btn sm red" data-act="relock">🔒 أعد القفل</button></div>` : ''}
    <div class="list">${rows.length ? rows.map((u) => `<div class="item"><div class="grow"><b>${esc(u.name)} <span class="st ${u.status}">${STATUS[u.status]}</span></b>
-     <small><b class="gold">${LEVELS[u.level] || ''} · ${STREAMS[u.stream] || ''}</b> · <span dir="ltr">${esc(u.email)}</span>${u.phone ? ` · <span dir="ltr">${esc(u.phone)}</span>` : ''} · ${fmtDate(u.createdAt)}</small>${u.status === 'approved' ? openLine(u) : ''}</div>
+     <small><b class="gold">${LEVELS[u.level] || ''} · ${STREAMS[u.stream] || ''}</b> · <span dir="ltr">${esc(u.email)}</span>${u.phone ? ` · <span dir="ltr">${esc(u.phone)}</span>` : ''} · ${fmtDate(u.createdAt)}</small>${u.status === 'approved' ? openLine(u) : ''}${devLine(A.users, u)}</div>
      ${u.status !== 'approved' ? `<button class="btn sm grn" data-act="accept" data-u="${u.uid}">✓ قبول</button>` : ''}
      ${u.status !== 'blocked' ? `<button class="btn sm red" data-act="st" data-u="${u.uid}" data-s="blocked">رفض</button>` : ''}
      ${u.status !== 'pending' ? `<button class="btn sm" data-act="st" data-u="${u.uid}" data-s="pending">إعادة للمراجعة</button>` : ''}

@@ -1,6 +1,7 @@
 import { backend, STREAMS, LEVELS, KINDS, TERMS, LINKS, REQ_TYPES, REQ_LABEL, HW, isHwReq, ASK, COURSES, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, TRIAL_DAYS, UNIT_NAMES } from './core.js';
 import { curriculum, unitsIn, findUnit, place, scopeOf, SCOPE_NAMES, TERM_KEYS, weekAt, termAt, weeksText, shelf, BOXES, BAC_BOXES, BAC_TERM, FUNC_BOXES, FUNC_TERM } from './curriculum.js';
 import { FIELDS, PAPERS as WITH_PAPER, fieldName, markOf, showMark, isDob, packDob, parseBareme, CLS, parseJoin } from './marks.js';
+import { packDev, thisDevice } from './device.js';
 import { saveOffline, loadOffline, clearOffline } from './offline.js';
 import { bookOf, bookHtml, mountBook, pageJpeg, leaves } from './book.js';
 import { KUTUB, KGROUPS, FOR, forStream, topicOf, orderText, ordered } from './kutub.js';
@@ -351,7 +352,7 @@ function viewAuth() {
        <div><label>الشعبة</label><select name="stream" id="str">${streamsForLevel(lvl).map((k) => `<option value="${k}">${STREAMS[k]}</option>`).join('')}</select></div></div>` : ''}
        ${S.err ? `<div class="err">${esc(S.err)}</div>` : ''}
        <button class="btn pri" ${S.busy ? 'disabled' : ''}>${up ? 'أنشئ حسابي' : 'ادخل'}</button>
-       ${up ? '<p class="help">بإنشاء الحساب توافق على <a href="privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>. إن كان عمرك أقل من 13 سنة فاطلب من وليّك أن يسجّلك.</p>' : ''}
+       ${up ? '<p class="help">يُسجَّل نوع جهازك مع حسابك، ويراه الأستاذ لمنع التسجيل بأسماء الآخرين.</p><p class="help">بإنشاء الحساب توافق على <a href="privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>. إن كان عمرك أقل من 13 سنة فاطلب من وليّك أن يسجّلك.</p>' : ''}
      </form>
    </section>
   </main>${footer()}`;
@@ -373,7 +374,7 @@ function viewAuth() {
     if (up && 'dob' in f && !isDob(f.dob)) { S.err = 'اكتب تاريخ ميلادك.'; const v = f.name, m = f.email; viewAuth(); root.querySelector('#f-n').value = v; root.querySelector('#f-e').value = m; return; }
     S.busy = true; e.target.querySelector('button.pri').disabled = true;
     try {
-      if (up) await backend.signUp({ email: f.email.trim(), password: f.password, name: f.name.trim(), phone: packDob(f.dob, joinCid(), (f.phone || '').trim()), stream: f.stream, level: f.level });
+      if (up) await backend.signUp({ email: f.email.trim(), password: f.password, name: f.name.trim(), phone: packDev(await thisDevice(deviceId()), packDob(f.dob, joinCid(), (f.phone || '').trim())), stream: f.stream, level: f.level });
       else await backend.signIn(f.email.trim(), f.password);
     } catch (er) { S.err = arErr(er); S.busy = false; viewAuth(); return; }
     S.busy = false;
@@ -399,7 +400,7 @@ function viewWelcome() {
    ${pushCard()}
    <button class="btn pri" data-act="refresh">تحقّق من القبول</button></section></main>${footer()}`;
   const jf = root.querySelector('.jdob');
-  if (jf) jf.addEventListener('submit', async (e) => { e.preventDefault(); const v = jf.elements.dob.value, b = jf.querySelector('button'); if (!isDob(v)) return toast('اكتب تاريخ ميلادك', 'err'); b.disabled = true; try { await backend.setDob({ ...S.profile, uid: S.user.uid }, v, joinCid()); S.profile.dob = v; jf.remove(); toast('وصل إلى الأستاذ', 'ok'); } catch (x) { toast(arErr(x), 'err'); b.disabled = false; } });
+  if (jf) jf.addEventListener('submit', async (e) => { e.preventDefault(); const v = jf.elements.dob.value, b = jf.querySelector('button'); if (!isDob(v)) return toast('اكتب تاريخ ميلادك', 'err'); b.disabled = true; try { await backend.setDob({ dev: await thisDevice(deviceId()), ...S.profile, uid: S.user.uid }, v, joinCid()); S.profile.dob = v; jf.remove(); toast('وصل إلى الأستاذ', 'ok'); } catch (x) { toast(arErr(x), 'err'); b.disabled = false; } });
   acts({ logout: doLogout, refresh: window.__on });
   wirePush(root, S.user.uid, render);
   waitAccept();
@@ -427,7 +428,7 @@ function viewComplete() {
   root.querySelector('#f').addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.target));
-    try { await backend.createProfile(S.user.uid, S.user.email, { name: f.name.trim(), stream: f.stream, level: f.level }); S.profile = await backend.getProfile(S.user.uid); render(); }
+    try { await backend.createProfile(S.user.uid, S.user.email, { name: f.name.trim(), phone: packDev(await thisDevice(deviceId()), ''), stream: f.stream, level: f.level }); S.profile = await backend.getProfile(S.user.uid); render(); }
     catch (er) { toast(arErr(er), 'err'); }
   });
 }
@@ -955,7 +956,7 @@ function viewJoin(c) {
     const di = root.querySelector('#f-d'); if (di && !isDob(di.value)) { toast('اكتب تاريخ ميلادك', 'err'); return di.focus(); }
     el.disabled = true;
     const r = { uid: S.user.uid, name: p.name, email: S.user.email, phone: p.phone || '', type: CLS + c.cid, message: 'أنا من تلاميذ قسم ' + c.name };
-    try { if (di) { await backend.setDob({ ...p, uid: S.user.uid }, di.value, c.cid); p.dob = di.value; } await sendReq(r); S.reqs = [{ ...r, id: 'l' + Date.now(), status: 'new', createdAt: Date.now() }, ...S.reqs]; joinKeep(''); viewJoin(c); } catch (e) { toast(arErr(e), 'err'); el.disabled = false; }
+    try { if (di || !p.dev) { const dev = p.dev || await thisDevice(deviceId()), dob = di ? di.value : p.dob; await backend.setDob({ ...p, dev, uid: S.user.uid }, dob, c.cid); p.dob = dob; p.dev = dev; } await sendReq(r); S.reqs = [{ ...r, id: 'l' + Date.now(), status: 'new', createdAt: Date.now() }, ...S.reqs]; joinKeep(''); viewJoin(c); } catch (e) { toast(arErr(e), 'err'); el.disabled = false; }
   } });
 }
 
