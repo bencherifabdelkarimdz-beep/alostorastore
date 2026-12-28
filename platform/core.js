@@ -1,6 +1,6 @@
 // الطبقة المشتركة بين صفحة التلميذ وصفحة المشرف: الثوابت، عرض النصوص والرياضيات، وخلفية البيانات.
 import { CONFIG } from './firebase-config.js';
-import { CLS } from './marks.js';
+import { CLS, clsCourse, isClsCourse } from './marks.js';
 export { UNIT_NAMES, UNIT_ORDER } from './curriculum.js';
 
 export const DEMO = !CONFIG || !CONFIG.apiKey;
@@ -241,7 +241,7 @@ async function firebaseBackend() {
       // الشعب الإضافية (sci/mt) لا تُسقط القائمة كلها إن لم تُحدَّث قواعد Firestore بعد
       const ok = (pr, st) => (st === p.stream || st === 'all' ? pr : pr.catch((e) => { if (e.code === 'unavailable') throw e; return { docs: [] }; }));
       const jobs = sts.map((st) => ok(mk(st, 'free'), st));
-      for (const c of (p.courses || [])) {
+      for (const c of (p.courses || []).filter((x) => !isClsCourse(x))) { // أوراق القسم تُقرأ عند فتح «علاماتي» فقط
         const mc = (st) => S.getDocsFromServer(S.query(col, S.where('published', '==', true), S.where('level', '==', p.level), S.where('stream', '==', st), S.where('access', '==', 'course'), S.where('course', '==', c)));
         sts.forEach((st) => jobs.push(ok(mc(st), st)));
       }
@@ -356,12 +356,45 @@ async function firebaseBackend() {
     async deleteClass(c, uids) {
       const b = S.writeBatch(db);
       b.delete(S.doc(db, 'notifications', c.doc));
-      uids.forEach((u) => b.update(S.doc(db, 'users', u), { cls: '', clsName: '' }));
+      uids.forEach((u) => b.update(S.doc(db, 'users', u), { cls: '', clsName: '', courses: S.arrayRemove(clsCourse(c.cid)) }));
+      await b.commit();
+      const ds = (await S.getDocs(S.query(S.collection(db, 'topics'), S.where('course', '==', clsCourse(c.cid))))).docs;
+      for (let i = 0; i < ds.length; i += 400) { const x = S.writeBatch(db); ds.slice(i, i + 400).forEach((d) => x.delete(d.ref)); await x.commit(); }
+    },
+    // ---- أوراق القسم: نص الفرض وحله وتنقيطه. الورقة وثيقة kind=paper، وكل صفحة وثيقة kind=page تُقرأ وحدها عند وصول التلميذ إليها ----
+    async listPapers(c) {
+      const s = await S.getDocs(S.query(S.collection(db, 'topics'), S.where('published', '==', true), S.where('level', '==', c.level), S.where('stream', '==', 'all'), S.where('access', '==', 'course'), S.where('course', '==', clsCourse(c.cid)), S.where('kind', '==', 'paper')));
+      return s.docs.map((d) => ({ id: d.id, ...d.data() }));
+    },
+    async paperPage(id) { const g = await S.getDoc(S.doc(db, 'topics', id)); return g.data().data.toUint8Array(); },
+    // الصفحات أولا ثم الورقة: لا يرى التلميذ ورقة ناقصة. وما بُدّل من الصفحات يُحذف مع حفظ الجديد
+    async savePaper(c, term, k, patch, old, note, grant) {
+      const base = { level: c.level, stream: 'all', access: 'course', course: clsCourse(c.cid), published: true }, next = { st: [], so: [], statement: '', solution: '', statementUrl: '', solutionUrl: '', bareme: '' }, made = [];
+      for (const f of Object.keys(next)) if (old && old[f] !== undefined) next[f] = old[f];
+      try {
+        for (const f of Object.keys(patch)) {
+          if (f !== 'st' && f !== 'so') { next[f] = patch[f]; continue; }
+          next[f] = patch[f].map((p) => ({ id: 'pg_' + rid(), w: p.w, h: p.h }));
+          for (let i = 0; i < patch[f].length; i += 3) await Promise.all(patch[f].slice(i, i + 3).map((p, j) => { const id = next[f][i + j].id; made.push(id); return S.setDoc(S.doc(db, 'topics', id), { ...base, kind: 'page', data: S.Bytes.fromUint8Array(p.bytes) }); }));
+        }
+        const b = S.writeBatch(db), keep = new Set([...next.st, ...next.so].map((p) => p.id));
+        b.set(S.doc(db, 'topics', `p_${c.cid}_${term}_${k}`), { ...base, kind: 'paper', term, k, ...next, updatedAt: S.serverTimestamp() });
+        if (old) [...(old.st || []), ...(old.so || [])].filter((p) => !keep.has(p.id)).forEach((p) => b.delete(S.doc(db, 'topics', p.id)));
+        (grant || []).forEach((uid) => b.update(S.doc(db, 'users', uid), { courses: S.arrayUnion(clsCourse(c.cid)) })); // من أُضيف إلى القسم قبل هذه الخاصية
+        if (note) note.uids.forEach((uid) => b.set(S.doc(S.collection(db, 'notifications')), { uid, kind: 'mark', term, keys: [], text: note.text, read: false, createdAt: S.serverTimestamp() }));
+        await b.commit();
+      } catch (e) { made.forEach((id) => S.deleteDoc(S.doc(db, 'topics', id)).catch(() => {})); throw e; }
+      if (note && note.uids.length) pushed(note.uids.map((uid) => ({ uid, title: 'منصة الأسطورة', body: note.text, url: '#/marks' })));
+    },
+    async deletePaper(p) {
+      const b = S.writeBatch(db);
+      [p.id, ...(p.st || []).map((x) => x.id), ...(p.so || []).map((x) => x.id)].forEach((id) => b.delete(S.doc(db, 'topics', id)));
       await b.commit();
     },
-    async setClass(uid, c, text) {
+    async setClass({ uid, cls }, c, text) {
       const b = S.writeBatch(db);
-      b.update(S.doc(db, 'users', uid), { cls: c ? c.cid : '', clsName: c ? c.name : '' });
+      if (cls && !(c && c.cid === cls)) b.update(S.doc(db, 'users', uid), { courses: S.arrayRemove(clsCourse(cls)) });
+      b.update(S.doc(db, 'users', uid), { cls: c ? c.cid : '', clsName: c ? c.name : '', ...(c ? { courses: S.arrayUnion(clsCourse(c.cid)) } : {}) });
       if (text) b.set(S.doc(S.collection(db, 'notifications')), { uid, kind: 'mark', keys: [], text, read: false, createdAt: S.serverTimestamp() });
       await b.commit();
       if (text) pushed([{ uid, title: 'منصة الأسطورة', body: text, url: '#/marks' }]);
@@ -392,7 +425,7 @@ async function firebaseBackend() {
     setVipTopics: (uid, ids) => S.updateDoc(S.doc(db, 'users', uid), { vipTopics: S.arrayUnion(...ids) }),
     shutVip: (uid, ids) => S.updateDoc(S.doc(db, 'users', uid), { vipTopics: S.arrayRemove(...ids) }),
     async syncVipIndex() {
-      const all = (await S.getDocs(S.collection(db, 'topics'))).docs.map(topic);
+      const all = await this.listAllTopics();
       let n = 0;
       for (const t of all) { await mirror(t.id, t); if (t.access === 'vip') n++; }
       return n;
@@ -401,7 +434,13 @@ async function firebaseBackend() {
       const a2 = initializeApp(CONFIG, 'chk' + Date.now());
       try { const au = A.getAuth(a2); await A.signInWithEmailAndPassword(au, VIP_EMAIL, code); await A.signOut(au); } finally { await deleteApp(a2); }
     },
-    async listAllTopics() { return sortT((await S.getDocs(S.collection(db, 'topics'))).docs.map(topic)); },
+    // أوراق الأقسام وصفحاتها ليست مواضيع، وصورها ثقيلة، فلا تُحمَّل هنا. الشرط not-in يُسقط ما لا نوع له، فنتأكد بالعدد
+    async listAllTopics() {
+      const col = S.collection(db, 'topics'), K = ['paper', 'page'], n = (q) => S.getCountFromServer(q).then((r) => r.data().count);
+      const [s, all, own] = await Promise.all([S.getDocs(S.query(col, S.where('kind', 'not-in', K))), n(col), n(S.query(col, S.where('kind', 'in', K)))]);
+      const ds = s.size + own === all ? s.docs : (await S.getDocs(col)).docs.filter((d) => !K.includes(d.data().kind));
+      return sortT(ds.map(topic));
+    },
     async saveTopic(t) {
       const { id, ...data } = t;
       data.updatedAt = S.serverTimestamp();
@@ -497,6 +536,7 @@ function demoBackend() {
   if (!data.codes) data.codes = {};
   const save = () => localStorage.setItem(KEY, JSON.stringify(data));
   save();
+  let demoPapers = []; const demoPages = new Map();
   const listeners = [];
   const emit = () => listeners.forEach((cb) => cb(data.session ? { uid: data.session, email: data.users[data.session].email } : null));
   window.addEventListener('storage', (e) => { if (e.key === KEY) data = load(); });
@@ -565,7 +605,15 @@ function demoBackend() {
     async listClasses() { return jget('alo_cls').sort((a, b) => a.name.localeCompare(b.name, 'ar')); },
     async saveClass({ cid, name, level, stream }, uids) { const c = { cid: cid || rid(), name, level, stream }; jset('alo_cls', [...jget('alo_cls').filter((x) => x.cid !== c.cid), c]); uids.forEach((u) => { data.users[u].profile.clsName = name; }); save(); return c; },
     async deleteClass(c, uids) { jset('alo_cls', jget('alo_cls').filter((x) => x.cid !== c.cid)); uids.forEach((u) => Object.assign(data.users[u].profile, { cls: '', clsName: '' })); save(); },
-    async setClass(uid, c, text) { Object.assign(data.users[uid].profile, { cls: c ? c.cid : '', clsName: c ? c.name : '' }); save(); if (text) jset('alo_nt', [...jget('alo_nt'), { id: 'n' + rid(), uid, kind: 'mark', keys: [], text, read: false, createdAt: Date.now() }]); },
+    async setClass({ uid }, c, text) { Object.assign(data.users[uid].profile, { cls: c ? c.cid : '', clsName: c ? c.name : '' }); save(); if (text) jset('alo_nt', [...jget('alo_nt'), { id: 'n' + rid(), uid, kind: 'mark', keys: [], text, read: false, createdAt: Date.now() }]); },
+    async listPapers(c) { return demoPapers.filter((p) => p.cid === c.cid); },
+    async paperPage(id) { return demoPages.get(id); },
+    async savePaper(c, term, k, patch, old) {
+      const p = { st: [], so: [], ...old, ...patch, id: 'p_' + c.cid + term + k, cid: c.cid, term, k };
+      for (const f of ['st', 'so']) if (patch[f]) p[f] = patch[f].map((x) => { const id = rid(); demoPages.set(id, x.bytes); return { id, w: x.w, h: x.h }; });
+      demoPapers = [...demoPapers.filter((x) => x.id !== p.id), p];
+    },
+    async deletePaper(p) { demoPapers = demoPapers.filter((x) => x.id !== p.id); },
     async saveMarks(items) {
       const a = jget('alo_nt');
       for (const x of items) {

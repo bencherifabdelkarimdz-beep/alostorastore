@@ -1,8 +1,8 @@
 import { backend, STREAMS, LEVELS, KINDS, TERMS, LINKS, REQ_TYPES, REQ_LABEL, HW, isHwReq, ASK, COURSES, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, TRIAL_DAYS, UNIT_NAMES } from './core.js';
 import { curriculum, unitsIn, findUnit, place, scopeOf, SCOPE_NAMES, TERM_KEYS, weekAt, termAt, weeksText, shelf, BOXES, BAC_BOXES, BAC_TERM, FUNC_BOXES, FUNC_TERM } from './curriculum.js';
-import { FIELDS, markOf, showMark, CLS, parseJoin } from './marks.js';
+import { FIELDS, PAPERS as WITH_PAPER, fieldName, markOf, showMark, parseBareme, CLS, parseJoin } from './marks.js';
 import { saveOffline, loadOffline, clearOffline } from './offline.js';
-import { bookOf, bookHtml, mountBook, pageJpeg } from './book.js';
+import { bookOf, bookHtml, mountBook, pageJpeg, leaves } from './book.js';
 import { KUTUB, KGROUPS, FOR, forStream, topicOf, orderText, ordered } from './kutub.js';
 import { pushCard, pushSwitch, wirePush, refreshPush, leavePush } from './push.js';
 import { doInstall, installCard, canPrompt, inAppBar, installHtml, wireInstall, checkHtml, runCheck, adoptDevice, leaveInstall } from './install.js';
@@ -231,6 +231,7 @@ window.addEventListener('online', () => { if (S.offline || S.noNet) window.__on(
 backend.onAuth(boot);
 window.addEventListener('hashchange', () => { if (S.route === '#/') S.homeY = window.scrollY; render(); });
 
+const clsView = (h) => { if (!S.profile.cls) return null; const p = h.match(/^#\/paper\/(t[123])\/(\w+)$/); return h === '#/marks' ? viewMarks : p ? () => viewPaper(p[1], p[2]) : null; };
 async function render() {
   if (!S.ready) return;
   const h = location.hash || '#/';
@@ -255,7 +256,8 @@ async function render() {
   if (!PLAY && !followDone()) return viewFollow();
   if (!S.topics && !S.loadingTopics) {
     S.loadingTopics = true;
-    viewDash();
+    // العلامات وأوراق القسم لا تحتاج قائمة المواضيع، فتُفتح فورا وتصل المواضيع بعدها
+    const early = clsView(h); if (early) { S.route = h; early(); } else viewDash();
     const uid = S.user.uid;
     try {
       const [topics, reqs] = await quick(Promise.all([backend.listTopicsForStudent(S.profile), S.profile.preview ? [] : backend.myRequests(uid).catch(() => S.reqs)]), 25000);
@@ -263,7 +265,7 @@ async function render() {
       if (!S.profile.preview) saveOffline(uid, S);
     } catch (e) { if (!(isNet(e) && await goOffline())) { S.topics = []; toast(arErr(e), 'err'); } }
     S.loadingTopics = false;
-    return render();
+    return early && !S.offline && location.hash === h ? undefined : render();
   }
   // صفحة جديدة تبدأ من أعلاها، والعودة إلى البرنامج ترجع إلى حيث كان التلميذ
   if (S.route !== h) { S.route = h; setTimeout(() => window.scrollTo(0, h === '#/' ? S.homeY : 0), 0); }
@@ -274,7 +276,7 @@ async function render() {
     return viewPlan(pl[1], pl[2]);
   }
   if (parseJoin(h)) return viewJoin(parseJoin(h));
-  if (h === '#/marks' && S.profile.cls) return viewMarks();
+  const cv = clsView(h); if (cv) return cv();
   if (h === '#/me') return viewMe();
   if (h === '#/all') return viewAll();
   const tm = h.match(/^#\/term\/(t[123]|bac|func|other)$/);
@@ -884,20 +886,57 @@ function marksBox() {
   const j = !S.profile.cls && parseJoin(joinSaved());
   if (j && !S.profile.preview) return `<a class="promo hwb mkb" href="${esc(joinSaved())}"><div><b>هل أنت من قسم ${esc(j.name)} بالثانوية؟</b><span>أرسل طلبك إلى الأستاذ لتظهر لك علاماتك.</span></div><span class="btn pri">تابع</span></a>`;
   if (!S.profile.cls) return '';
-  const n = newMarks()[0];
-  return `<a class="promo hwb mkb" href="#/marks"><div><b>${n ? esc(n.text) : '📊 علاماتي'}</b><span>قسم ${esc(S.profile.clsName || '')}، الأستاذ بن شريف عبد الكريم</span></div><span class="btn ${n ? 'pri' : ''}">${n ? 'شاهد علامتك' : 'افتحها'}</span></a>`;
+  const n = newMarks()[0], mk = n && (n.keys || []).length;
+  return `<a class="promo hwb mkb" href="#/marks"><div><b>${n ? esc(n.text) : '📊 علاماتي'}</b><span>قسم ${esc(S.profile.clsName || '')}، الأستاذ بن شريف عبد الكريم</span></div><span class="btn ${n ? 'pri' : ''}">${mk ? 'شاهد علامتك' : 'افتحها'}</span></a>`;
 }
+// أوراق القسم تُقرأ مرة في الزيارة، وتُجدَّد عند وصول إشعار جديد
+async function loadPapers(fresh) {
+  if (S.papers && S.papers.cid === S.profile.cls && !fresh) return false;
+  if (S.offline) return false;
+  const cid = S.profile.cls;
+  S.papers = { cid, L: await backend.listPapers({ cid, level: S.profile.level }) }; return true;
+}
+const paperOf = (t, k) => (S.papers && S.papers.cid === S.profile.cls ? S.papers.L : []).find((x) => x.term === t && x.k === k);
+const partOf = (p, sol) => { const pg = (sol ? p.so : p.st) || [], tx = (sol ? p.solution : p.statement) || '', url = (sol ? p.solutionUrl : p.statementUrl) || ''; return pg.length || tx || url ? { pg, tx, url } : null; };
 function viewMarks() {
-  const p = S.profile, now = termAt(Date.now()), T = TERM_KEYS.filter((t) => t === now || FIELDS.some(([k]) => markOf(p, t, k) !== null)).sort((a, b) => (b === now) - (a === now) || TERM_KEYS.indexOf(b) - TERM_KEYS.indexOf(a));
+  const p = S.profile, now = termAt(Date.now()), T = TERM_KEYS.filter((t) => t === now || FIELDS.some(([k]) => markOf(p, t, k) !== null || paperOf(t, k))).sort((a, b) => (b === now) - (a === now) || TERM_KEYS.indexOf(b) - TERM_KEYS.indexOf(a));
   // الجديد يبقى مميزا حتى يغادر التلميذ المنصة، والإعلان يختفي من الرئيسية
   S.mnew = S.mnew || new Set();
+  const news = newMarks().length > 0;
+  loadPapers(news).then((x) => { if (x && location.hash === '#/marks') viewMarks(); }).catch(() => {});
   if (!S.offline) newMarks().forEach((n) => { n.read = true; (n.keys || []).forEach((k) => S.mnew.add(n.term + k)); backend.markRead(n.id).catch(() => {}); });
   root.innerHTML = `${top()}
   <main class="wrap marks"><div class="vh band"><a class="btn sm" href="#/">${ic('back', 16)} الرئيسية</a><h1>علاماتي</h1><p>${esc(p.name)}، قسم ${esc(p.clsName || '')}</p></div>
-   ${T.map((t) => { const L = FIELDS.map(([k, n]) => [k, n, markOf(p, t, k)]).filter((x) => x[2] !== null); return `<section class="mterm" style="--c:${tcol(t)}"><h2>${TERMS[t]}</h2>${L.length ? `<dl>${L.map(([k, n, v]) => `<div><dt>${n}${S.mnew.has(t + k) ? ' <em>جديدة</em>' : ''}</dt><dd><bdi dir="ltr"><b>${showMark(v)}</b>/20</bdi></dd></div>`).join('')}</dl>` : '<p class="meta">لم يضع الأستاذ علامات هذا الفصل بعد. يصلك إشعار عند وضعها.</p>'}</section>`; }).join('')}
+   ${T.map((t) => { const L = FIELDS.map(([k, n]) => [k, n, markOf(p, t, k), paperOf(t, k)]).filter((x) => x[2] !== null || x[3]); return `<section class="mterm" style="--c:${tcol(t)}"><h2>${TERMS[t]}</h2>${L.length ? `<dl>${L.map(([k, n, v, w]) => `<div><dt>${n}${S.mnew.has(t + k) ? ' <em>جديدة</em>' : ''}</dt><dd>${v === null ? '<small>لا علامة بعد</small>' : `<bdi dir="ltr"><b>${showMark(v)}</b>/20</bdi>`}</dd>${w ? `<dd class="mpp">${partOf(w) ? `<a class="btn sm" href="#/paper/${t}/${k}">${ic('file', 16)} نص الموضوع</a>` : ''}${partOf(w, 1) ? `<a class="btn sm" href="#/paper/${t}/${k}" data-sol>${ic('check', 16)} الحل المفصل والتنقيط</a>` : ''}</dd>` : ''}</div>`).join('')}</dl>` : '<p class="meta">لم يضع الأستاذ علامات هذا الفصل بعد. يصلك إشعار عند وضعها.</p>'}</section>`; }).join('')}
    <p class="meta">علاماتك لا يراها إلا أنت والأستاذ. إن وجدت خطأ فراجع الأستاذ في القسم.</p></main>${footer()}`;
   acts({ install: doInstall });
+  bind('.mpp a', 'click', (e) => { S.ptab = e.currentTarget.hasAttribute('data-sol') ? 'sol' : 'st'; });
 }
+// نص الفرض وحله: الصفحات تصل واحدة واحدة عند الاقتراب منها، فتفتح الورقة فورا
+async function viewPaper(t, k) {
+  const at = location.hash;
+  if (!paperOf(t, k)) {
+    root.innerHTML = `${top()}<main class="wrap"><div class="empty">جارٍ فتح الموضوع…</div></main>`;
+    try { await loadPapers(); } catch (e) { toast(arErr(e), 'err'); }
+    if (location.hash !== at) return;
+    if (!paperOf(t, k)) { root.querySelector('.empty').innerHTML = `${S.offline || navigator.onLine === false ? OFF_MSG : 'لم يعد هذا الموضوع مرفقًا.'}<br><a class="btn sm" href="#/marks">علاماتي</a>`; return; }
+  }
+  const p = paperOf(t, k), v = markOf(S.profile, t, k), A = partOf(p), B = partOf(p, 1), sol = (S.ptab === 'sol' && !!B) || !A, X = sol ? B : A, br = parseBareme(p.bareme);
+  const rich = X && X.tx ? renderRich(X.tx) : '', bk = rich && bookOf(rich);
+  root.innerHTML = `${top()}
+  <main class="wrap topic" style="--c:${tcol(t)}"><div class="vh"><a class="btn sm" href="#/marks">${ic('back', 16)} علاماتي</a><h1>${fieldName(k)}، ${TERMS[t]}</h1>${v === null ? '' : `<p class="pmark">علامتك <bdi dir="ltr"><b>${showMark(v)}</b>/20</bdi></p>`}</div>
+   ${br.length ? `<section class="mterm brm"><h2>التنقيط</h2><dl>${br.map(([n, x]) => `<div><dt>${esc(n)}</dt><dd>${x === null ? '' : `<b>${showMark(x)}</b> ن`}</dd></div>`).join('')}</dl></section>` : ''}
+   ${A && B ? `<div class="seg"><button class="${sol ? '' : 'on'}" aria-pressed="${!sol}" data-act="ptab" data-k="st">نص الموضوع</button><button class="${sol ? 'on' : ''}" aria-pressed="${sol}" data-act="ptab" data-k="sol">الحل المفصل</button></div>` : ''}
+   <article class="doc pdfview ${X.pg.length || bk ? 'bkdoc' : 'pp-' + paper()}" id="doc" style="--z:${S.zoom}">${X.pg.length ? leaves(X.pg, copyOf()) : X.tx ? paperHtml(rich, { title: fieldName(k) }) : ''}</article>
+   ${X.url ? `<p><a class="btn" target="_blank" rel="noopener" href="${esc(X.url)}">فتح الملف المرفق (PDF)</a></p>` : ''}
+   ${X.pg.length || bk ? `<div class="tools" role="toolbar" aria-label="أدوات القراءة"><button data-act="zout" aria-label="تصغير">${ic('minus', 22)}</button><b id="zl">${Math.round(S.zoom * 100)}%</b><button data-act="zin" aria-label="تكبير">${ic('plus', 22)}</button></div>` : ''}</main>${footer()}`;
+  const doc = root.querySelector('#doc');
+  let q = Promise.resolve(); // صفحة بعد صفحة: تصل الأولى أسرع على الإنترنت البطيء
+  if (X.pg.length) mountBook(doc, { b: p.id, load: (i) => (q = q.catch(() => {}).then(() => pageSrc(X.pg[i - 1].id))) }); else if (bk) mountBook(doc, bk); else lazyTypeset(doc);
+  acts({ install: doInstall, zin: () => bkZoom(0.2), zout: () => bkZoom(-0.2), ptab: (el) => { S.ptab = el.dataset.k; const y = scrollY; viewPaper(t, k); scrollTo(0, y); } });
+}
+const psrc = new Map();
+const pageSrc = (id) => { if (!psrc.has(id)) { const j = backend.paperPage(id).then((b) => URL.createObjectURL(new Blob([b]))); psrc.set(id, j); j.catch(() => psrc.delete(id)); } return psrc.get(id); };
 // رابط القسم: طلب يؤكده الأستاذ. لا يُظهر شيئا لمن ليس من تلاميذه
 function viewJoin(c) {
   const p = S.profile, sent = S.reqs.some((r) => r.type === CLS + c.cid && r.status === 'new'), inIt = p.cls === c.cid;
