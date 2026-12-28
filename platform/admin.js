@@ -1,8 +1,7 @@
-import { backend, COURSES, STREAMS, fitsStream, LEVELS, KINDS, TERMS, STATUS, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, REQ_LABEL, HW, ASK, isAskReq, UNIT_NAMES, announce } from './core.js?v=publish9';
+import { backend, COURSES, STREAMS, fitsStream, LEVELS, KINDS, TERMS, STATUS, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, REQ_LABEL, HW, ASK, isAskReq, UNIT_NAMES, announce } from './core.js?v=publish10';
 import { TEMPLATES, PHRASES, holes } from './templates.js';
 import { pushPane, resumePush } from './push-send.js';
-import { paneQism, joinReqs } from './qism.js';
-import { isClsReq } from './marks.js';
+import { isClsReq, isClsCourse, joinReqs } from './marks.js';
 import { curriculum, repStream, unitsIn, findUnit, place, scopeOf, SCOPE_NAMES, TERM_KEYS, termAt, weeksText, shelf, BOXES, BAC_BOXES, BAC_TERM, FUNC_BOXES, FUNC_TERM } from './curriculum.js';
 
 const root = document.getElementById('app');
@@ -87,7 +86,7 @@ function viewMain() {
   <main class="wrap"><div class="atabs">${tabs.map(([k, v]) => `<button class="${A.tab === k ? 'on' : ''}" data-act="tab" data-t="${k}">${v}${k === 'req' && pend ? `<b>${pend}</b>` : ''}${k === 'hw' && nsol ? `<b>${nsol}</b>` : ''}${k === 'qism' && ncls ? `<b>${ncls}</b>` : ''}${k === 'svc' && nreq ? `<b>${nreq}</b>` : ''}</button>`).join('')}</div>
   <div id="pane"></div></main>`;
   bind({ out: () => backend.signOut(), tab: (el) => { A.tab = el.dataset.t; viewMain(); } });
-  ({ req: paneReq, cur: paneCur, top: paneTop, hw: paneHw, subs: paneSubs, svc: paneSvc, acc: paneAcc, qism: (p) => paneQism(p, { users: A.users, reqs: A.reqs, pickBox, again: viewMain, reload: () => Promise.all([loadUsers(), loadReqs()]) }), ov: paneOv })[A.tab](root.querySelector('#pane'));
+  ({ req: paneReq, cur: paneCur, top: paneTop, hw: paneHw, subs: paneSubs, svc: paneSvc, acc: paneAcc, qism: async (p) => (await import('./qism.js')).paneQism(p, { users: A.users, reqs: A.reqs, topics: A.topics, pickBox, again: viewMain, reload: () => Promise.all([loadUsers(), loadReqs()]) }), ov: paneOv })[A.tab](root.querySelector('#pane'));
 }
 
 function subRow(u) {
@@ -259,19 +258,20 @@ function topicBox(t) {
 }
 // ما يقفله «أعد القفل»: الحصريات المفتوحة والدورات. تبقى الواجبات الخاصة، وتبقى المواضيع التي فُعّلت بطلب من التلميذ
 const relockIds = (u) => (u.vipTopics || []).filter((id) => A.topics.some((t) => t.id === id && !t.private && !t.hwOf && !t.ask));
-const relockable = () => A.users.filter((u) => u.status === 'approved' && (relockIds(u).length || (u.courses || []).length));
+const realC = (u) => (u.courses || []).filter((c) => !isClsCourse(c)); // رمز القسم ليس دورة
+const relockable = () => A.users.filter((u) => u.status === 'approved' && (relockIds(u).length || realC(u).length));
 function relockBox() {
   const us = relockable();
   pickBox({
     title: 'إعادة قفل المواضيع', warn: true, none: 'لا شيء مفتوح لتقفله.',
     help: 'انتبه: يُقفل كل ما هو مفتوح لمن تحددهم من الحصريات والدورات، ومنه ما اتفقت معهم عليه، فالمنصة لا تميّز بين ما فتحته أنت وما فُتح وحده. أزل التحديد عمن تريد إبقاء مواضيعه. لا تُقفل الواجبات الخاصة ولا ما فعّلته بطلب التلميذ، ولا يصلهم إشعار.',
-    rows: us.map((u) => ({ id: u.uid, name: u.name, sub: 'مفتوح له: ' + relockIds(u).length + ' من الحصريات، ' + (u.courses || []).length + ' من الدورات', on: true })),
+    rows: us.map((u) => ({ id: u.uid, name: u.name, sub: 'مفتوح له: ' + relockIds(u).length + ' من الحصريات، ' + realC(u).length + ' من الدورات', on: true })),
     label: (on) => (on.length ? 'أعد القفل على ' + on.length : 'لم تحدد أحدًا'),
     async ok(on) {
       const L = us.filter((u) => on.includes(u.uid));
       for (const u of L) {
         if (relockIds(u).length) await backend.shutVip(u.uid, relockIds(u));
-        for (const c of u.courses || []) await backend.setCourse(u.uid, c, false);
+        for (const c of realC(u)) await backend.setCourse(u.uid, c, false);
       }
       return L.length ? 'أُعيد القفل على ' + L.length + ' من تلاميذك. افتح لكل واحد ما تريده من زر «مواضيعه».' : 'لم يتغير شيء';
     }

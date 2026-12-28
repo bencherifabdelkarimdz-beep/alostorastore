@@ -14,6 +14,10 @@ export function bookHtml({ n }, who) {
     <div class="bkf"><span>${who ? `نسخة <bdi dir="ltr">${esc(who)}</bdi>` : 'Alostoramath'}</span><span>صفحة <bdi dir="ltr">${i + 1} / ${n}</bdi></span></div></section>`).join('');
 }
 
+// أوراق أقسام الثانوية: صفحات بمقاسها كما رفعها الأستاذ
+export const leaves = (pg, who) => pg.map((p, i) => `<section class="sheet bk" data-p="${i + 1}"><div class="bkp" style="aspect-ratio:${+p.w}/${+p.h}"><span class="bkw">الصفحة <bdi dir="ltr">${i + 1}</bdi></span></div>
+    <div class="bkf"><span>${who ? `نسخة <bdi dir="ltr">${esc(who)}</bdi>` : 'Alostoramath'}</span><span>صفحة <bdi dir="ltr">${i + 1} / ${pg.length}</bdi></span></div></section>`).join('');
+
 function open(bk) {
   if (cur.b === bk.b) return cur;
   cur.urls.forEach((p) => p.then((u) => URL.revokeObjectURL(u), () => {}));
@@ -42,7 +46,7 @@ export function mountBook(doc, bk) {
     const box = s.querySelector('.bkp'), p = +s.dataset.p;
     if (s.dataset.on) return; s.dataset.on = '1';
     try {
-      const im = new Image(); im.alt = `الصفحة ${p}`; im.draggable = false; im.src = await pageUrl(bk, p); await im.decode().catch(() => {});
+      const im = new Image(); im.alt = `الصفحة ${p}`; im.draggable = false; im.src = await (bk.load ? bk.load(p) : pageUrl(bk, p)); await im.decode().catch(() => {});
       box.replaceChildren(im);
     } catch (e) {
       delete s.dataset.on;

@@ -1,21 +1,22 @@
 // لوحة المشرف: أقسام الأستاذ بالثانوية، ووضع العلامات. العلامة والإشعار يُكتبان معا في عملية واحدة
-import { backend, STREAMS, LEVELS, TERMS, streamsForLevel, esc, toast, arErr } from './core.js?v=publish9';
+import { backend, STREAMS, LEVELS, TERMS, streamsForLevel, esc, toast, arErr } from './core.js?v=publish10';
 import { termAt, TERM_KEYS } from './curriculum.js';
-import { FIELDS, fieldName, markOf, showMark, parseMark, markText, CLS, isClsReq, joinHash } from './marks.js';
+import { FIELDS, PAPERS, fieldName, markOf, showMark, parseMark, markText, CLS, joinReqs, joinHash } from './marks.js';
 
-const Q = { list: null, cid: '', term: termAt(Date.now()), k: 'w1', draft: {}, form: false };
+const Q = { list: null, cid: '', term: termAt(Date.now()), k: 'w1', draft: {}, form: false, papers: {} };
 const key = (uid, term = Q.term, k = Q.k) => [uid, term, k].join('|');
 const byName = (a, b) => a.name.localeCompare(b.name, 'ar');
 window.addEventListener('beforeunload', (e) => { if (Object.keys(Q.draft).length) e.preventDefault(); });
 
 // X: { users, reqs, reload, again, pickBox } من admin.js
-export const joinReqs = (reqs) => (reqs || []).filter((r) => isClsReq(r) && r.status === 'new');
 export function paneQism(pane, X) {
   if (!Q.list) {
     pane.innerHTML = '<div class="empty">جارٍ التحميل…</div>';
     backend.listClasses().then((l) => { Q.list = l; if (pane.isConnected) paneQism(pane, X); }).catch((e) => { pane.innerHTML = `<div class="empty">${esc(arErr(e))}</div>`; });
     return;
   }
+  // إعادة الرسم وحدها لا تفقد ما يكتبه الأستاذ ولا مكانه
+  const again2 = () => { const a = document.activeElement, i = a && pane.contains(a) && a.id, y = scrollY; paneQism(pane, X); const n = i && pane.querySelector('#' + i); if (n) n.focus({ preventScroll: true }); scrollTo(0, y); };
   const again = () => paneQism(pane, X), L = Q.list, c = L.find((x) => x.cid === Q.cid) || L[0];
   Q.cid = c ? c.cid : '';
   const members = (x) => X.users.filter((u) => u.cls === x.cid && u.status === 'approved').sort(byName);
@@ -34,6 +35,7 @@ export function paneQism(pane, X) {
    <form class="qmarks" novalidate><h4>${fieldName(Q.k)}، ${TERMS[Q.term]}</h4><p class="help">اكتب العلامة من 20 واضغط Enter للانتقال إلى التالي. اترك الخانة فارغة لمن لا علامة له.</p>
      ${M.map((u, i) => `<div class="qrow"><label for="q${i}">${i + 1}. ${esc(u.name)}</label><input id="q${i}" data-u="${u.uid}" inputmode="decimal" autocomplete="off" enterkeyhint="${i < M.length - 1 ? 'next' : 'done'}" dir="ltr" maxlength="5" value="${esc(val(u, Q.term, Q.k))}"><span dir="ltr">/20</span></div>`).join('')}
      <div class="qsave"><button class="btn pri" disabled></button></div></form>
+   ${PAPERS.includes(Q.k) ? '<section class="qpaper" aria-live="polite"></section>' : ''}
    <details class="qall"><summary>كشف علامات القسم، ${TERMS[Q.term]}</summary><div class="qscroll"><table><thead><tr><th scope="col">التلميذ</th>${FIELDS.map((f) => `<th scope="col">${f[2]}</th>`).join('')}</tr></thead><tbody>${M.map((u) => `<tr><th scope="row">${esc(u.name)}</th>${FIELDS.map(([k]) => `<td>${showMark(markOf(u, Q.term, k)) || '–'}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`
     : `<div class="empty">لا تلاميذ في هذا القسم بعد. اضغط «اختر تلاميذ القسم» وأشّر أسماءهم، أو أرسل إليهم رابط القسم ثم أكّد طلباتهم هنا.</div>`}` : ''}`;
 
@@ -52,7 +54,7 @@ export function paneQism(pane, X) {
       tryDo(f.querySelector('button'), async () => { const x = await backend.saveClass({ name, level: el.level.value, stream: el.stream.value }, []); Q.list = null; Q.cid = x.cid; Q.form = false; toast('أُنشئ القسم. اختر تلاميذه الآن.', 'ok'); again(); });
     });
   }
-  const join = (u, x) => backend.setClass(u.uid, x, `أضافك الأستاذ إلى قسمه ${x.name} ✅ تجد علاماتك في «علاماتي».`);
+  const join = (u, x) => backend.setClass(u, x, `أضافك الأستاذ إلى قسمه ${x.name} ✅ تجد علاماتك في «علاماتي».`);
   const closeReqs = async (uid) => { for (const r of joinReqs(X.reqs).filter((x) => x.uid === uid)) await backend.setRequestStatus(r.id, 'done'); };
   on('yes', (id, b) => tryDo(b, async () => {
     const r = reqs.find((x) => x.id === id), x = L.find((y) => CLS + y.cid === r.type), u = X.users.find((y) => y.uid === r.uid);
@@ -82,11 +84,22 @@ export function paneQism(pane, X) {
       async ok(ids) {
         const [a, b] = diff(ids);
         for (const u of a) { await join(u, c); await closeReqs(u.uid); }
-        for (const u of b) await backend.setClass(u.uid, null);
+        for (const u of b) await backend.setClass(u, null);
         return a.length || b.length ? 'حُفظت قائمة القسم' : 'لم يتغير شيء';
       }
     });
   });
+
+  // نص الفرض وحله وتنقيطه، أسفل العلامات
+  const pb = pane.querySelector('.qpaper');
+  if (pb) {
+    const L2 = Q.papers[c.cid], p = (L2 || []).find((x) => x.term === Q.term && x.k === Q.k), reload = () => { Q.papers = {}; if (pane.isConnected) again(); };
+    if (!L2) backend.listPapers(c).then((l) => { Q.papers[c.cid] = l; if (pb.isConnected) again2(); }).catch((e) => { pb.textContent = arErr(e); });
+    const has = p && [(p.st || []).length || p.statement || p.statementUrl ? 'النص' : '', (p.so || []).length || p.solution || p.solutionUrl ? 'الحل المفصل' : '', p.bareme ? 'التنقيط' : ''].filter(Boolean);
+    pb.innerHTML = `<h4>نص ${fieldName(Q.k)} وحله المفصل وتنقيطه</h4>${!L2 ? '<p class="help">جارٍ التحميل…</p>' : `<p class="help">${p ? 'يراه تلاميذ القسم أسفل العلامة: ' + has.join('، ') + '.' : 'أرفقه ليجده كل تلميذ من القسم أسفل علامته.'}</p><div class="bar"><button class="btn sm grn" data-q="pap">${p ? 'عدّله' : 'أرفق النص والحل'}</button>${p ? '<button class="btn sm red" data-q="pdel">احذفه</button>' : ''}</div>`}`;
+    on('pap', (v, b) => tryDo(b, async () => { const { paperBox } = await import('./papers.js'); b.disabled = false; paperBox({ cls: c, classes: L, term: Q.term, k: Q.k, paper: p, topics: X.topics, membersOf: members, done: reload }); }));
+    on('pdel', (v, b) => { if (confirm('حذف النص والحل من عند تلاميذ القسم؟ العلامات تبقى.')) tryDo(b, async () => { await backend.deletePaper(p); reload(); }); });
+  }
 
   const mf = pane.querySelector('.qmarks'); if (!mf) return;
   const ins = [...mf.querySelectorAll('input')], save = mf.querySelector('.qsave button');
