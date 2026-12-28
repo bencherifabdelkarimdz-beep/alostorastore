@@ -2,6 +2,7 @@ import { backend, STREAMS, LEVELS, KINDS, TERMS, LINKS, REQ_TYPES, REQ_LABEL, HW
 import { curriculum, unitsIn, findUnit, place, scopeOf, SCOPE_NAMES, TERM_KEYS, weekAt, termAt, weeksText, shelf, BOXES, BAC_BOXES, BAC_TERM } from './curriculum.js';
 import { saveOffline, loadOffline, clearOffline } from './offline.js';
 import { bookOf, bookHtml, mountBook, pageJpeg } from './book.js';
+import { KUTUB, KGROUPS, FOR, forStream, topicOf, orderText, ordered } from './kutub.js';
 import { pushCard, pushSwitch, wirePush, refreshPush, leavePush } from './push.js';
 import { doInstall, installCard, canPrompt, inAppBar, installHtml, wireInstall, checkHtml, runCheck, adoptDevice, leaveInstall } from './install.js';
 
@@ -277,6 +278,7 @@ async function render() {
   if (h === '#/mine') return viewMine();
   const um = h.match(/^#\/unit\/(\w+)\/(\w+)$/);
   if (um) return viewUnit(um[1], um[2]);
+  if (h === '#/kutub' && isBac()) return viewKutub();
   if (h === '#/services') return viewServices();
   if (h === '#/subscribe') return PLAY ? viewMe() : viewSubscribe();
   if (h === '#/homework') return viewHomework();
@@ -664,6 +666,7 @@ function viewDash() {
      ${tile('#/homework', 'hw', '#1f6feb', 'واجباتي', todo ? count(todo, ['واجب ينتظرك', 'واجبان ينتظرانك', 'واجبات تنتظرك', 'واجبًا ينتظرك']) : '')}
      ${tile(fresh ? '#/topic/' + encodeURIComponent(fresh.id) : '#/all', 'news', '#e91e63', 'جديد الأسطورة', fresh ? fmtDate(pubAt(fresh)) : '')}
      ${tile('#/services', 'zoom', '#0aa7b8', 'حصة على زوم')}</nav>
+   ${isBac() ? kutubBox() : ''}
    ${hwBanner()}
    ${block('مواضيعك المفتوحة لك', mineL.slice(0, 3), own > 3 ? `<a class="row more" href="#/mine"><span><b>كل مواضيعك المفتوحة: ${own}</b></span>${ic('fwd', 20)}</a>` : '')}
    ${block('جديد هذا الأسبوع', news)}
@@ -689,6 +692,7 @@ function viewMe() {
    ${subBanner(p)}
    <div class="rows">
     ${row('#/homework', 'inbox', 'واجباتي المنزلية', todo ? count(todo, ['واجب ينتظر حلك', 'واجبان ينتظران حلك', 'واجبات تنتظر حلك', 'واجبًا ينتظر حلك']) : 'لا واجب ينتظر حلك')}
+    ${isBac() ? row('#/kutub', 'book', KTITLE, 'كتب تلاميذ البكالوريا') : ''}
     ${row('#/services', 'chat', 'خدمات الأستاذ', 'فتح الدورات، حصة زوم، الكتب، خطة عمل')}
    </div>
    ${pushSwitch()}${disciplineBlock()}
@@ -818,6 +822,38 @@ function viewAll() {
   q.addEventListener('input', () => { S.q = q.value; draw(); });
   root.querySelectorAll('.kinds button').forEach((b) => b.addEventListener('click', () => { S.kind = b.dataset.k; root.querySelectorAll('.kinds button').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); draw(); }));
   acts({ logout: doLogout, install: doInstall });
+}
+
+/* ---------- كتب الأستاذ ومؤلفاته: لتلاميذ البكالوريا ---------- */
+const KTITLE = 'كتب الأستاذ ومؤلفاته';
+const isBac = () => S.profile.level === '3as';
+const kcover = (w) => (w.art ? `<span class="kcov kart"><img src="logo-h.png" alt="" loading="lazy"><b>${w.n}</b></span>` : `<img class="kcov" src="covers/${w.k}.webp" width="400" height="566" alt="" loading="lazy">`);
+function kutubBox() {
+  const L = KUTUB.filter((w) => !w.art && forStream(w, S.profile.stream));
+  return `<a class="kbox" href="#/kutub"><span class="kfan" aria-hidden="true">${L.slice(0, 3).map(kcover).join('')}</span><span class="ktx"><b>${KTITLE}</b><small>كتب خاصة بتلاميذ البكالوريا</small></span>${ic('fwd', 24)}</a>`;
+}
+function viewKutub() {
+  if (!S.topics) return viewDash();
+  const done = getDone(), st = S.profile.stream;
+  const act = (w) => {
+    const t = topicOf(w, S.topics), [c, x] = t ? state(t, done) : [];
+    if (t && (!t.locked || t.ask)) return `<em class="stt ${c}">${x}</em><a class="btn sm ${t.locked ? '' : 'pri'}" href="#/topic/${encodeURIComponent(t.id)}">${t.locked ? 'صفحة الكتاب' : 'اقرأ الكتاب'}</a>`;
+    // الطلب من هنا يحمل اسم الكتاب، فيعرف الأستاذ ما يفتحه
+    return ordered(w, S.reqs) ? '<em class="stt wt">طلبك عند الأستاذ</em>' : `${t ? '<em class="stt lk">مقفل</em>' : ''}<button class="btn sm pri" data-act="korder" data-k="${w.k}">${t ? 'اطلب فتحه' : 'اطلبه من الأستاذ'}</button>`;
+  };
+  const item = (w, own) => `<article class="kb">${kcover(w)}<div><h3>${w.n}</h3><p>${w.d}.</p><p class="kmeta">${[FOR[w.s] + (w.also ? ' وتسيير واقتصاد' : ''), w.c ? count(w.c, ['صفحة واحدة', 'صفحتان', 'صفحات', 'صفحة']) : ''].filter(Boolean).join('، ')}</p>${own ? `<p class="kact">${act(w)}</p>` : ''}</div></article>`;
+  const other = KUTUB.filter((w) => !forStream(w, st));
+  root.innerHTML = `${top()}
+  <main class="wrap kutub"><div class="vh band"><a class="btn sm" href="#/">${ic('back', 16)} الرئيسية</a><h1>${KTITLE}</h1><p>كتب خاصة بتلاميذ البكالوريا، من تأليف الأستاذ بن شريف عبد الكريم.</p></div>
+   ${Object.entries(KGROUPS).map(([g, h]) => [h, KUTUB.filter((w) => w.g === g && forStream(w, st))]).filter((x) => x[1].length).map(([h, L]) => `<section><h2>${h}</h2><div class="kbs">${L.map((w) => item(w, 1)).join('')}</div></section>`).join('')}
+   ${other.length ? `<details class="fd"><summary><b>كتب لشعب أخرى</b><small>${other.length}</small></summary><div class="kbs">${other.map((w) => item(w)).join('')}</div></details>` : ''}
+  </main>${footer()}`;
+  acts({ logout: doLogout, install: doInstall, korder: async (el) => {
+    const w = KUTUB.find((x) => x.k === el.dataset.k); if (!w || el.disabled) return; el.disabled = true;
+    const r = { uid: S.user.uid, name: S.profile.name, email: S.user.email, phone: S.profile.phone || '', type: 'books', message: orderText(w) };
+    try { await sendReq(r); S.reqs = [{ ...r, id: 'l' + Date.now(), status: 'new', createdAt: Date.now() }, ...S.reqs]; toast('وصل طلبك إلى الأستاذ.', 'ok'); viewKutub(); }
+    catch (e) { toast(arErr(e), 'err'); el.disabled = false; }
+  } });
 }
 
 /* ---------- خانة إشعارات التلميذ: ما الذي تم قبوله/فتحه ---------- */
