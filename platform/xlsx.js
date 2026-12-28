@@ -46,7 +46,13 @@ export function groupOf(title) {
   const stream = level === '1as' ? (has('اداب') ? 'lt1' : 'st1') : has('تقني') ? 'tech' : has('تسيير') ? 'gestion' : has('لغات') || has('اداب') ? 'lettres' : has('رياضيات') ? 'maths' : 'sciences';
   return { level, stream, name: sp(`${level[0]} ${has('لغات') ? 'ل أ' : SHORT[stream]} ${n}`) };
 }
-const COLS = { tq: /^(التقييم|التقويم) المستمر/, mf: /الفروض/, ex: /^الاختبار/ };
+const COLS = { tq: /^(التقييم|التقويم) المستمر/, mf: /الفروض/, ex: /^الاختبار/ }, BORN = /^تاريخ (ال)?(ميلاد|ازدياد)/;
+// التاريخ نصا أو رقما من إكسال، بصيغة 2010-03-10
+export function dateOf(v) {
+  if (typeof v === 'number') return v > 20000 && v < 60000 ? new Date(Math.round((v - 25569) * 864e5)).toISOString().slice(0, 10) : '';
+  const t = String(v || ''), a = /(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/.exec(t), b = !a && /(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/.exec(t), p = (x) => String(x).padStart(2, '0');
+  return a ? `${a[1]}-${p(a[2])}-${p(a[3])}` : b ? `${b[3]}-${p(b[2])}-${p(b[1])}` : '';
+}
 export async function readBook(buf) {
   const files = unzip(new Uint8Array(buf)), txt = async (n) => { const f = files.find((x) => x.name === n); return f ? new TextDecoder().decode(f.how ? await pipe(f.data, DecompressionStream) : f.data) : ''; };
   const wb = await txt('xl/workbook.xml'), rel = await txt('xl/_rels/workbook.xml.rels'), sst = [...(await txt('xl/sharedStrings.xml')).matchAll(/<si>([\s\S]*?)<\/si>|<si\/>/g)].map((m) => texts(m[1] || ''));
@@ -61,13 +67,26 @@ export async function readBook(buf) {
     }
     const L = [...rows].sort((a, b) => a[0] - b[0]), find = (o, re) => Object.keys(o).find((c) => typeof o[c] === 'string' && re.test(sp(o[c])));
     const head = L.find(([, o]) => find(o, /^اللقب/) && find(o, /^الاسم/)); if (!head) continue;
-    const ttl = sp((L.map(([, o]) => Object.values(o).find((x) => /الفوج التربوي/.test(x))).find(Boolean)) || ''), a = find(head[1], /^اللقب/), b = find(head[1], /^الاسم/), cols = Object.fromEntries(Object.entries(COLS).map(([k, re]) => [k, find(head[1], re)]));
+    const ttl = sp((L.map(([, o]) => Object.values(o).find((x) => /الفوج التربوي/.test(x))).find(Boolean)) || ''), a = find(head[1], /^اللقب/), b = find(head[1], /^الاسم/), bd = find(head[1], BORN), cols = Object.fromEntries(Object.entries(COLS).map(([k, re]) => [k, find(head[1], re)]));
     const tm = /الفصل (الأول|الثاني|الثالث)/.exec(ttl);
     sheets.push({ id: attr(t, 'name'), path, xml, cols, group: groupOf(ttl), term: tm ? { 'الأول': 't1', 'الثاني': 't2', 'الثالث': 't3' }[tm[1]] : '',
-      rows: L.filter(([r, o]) => r > head[0] && (o[a] || o[b])).map(([r, o]) => ({ r, name: sp(`${o[a] || ''} ${o[b] || ''}`), m: Object.fromEntries(Object.entries(cols).filter(([, c]) => c && typeof o[c] === 'number' && o[c] >= 0 && o[c] <= MAX).map(([k, c]) => [k, o[c]])) })) });
+      rows: L.filter(([r, o]) => r > head[0] && (o[a] || o[b])).map(([r, o]) => ({ r, name: sp(`${o[a] || ''} ${o[b] || ''}`), d: bd ? dateOf(o[bd]) : '', m: Object.fromEntries(Object.entries(cols).filter(([, c]) => c && typeof o[c] === 'number' && o[c] >= 0 && o[c] <= MAX).map(([k, c]) => [k, o[c]])) })) });
   }
   if (!sheets.length) throw new Error('لا توجد قائمة تلاميذ في هذا الملف. اختر ملف حجز النقاط كما نزّلته من موقع الوزارة.');
   return { files, sheets };
+}
+// قوائم مضغوطة في رابط: [[معرف الورقة, الفصل, المستوى, الشعبة, الاسم, [[اسم التلميذ, ميلاده, التقييم, معدل الفروض, الاختبار]]]]
+const PK = ['tq', 'mf', 'ex'];
+export async function packLists(sheets) {
+  const j = sheets.map((s) => [s.id, s.term, s.group.level, s.group.stream, s.group.name, s.rows.map((r) => [r.name, r.d.replace(/-/g, ''), ...PK.map((k) => r.m[k] ?? '')])]);
+  return btoa(String.fromCharCode(...await pipe(new TextEncoder().encode(JSON.stringify(j)), CompressionStream))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+export async function unpackLists(t) {
+  try {
+    const j = JSON.parse(new TextDecoder().decode(await pipe(Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)), DecompressionStream)));
+    return j.map(([id, term, level, stream, name, rows]) => ({ id: sp(id).slice(0, 40), term: /^t[123]$/.test(term) ? term : '', group: { level: /^[123]as$/.test(level) ? level : '3as', stream: SHORT[stream] ? stream : 'sciences', name: sp(name).slice(0, 40) },
+      rows: rows.slice(0, 80).map(([n, d, ...v]) => ({ name: sp(n).slice(0, 80), d: dateOf(String(d).replace(/^(\d{4})(\d\d)(\d\d)$/, '$1-$2-$3')), m: Object.fromEntries(PK.map((k, i) => [k, v[i]]).filter(([, x]) => typeof x === 'number' && x >= 0 && x <= MAX)) })) }));
+  } catch (e) { throw new Error('الرابط ناقص. افتحه كاملا كما وصلك، أو أدخل الأقسام من الملف.'); }
 }
 const num = (c) => [...c].reduce((n, x) => n * 26 + x.charCodeAt(0) - 64, 0);
 export function setCell(xml, col, r, v) {

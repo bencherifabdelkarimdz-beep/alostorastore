@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { groupOf, nameKey, matchName, setCell } from '../platform/xlsx.js';
-import { testsMean } from '../platform/marks.js';
+import { groupOf, nameKey, matchName, setCell, dateOf, packLists, unpackLists } from '../platform/xlsx.js';
+import { testsMean, packDob, unpackDob, isDob, showDob } from '../platform/marks.js';
 
 test('القسم من عنوان الورقة', () => {
   const t = (g) => `وثيقة حجز النقاط  الخاصة بـ:الفصل الأول السنة الدراسية : 2026-2027  الفوج التربوي : ${g} مادة : الرياضيات`;
@@ -26,4 +26,14 @@ test('ملء الخانة', () => {
 test('معدل الفروض', () => {
   assert.equal(testsMean({ marks: { t2: { f1: 10, f2: 13.25, mf: 3 } } }, 't2'), 11.63); assert.equal(testsMean({ marks: { t2: { f1: 0 } } }, 't2'), 0);
   assert.equal(testsMean({ marks: { t1: { mf: 7 } } }, 't1'), 7); assert.equal(testsMean({}, 't1'), null);
+});
+test('تاريخ الميلاد', () => {
+  for (const v of ['2010-03-05', '5/3/2010', '05.03.2010', 40242]) assert.equal(dateOf(v), '2010-03-05', v);
+  assert.equal(dateOf(''), ''); assert.equal(dateOf(14), '');
+  const p = packDob('2010-03-05', 'mabc12', '0550'); assert.deepEqual(unpackDob({ phone: p }), { phone: '0550', dob: '2010-03-05', jc: 'mabc12' });
+  assert.equal(packDob('', 'x', '0550'), '0550'); assert.deepEqual(unpackDob({ phone: '0550' }), { phone: '0550' }); assert.equal(isDob('2010-13-01'), false); assert.equal(showDob('2010-03-05'), '05/03/2010');
+});
+test('قوائم في رابط', async () => {
+  const S = [{ id: '1', term: 't1', group: { level: '2as', stream: 'sciences', name: '2 ع ت 1' }, rows: [{ name: 'مثال سارة', d: '2010-03-05', m: { tq: 14, mf: 7.5, ex: 0 } }, { name: 'مثال ليلى', d: '', m: {} }] }];
+  const t = await packLists(S); assert.match(t, /^[\w-]+$/); assert.deepEqual(await unpackLists(t), S); await assert.rejects(unpackLists(t.slice(0, 20)));
 });

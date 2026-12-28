@@ -1,6 +1,7 @@
 import { backend, STREAMS, LEVELS, KINDS, TERMS, LINKS, REQ_TYPES, REQ_LABEL, HW, isHwReq, ASK, COURSES, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, TRIAL_DAYS, UNIT_NAMES } from './core.js';
 import { curriculum, unitsIn, findUnit, place, scopeOf, SCOPE_NAMES, TERM_KEYS, weekAt, termAt, weeksText, shelf, BOXES, BAC_BOXES, BAC_TERM, FUNC_BOXES, FUNC_TERM } from './curriculum.js';
-import { FIELDS, PAPERS as WITH_PAPER, fieldName, markOf, showMark, parseBareme, CLS, parseJoin } from './marks.js';
+import { FIELDS, PAPERS as WITH_PAPER, fieldName, markOf, showMark, isDob, packDob, parseBareme, CLS, parseJoin } from './marks.js';
+import { packDev, thisDevice } from './device.js';
 import { saveOffline, loadOffline, clearOffline } from './offline.js';
 import { bookOf, bookHtml, mountBook, pageJpeg, leaves } from './book.js';
 import { KUTUB, KGROUPS, FOR, forStream, topicOf, orderText, ordered } from './kutub.js';
@@ -344,14 +345,14 @@ function viewAuth() {
      ${demo ? `<div class="note">وضع تجريبي. جرّب بحساب جاهز:<br><button class="btn sm" data-act="fill" data-e="tilmidh@demo.dz">تلميذ مقبول</button><button class="btn sm" data-act="fill" data-e="jadid@demo.dz">تلميذ قيد المراجعة</button><button class="btn sm" data-act="reset">إعادة التجربة</button><br><small>كلمة السر لكل الحسابات: demo123</small></div>` : ''}
      <div class="tabs"><button class="${up ? '' : 'on'}" data-act="tab" data-t="in">دخول</button><button class="${up ? 'on' : ''}" data-act="tab" data-t="up">تسجيل جديد</button></div>
      <form id="f" autocomplete="on" novalidate>
-       ${up ? `<label for="f-n">الاسم واللقب</label><input id="f-n" name="name" required autocomplete="name">${joinSaved() ? '<small class="help">اكتبهما بالعربية كما في قائمة قسمك في الثانوية.</small>' : ''}` : ''}
+       ${up ? `<label for="f-n">الاسم واللقب</label><input id="f-n" name="name" required autocomplete="name">${joinSaved() ? '<small class="help">اكتبهما بالعربية كما في قائمة قسمك في الثانوية.</small>' + dobField() : ''}` : ''}
        <label for="f-e">البريد الإلكتروني ${up ? '<small style="opacity:.7;font-weight:400">(للدخول لاحقًا)</small>' : ''}</label><input id="f-e" name="email" type="email" required dir="ltr" autocomplete="email" style="text-align:right">
        <label for="f-p">كلمة السر</label><input id="f-p" name="password" type="password" required minlength="6" dir="ltr" autocomplete="${up ? 'new-password' : 'current-password'}" style="text-align:right">
        ${up ? `<div class="row2"><div><label>المستوى</label><select name="level" id="lvl">${levelOpts(lvl)}</select></div>
        <div><label>الشعبة</label><select name="stream" id="str">${streamsForLevel(lvl).map((k) => `<option value="${k}">${STREAMS[k]}</option>`).join('')}</select></div></div>` : ''}
        ${S.err ? `<div class="err">${esc(S.err)}</div>` : ''}
        <button class="btn pri" ${S.busy ? 'disabled' : ''}>${up ? 'أنشئ حسابي' : 'ادخل'}</button>
-       ${up ? '<p class="help">بإنشاء الحساب توافق على <a href="privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>. إن كان عمرك أقل من 13 سنة فاطلب من وليّك أن يسجّلك.</p>' : ''}
+       ${up ? '<p class="help">يُسجَّل نوع جهازك مع حسابك، ويراه الأستاذ لمنع التسجيل بأسماء الآخرين.</p><p class="help">بإنشاء الحساب توافق على <a href="privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>. إن كان عمرك أقل من 13 سنة فاطلب من وليّك أن يسجّلك.</p>' : ''}
      </form>
    </section>
   </main>${footer()}`;
@@ -370,9 +371,10 @@ function viewAuth() {
     const f = Object.fromEntries(new FormData(e.target));
     S.err = '';
     if (up && !f.name.trim()) { S.err = 'اكتب اسمك واللقب.'; return viewAuth(); }
+    if (up && 'dob' in f && !isDob(f.dob)) { S.err = 'اكتب تاريخ ميلادك.'; const v = f.name, m = f.email; viewAuth(); root.querySelector('#f-n').value = v; root.querySelector('#f-e').value = m; return; }
     S.busy = true; e.target.querySelector('button.pri').disabled = true;
     try {
-      if (up) await backend.signUp({ email: f.email.trim(), password: f.password, name: f.name.trim(), phone: (f.phone || '').trim(), stream: f.stream, level: f.level });
+      if (up) await backend.signUp({ email: f.email.trim(), password: f.password, name: f.name.trim(), phone: packDev(await thisDevice(deviceId()), packDob(f.dob, joinCid(), (f.phone || '').trim())), stream: f.stream, level: f.level });
       else await backend.signIn(f.email.trim(), f.password);
     } catch (er) { S.err = arErr(er); S.busy = false; viewAuth(); return; }
     S.busy = false;
@@ -394,8 +396,11 @@ function viewWelcome() {
   <main class="wrap"><section class="welcome"><img class="logo-badge" src="logo-h.png" alt="الأستاذ بن شريف عبد الكريم">
    <p class="w1">تهانينا</p><h1>${esc(S.profile.name)}</h1><p class="w2">مرحبًا بك مع أشبال الأسطورة</p>
    <div class="w3"><b>طلبك وصل، وهو الآن عند الأستاذ</b><span>عندما يقبله تفتح لك دروس وتمارين ${esc(STREAMS[S.profile.stream] || 'شعبتك')}، ${LEVELS[S.profile.level] || ''}. تُفتح المنصة هنا وحدها عند قبوله.</span></div>
+   ${joinSaved() && !S.profile.dob ? `<form class="panel jdob">${dobField()}<button class="btn">أرسل تاريخ الميلاد</button></form>` : ''}
    ${pushCard()}
    <button class="btn pri" data-act="refresh">تحقّق من القبول</button></section></main>${footer()}`;
+  const jf = root.querySelector('.jdob');
+  if (jf) jf.addEventListener('submit', async (e) => { e.preventDefault(); const v = jf.elements.dob.value, b = jf.querySelector('button'); if (!isDob(v)) return toast('اكتب تاريخ ميلادك', 'err'); b.disabled = true; try { await backend.setDob({ dev: await thisDevice(deviceId()), ...S.profile, uid: S.user.uid }, v, joinCid()); S.profile.dob = v; jf.remove(); toast('وصل إلى الأستاذ', 'ok'); } catch (x) { toast(arErr(x), 'err'); b.disabled = false; } });
   acts({ logout: doLogout, refresh: window.__on });
   wirePush(root, S.user.uid, render);
   waitAccept();
@@ -423,7 +428,7 @@ function viewComplete() {
   root.querySelector('#f').addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.target));
-    try { await backend.createProfile(S.user.uid, S.user.email, { name: f.name.trim(), stream: f.stream, level: f.level }); S.profile = await backend.getProfile(S.user.uid); render(); }
+    try { await backend.createProfile(S.user.uid, S.user.email, { name: f.name.trim(), phone: packDev(await thisDevice(deviceId()), ''), stream: f.stream, level: f.level }); S.profile = await backend.getProfile(S.user.uid); render(); }
     catch (er) { toast(arErr(er), 'err'); }
   });
 }
@@ -879,6 +884,8 @@ function notesBox() {
 // رابط القسم يُحفظ على الجهاز: قد يفتحه من لم يُقبل بعد، فيجده في الرئيسية بعد قبوله
 const JK = 'alo-join';
 const joinSaved = () => { try { return localStorage.getItem(JK) || ''; } catch (e) { return ''; } };
+const joinCid = () => (parseJoin(joinSaved()) || {}).cid || '';
+const dobField = () => '<label for="f-d">تاريخ الميلاد</label><input id="f-d" name="dob" type="date" required min="1990-01-01" max="2016-12-31" autocomplete="bday"><small class="help">يطابقه الأستاذ مع قائمة القسم، ولا يراه غيره. يُحذف من حسابك بعد التأكيد.</small>';
 const joinKeep = (h) => { try { if (h) localStorage.setItem(JK, h); else localStorage.removeItem(JK); } catch (e) { /* لهذه الزيارة فقط */ } };
 const newMarks = () => S.notes.filter((n) => isMark(n) && !n.read);
 // إعلان في الرئيسية يبقى حتى يفتح التلميذ علاماته
@@ -944,11 +951,12 @@ function viewJoin(c) {
   root.innerHTML = `${top()}
   <main class="wrap"><div class="panel" style="max-width:520px;margin:24px auto;text-align:center"><h1 style="margin-top:0;font-size:1.5em">قسم ${esc(c.name)}</h1>
    ${inIt ? '<p>أنت مسجل في هذا القسم.</p><a class="btn pri" href="#/marks">افتح علاماتي</a>' : sent ? '<p>طلبك عند الأستاذ. يصلك إشعار عندما يؤكده.</p><a class="btn" href="#/">الرئيسية</a>'
-    : `<p>هذا الرابط لتلاميذ الأستاذ بن شريف عبد الكريم في الثانوية. أرسل طلبك باسم <b>${esc(p.name)}</b>، وبعد أن يؤكده الأستاذ تظهر لك علاماتك.</p><button class="btn pri" data-act="join" ${p.preview ? 'disabled' : ''}>أنا من هذا القسم</button>`}</div></main>${footer()}`;
+    : `<p>هذا الرابط لتلاميذ الأستاذ بن شريف عبد الكريم في الثانوية. أرسل طلبك باسم <b>${esc(p.name)}</b>، وبعد أن يؤكده الأستاذ تظهر لك علاماتك.</p>${p.dob || p.preview ? '' : `<div class="jdob">${dobField()}</div>`}<button class="btn pri" data-act="join" ${p.preview ? 'disabled' : ''}>أنا من هذا القسم</button>`}</div></main>${footer()}`;
   acts({ install: doInstall, join: async (el) => {
+    const di = root.querySelector('#f-d'); if (di && !isDob(di.value)) { toast('اكتب تاريخ ميلادك', 'err'); return di.focus(); }
     el.disabled = true;
     const r = { uid: S.user.uid, name: p.name, email: S.user.email, phone: p.phone || '', type: CLS + c.cid, message: 'أنا من تلاميذ قسم ' + c.name };
-    try { await sendReq(r); S.reqs = [{ ...r, id: 'l' + Date.now(), status: 'new', createdAt: Date.now() }, ...S.reqs]; joinKeep(''); viewJoin(c); } catch (e) { toast(arErr(e), 'err'); el.disabled = false; }
+    try { if (di || !p.dev) { const dev = p.dev || await thisDevice(deviceId()), dob = di ? di.value : p.dob; await backend.setDob({ ...p, dev, uid: S.user.uid }, dob, c.cid); p.dob = dob; p.dev = dev; } await sendReq(r); S.reqs = [{ ...r, id: 'l' + Date.now(), status: 'new', createdAt: Date.now() }, ...S.reqs]; joinKeep(''); viewJoin(c); } catch (e) { toast(arErr(e), 'err'); el.disabled = false; }
   } });
 }
 

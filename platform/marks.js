@@ -29,6 +29,15 @@ export function markText(term, added, changed) {
   const say = (ks, one, many) => (ks.length ? (ks.length === 1 ? one + ' في ' : many + ' في: ') + names(ks) : '');
   return '📊 ' + [say(added, 'تم وضع علامتك', 'تم وضع علاماتك'), say(changed, 'عُدّلت علامتك', 'عُدّلت علاماتك')].filter(Boolean).join('، و') + ` (${term})`;
 }
+// تاريخ الميلاد يكتبه من يفتح رابط القسم، ليطابقه الأستاذ مع قائمته، ثم يُمحى من حسابه عند التأكيد.
+// قواعد Firestore المنشورة لا تسمح للتلميذ إلا بحقول محددة، فيُحفظ مؤقتا في أول حقل phone: «dob:2010-03-10:معرّف القسم|الهاتف»
+export const isDob = (d) => /^(19[89]\d|20[01]\d)-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(d || '');
+export const packDob = (dob, cid, phone) => (isDob(dob) ? `dob:${dob}:${cid || ''}|${phone || ''}` : phone || '');
+export function unpackDob(p) {
+  const m = p && /^dob:(\d{4}-\d\d-\d\d):([a-z0-9]*)\|(.*)$/s.exec(p.phone || '');
+  return m ? { ...p, phone: m[3], dob: isDob(m[1]) ? m[1] : '', jc: m[2] } : p;
+}
+export const showDob = (d) => String(d || '').split('-').reverse().join('/');
 // الانضمام: رابط القسم يحمل معرّفه واسمه. الرابط لا يفتح شيئا، بل يرسل طلبا يؤكده الأستاذ
 export const CLS = 'cls:';
 export const isClsReq = (r) => String(r.type || '').startsWith(CLS);

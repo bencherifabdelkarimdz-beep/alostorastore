@@ -1,6 +1,7 @@
 // الطبقة المشتركة بين صفحة التلميذ وصفحة المشرف: الثوابت، عرض النصوص والرياضيات، وخلفية البيانات.
 import { CONFIG } from './firebase-config.js';
-import { CLS, clsCourse, isClsCourse } from './marks.js';
+import { CLS, clsCourse, isClsCourse, packDob, unpackDob } from './marks.js';
+import { packDev, unpackDev } from './device.js';
 export { UNIT_NAMES, UNIT_ORDER } from './curriculum.js';
 
 export const DEMO = !CONFIG || !CONFIG.apiKey;
@@ -184,7 +185,7 @@ async function firebaseBackend() {
   const auth = A.getAuth(app);
   const db = S.getFirestore(app);
   const ms = (v) => (v && v.toMillis ? v.toMillis() : v || 0);
-  const prof = (d) => (d.exists() ? { uid: d.id, ...d.data(), createdAt: ms(d.data().createdAt), trialStart: ms(d.data().trialStart), subUntil: ms(d.data().subUntil) } : null);
+  const prof = (d) => (d.exists() ? unpackDob(unpackDev({ uid: d.id, ...d.data(), createdAt: ms(d.data().createdAt), trialStart: ms(d.data().trialStart), subUntil: ms(d.data().subUntil) })) : null);
   const topic = (d) => ({ id: d.id, ...d.data(), createdAt: ms(d.data().createdAt), updatedAt: ms(d.data().updatedAt) });
   const sortT = (a) => a.sort((x, y) => ((y.stampAt || y.createdAt || 0) - (x.stampAt || x.createdAt || 0)) || ((y.order || 0) - (x.order || 0)));
   // فهرس خفيف (عنوان فقط) للمواضيع الحصرية ليرى التلميذ أنّها موجودة ومقفلة دون محتواها
@@ -232,6 +233,9 @@ async function firebaseBackend() {
       const s = await S.getDocs(S.collection(db, 'users'));
       return s.docs.map(prof).sort((a, b) => b.createdAt - a.createdAt);
     },
+    setDob: (u, dob, cid) => S.updateDoc(S.doc(db, 'users', u.uid), { phone: packDev(u.sdev ? null : u.dev, packDob(dob, cid, u.phone)) }),
+    // بعد التأكيد: يُمحى تاريخ الميلاد، ويُثبَّت جهاز التسجيل في حقل لا يكتبه إلا المشرف
+    settle: (u) => S.updateDoc(S.doc(db, 'users', u.uid), { phone: u.phone || '', ...(u.dev ? { sdev: u.dev } : {}) }),
     setStatus: (uid, status) => S.updateDoc(S.doc(db, 'users', uid), { status }),
     async listTopicsForStudent(p) {
       const col = S.collection(db, 'topics');
@@ -544,7 +548,7 @@ function demoBackend() {
   const jget = (k) => JSON.parse(localStorage.getItem(k) || '[]'), jset = (k, v) => localStorage.setItem(k, JSON.stringify(v));
   const watch = (get, cb) => { let last = ''; const f = () => { const v = JSON.stringify(get()); if (v !== last) { last = v; cb(JSON.parse(v)); } }; setTimeout(f, 50); const t = setInterval(f, 700); return () => clearInterval(t); };
   const wait = () => new Promise((r) => setTimeout(r, 120));
-  const prof = (uid) => (data.users[uid] ? { uid, email: data.users[uid].email, ...data.users[uid].profile } : null);
+  const prof = (uid) => (data.users[uid] ? unpackDob(unpackDev({ uid, email: data.users[uid].email, ...data.users[uid].profile })) : null);
   const sortT = (a) => a.sort((x, y) => ((y.stampAt || y.createdAt || 0) - (x.stampAt || x.createdAt || 0)) || ((y.order || 0) - (x.order || 0)));
   return {
     mode: 'demo',
@@ -576,6 +580,8 @@ function demoBackend() {
     async getProfile(uid) { await wait(); return prof(uid); },
     async isAdmin(uid) { return !!(data.users[uid] && data.users[uid].admin); },
     async listUsers() { await wait(); return Object.keys(data.users).filter((u) => !data.users[u].admin).map(prof).sort((a, b) => b.createdAt - a.createdAt); },
+    async setDob(u, dob, cid) { data.users[u.uid].profile.phone = packDev(u.sdev ? null : u.dev, packDob(dob, cid, u.phone)); save(); },
+    async settle(u) { Object.assign(data.users[u.uid].profile, { phone: u.phone || '' }, u.dev ? { sdev: u.dev } : {}); save(); },
     async setStatus(uid, status) { data.users[uid].profile.status = status; save(); },
     async listTopicsForStudent(p) {
       await wait();
