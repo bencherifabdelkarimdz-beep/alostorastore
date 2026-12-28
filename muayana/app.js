@@ -1,6 +1,6 @@
 import { backend, STREAMS, LEVELS, KINDS, TERMS, LINKS, REQ_TYPES, REQ_LABEL, HW, isHwReq, ASK, COURSES, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, TRIAL_DAYS, UNIT_NAMES } from './core.js';
 import { curriculum, unitsIn, findUnit, place, scopeOf, SCOPE_NAMES, TERM_KEYS, weekAt, termAt, weeksText, shelf, BOXES, BAC_BOXES, BAC_TERM, fixedBoxes, unitOf } from './curriculum.js';
-import { buildPlan, replan, isoDay, dayIso, dayText, WEEK, WORKS, WORK_LEVELS, PAY } from './study.js';
+import { buildPlan, replan, isoDay, dayIso, dayText, WEEK, WORKS, WORK_LEVELS, PAY, LESSON, lessonTotal } from './study.js';
 import { saveOffline, loadOffline, clearOffline } from './offline.js';
 import { bookOf, bookHtml, mountBook, pageJpeg } from './book.js';
 import { pushCard, pushSwitch, wirePush, refreshPush, leavePush } from './push.js';
@@ -1166,7 +1166,7 @@ function viewAsk() {
   // ما راجعه: مهمة منجزة في برنامجه، أو موضوع أنجزه في الوحدة
   const seen = new Set([...(plan ? plan.tasks.filter((t) => t.ok && t.u).map((t) => t.u) : []), ...S.topics.filter((t) => done.has(t.id)).map((t) => unitOf(t, cur()))]), on = U.map((u) => u.k).filter((k) => seen.has(k));
   const radio = (n, L) => `<fieldset class="ups"><legend class="sr">${n === 'k' ? 'ماذا تريد' : 'المستوى'}</legend>${L.map((t, i) => `<label><input type="radio" name="${n}" value="${t}" ${i ? '' : 'checked'}><span>${t}</span></label>`).join('')}</fieldset>`;
-  root.innerHTML = `${top()}<main class="wrap ask"><div class="vh band"><a class="btn sm" href="#/">${ic('back', 16)} الرئيسية</a><h1>اطلب موضوعك</h1><p>موضوع أو سلسلة تمارين ${bacStyle()}، على ما راجعته أنت.</p></div>
+  root.innerHTML = `${top()}<main class="wrap ask"><div class="vh band"><a class="btn sm" href="#/">${ic('back', 16)} الرئيسية</a><h1>اطلب موضوعك</h1><p>موضوع أو سلسلة تمارين ${bacStyle()}، على ما راجعته أنت.</p><p><a href="#/lesson">تريد فرضا أو اختبارا يحله الأستاذ معك مباشرة؟ احجز حصة</a></p></div>
    <form class="panel" id="af"><h2>1. ماذا تريد؟</h2>${radio('k', ['موضوع كامل ' + bacStyle(), 'سلسلة تمارين ' + bacStyle()])}
     <h2>2. ما الذي راجعته؟</h2>${on.length ? '<p class="meta">اخترنا لك ما أنجزته في المنصة، وغيّره كما تشاء.</p>' : ''}${U.length ? unitPicks(on) : '<input name="free" maxlength="200" aria-label="الوحدات التي راجعتها" placeholder="اكتب الوحدات التي راجعتها">'}
     <div id="have" aria-live="polite"></div>
@@ -1198,24 +1198,28 @@ function viewAsk() {
 
 /* ---------- حجز حصة مع الأستاذ على زوم أو تيليغرام ---------- */
 // الطلب من نوع zoom كما كان، فيصل إلى لوحة الأستاذ. الأستاذ يؤكد الموعد ويرسل الرابط بنفسه
-const HOURS = Array.from({ length: 16 }, (_, i) => i + 8), hh = (h) => String(h).padStart(2, '0') + ':00';
+const HOURS = Array.from({ length: 14 }, (_, i) => i + 8), hh = (h) => String(h).padStart(2, '0') + ':00';
 function viewLesson() {
   if (!S.topics) return viewDash();
   const p = S.profile, today = isoDay(dayIso(Math.floor(Date.now() / 864e5))), mineR = S.reqs.filter((r) => r.type === 'zoom').sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)), open = mineR.filter((r) => r.status !== 'done').length, now = todayUnit() || {};
   const radio = (n, t, L) => `<fieldset class="ups"><legend class="sr">${t}</legend>${L.map((x, i) => `<label><input type="radio" name="${n}" value="${x}" ${i ? '' : 'checked'}><span>${x}</span></label>`).join('')}</fieldset>`;
   const hours = (n, t, v) => `<div><label for="${n}">${t}</label><select id="${n}" name="${n}">${HOURS.map((h) => `<option value="${h}" ${h === v ? 'selected' : ''}>${hh(h)}</option>`).join('')}</select></div>`;
-  const slot = (i, req) => `<div class="slot"><div><label for="d${i}">اليوم</label><input id="d${i}" name="d${i}" type="date" min="${dayIso(today + 1)}" max="${dayIso(today + 60)}" ${req ? 'required' : ''}></div>${hours('f' + i, 'من الساعة', 18)}${hours('t' + i, 'إلى الساعة', 20)}</div>`;
+  const NS = ['حصة واحدة', 'حصتان', 'حصص', 'حصة'], few = (n) => count(n, NS);
+  const slot = (i, req) => `<div class="slot"><div><label for="d${i}">اليوم</label><input id="d${i}" name="d${i}" type="date" min="${dayIso(today + 1)}" max="${dayIso(today + 60)}" ${req ? 'required' : ''}></div>${hours('f' + i, 'تبدأ على الساعة', 18)}</div>`;
   root.innerHTML = `${top()}<main class="wrap ask"><div class="vh band"><a class="btn sm" href="#/">${ic('back', 16)} الرئيسية</a><h1>احجز حصة مع الأستاذ</h1><p>على زوم أو تيليغرام. أنت تقترح الوقت، والأستاذ يؤكد الموعد ويرسل لك الرابط.</p></div>
-   ${open >= ASK_MAX ? '<p class="note2">لديك 3 طلبات حجز عند الأستاذ. احجز حصة جديدة بعد أن يجيب عن أحدها.</p>' : `<form class="panel" id="lf"><h2>1. أين تريد الحصة؟</h2>${radio('w', 'مكان الحصة', ['زوم', 'تيليغرام'])}
-    <h2>2. مستواك والدرس</h2>
+   ${open >= ASK_MAX ? '<p class="note2">لديك 3 طلبات حجز عند الأستاذ. احجز حصة جديدة بعد أن يجيب عن أحدها.</p>' : `<form class="panel" id="lf"><h2>1. ماذا تريد؟</h2><fieldset class="kinds"><legend class="sr">نوع الحجز</legend>${LESSON.kinds.map((x, i) => `<label><input type="radio" name="k" value="${i}" ${i ? '' : 'checked'}><span><b>${x.t}</b><small>${x.d}</small>${PLAY ? '' : `<em>${x.p} دج${i ? '' : ' للحصة'}</em>`}</span></label>`).join('')}</fieldset>
+    <h2>2. أين؟</h2>${radio('w', 'مكان الحصة', ['زوم', 'تيليغرام'])}
+    <h2>3. مستواك والدرس</h2>
     <label for="ll">المستوى</label><select id="ll" name="l">${levelOpts(p.level)}</select>
     <div id="lsb"><label for="ls">الشعبة</label><select id="ls" name="s"></select></div>
     <label for="lu">الدرس</label><select id="lu" name="u"></select>
     <div id="lob"><label for="lo">اكتب الدرس الذي تريده</label><input id="lo" name="o" maxlength="120"></div>
-    <h2>3. متى تكون جاهزا؟</h2><p class="meta">بتوقيت الجزائر.</p>${slot(1, true)}
+    <h2>4. متى تكون جاهزا؟</h2>
+    <div id="lnb"><label for="lc">عدد الحصص</label><select id="lc" name="n">${Array.from({ length: LESSON.max }, (_, i) => `<option value="${i + 1}">${few(i + 1)}</option>`).join('')}</select></div>
+    <p class="meta" id="lw"></p>${slot(1, true)}
     <details class="alt"><summary>أضف وقتا آخر يناسبك</summary>${slot(2)}</details>
-    <h2><label for="ln" style="margin:0;font:inherit;color:inherit">4. ملاحظة للأستاذ، إن شئت</label></h2><textarea id="ln" name="note" maxlength="300" rows="2" placeholder="مثال: أريد حل تمارين النهايات"></textarea>
-    ${payPick(5)}${phoneAsk()}
+    <h2><label for="ln" style="margin:0;font:inherit;color:inherit">5. ملاحظة للأستاذ، إن شئت</label></h2><textarea id="ln" name="note" maxlength="300" rows="2" placeholder="مثال: أريد حل تمارين النهايات"></textarea>
+    ${PLAY ? '' : '<div class="tot"><p>المجموع <b id="lt" aria-live="polite"></b></p><small>الدفع ببريدي موب فقط. لا تدفع الآن: يؤكد الأستاذ الموعد ويرسل لك معلومات الدفع. ويمكنك دفع ثمن عدة حصص مرة واحدة.</small></div>'}${phoneAsk()}
     <p class="err" id="lm" role="alert" hidden></p><button class="btn pri">أرسل طلب الحجز</button></form>`}
    ${mineR.length ? `<section class="blk"><h2>حجوزاتي</h2><div class="list">${mineR.map((r) => `<div class="item"><div class="grow"><small>${esc(r.message)}</small></div><span class="st ${r.status === 'done' ? 'approved' : 'pending'}">${r.status === 'done' ? 'أجاب عنه الأستاذ' : 'عند الأستاذ'}</span><small>${fmtDate(r.createdAt)}</small></div>`).join('')}</div></section>` : ''}</main>${footer()}`;
   acts({ logout: doLogout, install: doInstall });
@@ -1228,14 +1232,20 @@ function viewLesson() {
     other();
   };
   const streams = () => { const st = streamsForLevel(L.l.value); L.s.innerHTML = st.map((k) => `<option value="${k}" ${k === defStream(L.l.value) ? 'selected' : ''}>${STREAMS[k] || 'عام'}</option>`).join(''); f.querySelector('#lsb').hidden = st.length < 2; lessons(); };
+  const price = () => {
+    const k = +L.k.value, n = +L.n.value, t = f.querySelector('#lt');
+    f.querySelector('#lnb').hidden = k > 0;
+    f.querySelector('#lw').textContent = `مدة الحصة ساعتان، بتوقيت الجزائر.${!k && n > 1 ? ' هذا موعد الحصة الأولى، وتتفق مع الأستاذ على مواعيد البقية.' : ''}`;
+    if (t) t.textContent = `${lessonTotal(k, n)} دج${!k && n > 1 ? ` (${few(n)})` : ''}`;
+  };
+  price(); f.addEventListener('change', price);
   streams(); L.l.addEventListener('change', streams); L.s.addEventListener('change', lessons); L.u.addEventListener('change', other);
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
     const d = new FormData(f), g = (k) => String(d.get(k) || '').trim(), m = f.querySelector('#lm'), bad = (t) => { m.textContent = t; m.hidden = false; }, T = [1, 2].filter((i) => g('d' + i));
-    if (T.some((i) => +g('t' + i) <= +g('f' + i))) return bad('اجعل ساعة النهاية بعد ساعة البداية.');
-    const less = g('u') === OTHER ? g('o') : g('u'); if (!less) return bad('اكتب الدرس الذي تريده.');
+    const kd = +g('k'), less = g('u') === OTHER ? g('o') : g('u'); if (!less) return bad('اكتب الدرس الذي تريده.');
     const b = f.querySelector('button.pri'); if (b.disabled) return; b.disabled = true; m.hidden = true;
-    const r = { uid: S.user.uid, name: p.name, email: S.user.email, phone: p.phone || g('phone'), type: 'zoom', message: ['حصة على ' + g('w'), [LEVELS[g('l')], streamsForLevel(g('l')).length > 1 ? STREAMS[g('s')] : ''].filter(Boolean).join('، '), 'الدرس: ' + less, ...T.map((i, n) => `${n ? 'أو' : 'الوقت'}: ${dayText(isoDay(g('d' + i)))}، من ${hh(+g('f' + i))} إلى ${hh(+g('t' + i))}`), g('note') ? 'ملاحظة: ' + g('note') : '', g('pay') ? 'الدفع: ' + g('pay') : ''].filter(Boolean).join('\n') };
+    const r = { uid: S.user.uid, name: p.name, email: S.user.email, phone: p.phone || g('phone'), type: 'zoom', message: [`${LESSON.kinds[kd].t}، على ${g('w')}`, kd ? '' : 'العدد: ' + few(+g('n')), [LEVELS[g('l')], streamsForLevel(g('l')).length > 1 ? STREAMS[g('s')] : ''].filter(Boolean).join('، '), 'الدرس: ' + less, ...T.map((i, n) => `${n ? 'أو' : 'الوقت'}: ${dayText(isoDay(g('d' + i)))}، من ${hh(+g('f' + i))} إلى ${hh(+g('f' + i) + LESSON.hours)}`), g('note') ? 'ملاحظة: ' + g('note') : '', PLAY ? '' : `المجموع: ${lessonTotal(kd, +g('n'))} دج، بريدي موب`].filter(Boolean).join('\n') };
     try { await sendReq(r); S.reqs = [{ ...r, id: 'l' + Date.now(), status: 'new', createdAt: Date.now() }, ...S.reqs]; toast('وصل طلب الحجز إلى الأستاذ. ينتظر تأكيده.', 'ok'); viewLesson(); scrollTo(0, 0); }
     catch (er) { toast(arErr(er), 'err'); b.disabled = false; }
   });
