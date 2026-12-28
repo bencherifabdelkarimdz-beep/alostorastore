@@ -27,38 +27,53 @@
 </head>
 <body>
   <div class="shop" id="shop"></div>
-  <div class="hello">تأكّد من رقمك والمبلغ قبل الإرسال 🙏</div>
+  <div class="hello" id="hello">تأكّد من رقمك والمبلغ قبل الإرسال 🙏</div>
   <div class="card">
-    <div class="label">رقم الهاتف</div>
+    <div class="label" id="label">رقم الهاتف</div>
     <div class="num" id="num"><span class="ph">—</span></div>
     <div id="opWrap"></div>
     <div class="amt" id="amt"><span class="ph">—</span></div>
     <div class="type" id="type"></div>
     <div class="check" id="check">في انتظار العملية…</div>
   </div>
-  <div class="foot">GSM Flexy Pro · شاشة الزبون</div>
+  <div class="foot" id="foot">GSM Flexy Pro · شاشة الزبون</div>
 <script>
   (function () {
+    var CL = {
+      ar: { dir: 'rtl', hello: 'تأكّد من رقمك والمبلغ قبل الإرسال 🙏', label: 'رقم الهاتف', typeWord: 'نوع: ', waiting: 'في انتظار العملية…', confirm: 'تأكّد من المعلومات أعلاه 👆', done: 'تمّت العملية ✓', debt: 'سُجّلت كدين', pending: 'غير مؤكدة', cur: 'دج', foot: 'GSM Flexy Pro · شاشة الزبون', nobc: 'المتصفّح لا يدعم الشاشة المزدوجة.' },
+      fr: { dir: 'ltr', hello: 'Vérifiez votre numéro et le montant avant l’envoi 🙏', label: 'Numéro de téléphone', typeWord: 'Type : ', waiting: 'En attente de l’opération…', confirm: 'Vérifiez les informations ci-dessus 👆', done: 'Opération effectuée ✓', debt: 'Enregistrée en dette', pending: 'Non confirmée', cur: 'DA', foot: 'GSM Flexy Pro · Écran client', nobc: 'Le navigateur ne gère pas le double écran.' },
+      en: { dir: 'ltr', hello: 'Check your number and amount before sending 🙏', label: 'Phone number', typeWord: 'Type: ', waiting: 'Waiting for the operation…', confirm: 'Check the information above 👆', done: 'Operation done ✓', debt: 'Recorded as debt', pending: 'Unconfirmed', cur: 'DA', foot: 'GSM Flexy Pro · Customer screen', nobc: 'This browser does not support dual display.' },
+    };
+    var lang = 'ar';
+    function applyLang(lg) {
+      lang = CL[lg] ? lg : 'ar'; var L = CL[lang];
+      document.documentElement.lang = lang; document.documentElement.dir = L.dir;
+      document.getElementById('hello').textContent = L.hello;
+      document.getElementById('label').textContent = L.label;
+      document.getElementById('foot').textContent = L.foot;
+    }
     var hasBC = 'BroadcastChannel' in window;
     var bc = hasBC ? new BroadcastChannel('flexy-display') : null;
     var fmt = function (n) { return (Number(n) || 0).toLocaleString('en-US'); };
     function render(d) {
+      if (d.lang) applyLang(d.lang);
+      var L = CL[lang];
       document.getElementById('shop').textContent = d.shop || '';
       var num = document.getElementById('num');
       num.innerHTML = d.phone ? d.phone.replace(/</g, '&lt;') : '<span class="ph">—</span>';
       var ow = document.getElementById('opWrap');
       ow.innerHTML = d.op ? '<span class="op" style="background:' + (d.color || '#1f6f4a') + '">' + String(d.op).replace(/</g, '&lt;') + '</span>' : '';
       var amt = document.getElementById('amt');
-      amt.innerHTML = d.amount ? (fmt(d.amount) + ' <small>دج</small>') : '<span class="ph">—</span>';
-      document.getElementById('type').textContent = d.typeLabel ? ('نوع: ' + d.typeLabel) : '';
+      amt.innerHTML = d.amount ? (fmt(d.amount) + ' <small>' + (d.cur || L.cur) + '</small>') : '<span class="ph">—</span>';
+      document.getElementById('type').textContent = d.typeLabel ? (L.typeWord + d.typeLabel) : '';
       var ch = document.getElementById('check');
       if (d.t === 'done') {
         var ok = d.status === 'done';
         ch.className = 'done' + (ok ? '' : ' bad');
-        ch.textContent = ok ? 'تمّت العملية ✓' : (d.status === 'debt' ? 'سُجّلت كدين' : 'غير مؤكدة');
+        ch.textContent = ok ? L.done : (d.status === 'debt' ? L.debt : L.pending);
       } else {
         ch.className = 'check';
-        ch.textContent = (d.phone || d.amount) ? 'تأكّد من المعلومات أعلاه 👆' : 'في انتظار العملية…';
+        ch.textContent = (d.phone || d.amount) ? L.confirm : L.waiting;
       }
     }
     var doneUntil = 0;
@@ -72,7 +87,7 @@
       };
       try { bc.postMessage({ t: 'hello' }); } catch (x) {}
     } else {
-      document.getElementById('check').textContent = 'المتصفّح لا يدعم الشاشة المزدوجة.';
+      document.getElementById('check').textContent = CL.ar.nobc;
     }
   })();
 </script>

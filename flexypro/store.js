@@ -9,6 +9,7 @@ const FRESH = () => ({
     sendMode: 'phone', // modem | phone | wallet
     sendModeAuto: true, // يُضبط حسب الجهاز ما لم يختر المستخدم يدويًّا
     theme: 'light',
+    lang: 'ar', // لغة الواجهة: ar | fr | en
     shopPhone: '', // يظهر في الوصل (اختياري)
     receiptWidth: 58, // عرض الطابعة الحرارية: 58 أو 80 مم
     receiptAuto: false, // طباعة الوصل تلقائيًّا بعد كل عملية «تمّت»

@@ -10,12 +10,26 @@
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="style.css">
+<script>
+  // ضبط اللغة/الاتجاه/المظهر مبكرًا لمنع الوميض قبل تحميل التطبيق
+  try {
+    var s = JSON.parse(localStorage.getItem('flexypro.v1') || '{}').settings || {};
+    var lg = s.lang || 'ar';
+    var el = document.documentElement;
+    el.lang = lg; el.dir = (lg === 'ar' ? 'rtl' : 'ltr');
+    el.dataset.theme = s.theme || 'light';
+  } catch (e) { /* */ }
+</script>
 </head>
 <body>
 <header>
   <span class="logo">F</span>
-  <div><b>GSM Flexy Pro</b><small>الأسطورة · إدارة محل الفليكسي</small></div>
-  <button id="installBtn" hidden>📲 تثبيت</button>
+  <div class="htitle"><b>GSM Flexy Pro</b><small id="subtitle">الأسطورة · إدارة محل الفليكسي</small></div>
+  <div class="hactions">
+    <button id="langBtn" class="hbtn" title="تغيير اللغة">ع</button>
+    <button id="themeBtn" class="hbtn" title="تبديل المظهر">🌙</button>
+    <button id="installBtn" hidden>📲 تثبيت</button>
+  </div>
 </header>
 <main id="app"></main>
 <nav id="nav"></nav>

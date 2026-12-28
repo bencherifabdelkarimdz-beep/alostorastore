@@ -20,7 +20,11 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--soft);pa
 header{background:linear-gradient(160deg,var(--green),var(--green2));color:#fff;padding:14px 18px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
 header .logo{width:34px;height:34px;border-radius:9px;background:var(--gold);display:grid;place-items:center;font-weight:800;color:#1a1205;flex:none}
 header b{font-size:18px}header small{opacity:.9;font-size:12px;display:block;margin-top:-4px}
-#installBtn{margin-inline-start:auto;background:#fff;color:var(--green);border:0;border-radius:999px;padding:7px 14px;font-weight:700;font-size:13px;cursor:pointer;touch-action:manipulation}
+.hactions{margin-inline-start:auto;display:flex;align-items:center;gap:7px;flex:none}
+.hbtn{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;border:0;font-size:15px;font-weight:800;cursor:pointer;touch-action:manipulation;display:grid;place-items:center;line-height:1}
+.hbtn:active{background:rgba(255,255,255,.3)}
+#installBtn{background:#fff;color:var(--green);border:0;border-radius:999px;padding:7px 14px;font-weight:700;font-size:13px;cursor:pointer;touch-action:manipulation}
+.htitle{min-width:0}
 .chk{display:flex;align-items:center;gap:8px;font-size:14px;margin:8px 2px;cursor:pointer}
 .chk input{width:18px;height:18px;accent-color:var(--green)}
 .chk .muted{font-size:12px}
