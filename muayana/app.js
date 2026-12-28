@@ -155,7 +155,7 @@ const Y2 = '2as';
 // أيقونات الشريط السفلي ومربعات الرئيسية: صور ثلاثية الأبعاد (nav-*.webp)
 const n3 = (k) => `<img class="n3" src="nav-${k}.webp" width="48" height="48" alt="">`;
 const NAV = [['#/', 'home', 'الرئيسية'], ['#/plan', 'plan', 'فصولي'], ['#/mine', 'mine', 'حصرياتي'], ['#/all', 'books', 'المكتبة'], ['#/me', 'me', 'حسابي']];
-const navOn = (h) => { const r = location.hash || '#/'; return h === '#/' ? r === '#/' : h === '#/plan' ? /^#\/(plan|unit|term|year)/.test(r) : h === '#/me' ? /^#\/(me|homework|hw|services|subscribe|revise|ask)/.test(r) : h === '#/all' ? /^#\/(all|works|order)/.test(r) : r.startsWith(h); };
+const navOn = (h) => { const r = location.hash || '#/'; return h === '#/' ? r === '#/' : h === '#/plan' ? /^#\/(plan|unit|term|year)/.test(r) : h === '#/me' ? /^#\/(me|homework|hw|services|subscribe|revise|ask|lesson)/.test(r) : h === '#/all' ? /^#\/(all|works|order)/.test(r) : r.startsWith(h); };
 const navLinks = () => NAV.map(([h, i, t]) => `<a href="${h}" ${navOn(h) ? 'aria-current="page"' : ''}>${n3(i)}<span>${t}</span>${h === '#/me' && hwTodo().length ? `<b class="nb">${hwTodo().length}</b>` : ''}</a>`).join('');
 const topNav = () => `<nav class="topnav" aria-label="أقسام المنصة">${navLinks()}</nav><button class="btn sm" id="inst" data-act="install" ${canPrompt() ? '' : 'hidden'}>ثبّت التطبيق</button>`;
 const top = () => `${demoBar()}${header(topNav())}`;
@@ -274,6 +274,7 @@ async function render() {
   if (h === '#/revise') return viewRevise();
   if (h === '#/ask') return viewAsk();
   if (h === '#/works') return viewWorks();
+  if (h === '#/lesson') return viewLesson();
   const od = h.match(/^#\/order\/(\d+)$/);
   if (od) return viewOrder(+od[1]);
   const tm = h.match(/^#\/term\/(t[123]|bac|other)$/);
@@ -690,7 +691,7 @@ function viewDash() {
      ${tile('#/homework', 'hw', '#1f6feb', 'واجباتي المنزلية', todo ? count(todo, ['واجب ينتظرك', 'واجبان ينتظرانك', 'واجبات تنتظرك', 'واجبًا ينتظرك']) : '')}
      ${tile('#/revise', 'cal', '#e91e63', 'برنامج مراجعتي', planHint())}
      ${tile('#/ask', 'ask', '#0aa7b8', 'اطلب موضوعك')}</nav>
-   <nav class="picks quick" aria-label="روابط أخرى">${[fresh && ['#/topic/' + encodeURIComponent(fresh.id), 'جديد الأسطورة'], ['#/works', 'مؤلفات الأستاذ'], ['#/services', 'حصة على زوم'], !PLAY && ['../', 'متجر الأسطورة']].filter(Boolean).map(([h, t]) => `<a href="${h}">${t}</a>`).join('')}</nav>
+   <nav class="picks quick" aria-label="روابط أخرى">${[fresh && ['#/topic/' + encodeURIComponent(fresh.id), 'جديد الأسطورة'], ['#/works', 'مؤلفات الأستاذ'], ['#/lesson', 'احجز حصة مع الأستاذ'], !PLAY && ['../', 'متجر الأسطورة']].filter(Boolean).map(([h, t]) => `<a href="${h}">${t}</a>`).join('')}</nav>
    ${hwBanner()}
    ${block('مواضيعك المفتوحة لك', mineL.slice(0, 3), own > 3 ? `<a class="row more" href="#/mine"><span><b>كل مواضيعك المفتوحة: ${own}</b></span>${ic('fwd', 20)}</a>` : '')}
    ${block('جديد هذا الأسبوع', news)}
@@ -718,7 +719,8 @@ function viewMe() {
     ${row('#/revise', 'cal', 'برنامج مراجعتي', planHint() || 'اختر وحداتك وأيامك، ونوزعها لك حتى يوم الاختبار')}
     ${row('#/ask', 'pen', 'اطلب موضوعك أو سلسلتك', 'بنمط البكالوريا، على ما راجعته')}
     ${row('#/works', 'book', 'مؤلفات الأستاذ', 'كل الكتب والسلاسل والمجلات')}
-    ${row('#/services', 'chat', 'خدمات الأستاذ', 'فتح الدورات، حصة زوم، الكتب، خطة عمل')}
+    ${row('#/lesson', 'cal', 'احجز حصة مع الأستاذ', 'على زوم أو تيليغرام، في الوقت الذي يناسبك')}
+    ${row('#/services', 'chat', 'خدمات الأستاذ', 'فتح الدورات، الكتب، خطة عمل')}
    </div>
    ${pushSwitch()}${disciplineBlock()}
    ${lockedVip().length ? vipBanner() : ''}
@@ -938,7 +940,7 @@ function subWall(ctx) {
       <div><label>رمز التفعيل</label><input name="code" placeholder="ALO-XXXX-XXXX" dir="ltr" autocomplete="off" style="text-align:center;text-transform:uppercase" required></div>
       <button class="btn pri" style="width:auto">تفعيل</button>
     </form>
-    <p class="help" style="text-align:center;margin-top:12px">ليس لديك رمز؟ <a href="#/services">اطلب حصة أو تواصل مع الأستاذ</a></p>
+    <p class="help" style="text-align:center;margin-top:12px">ليس لديك رمز؟ <a href="#/services">تواصل مع الأستاذ</a></p>
   </div>`;
 }
 function wireRedeem() {
@@ -1194,6 +1196,51 @@ function viewAsk() {
   });
 }
 
+/* ---------- حجز حصة مع الأستاذ على زوم أو تيليغرام ---------- */
+// الطلب من نوع zoom كما كان، فيصل إلى لوحة الأستاذ. الأستاذ يؤكد الموعد ويرسل الرابط بنفسه
+const HOURS = Array.from({ length: 16 }, (_, i) => i + 8), hh = (h) => String(h).padStart(2, '0') + ':00';
+function viewLesson() {
+  if (!S.topics) return viewDash();
+  const p = S.profile, today = isoDay(dayIso(Math.floor(Date.now() / 864e5))), mineR = S.reqs.filter((r) => r.type === 'zoom').sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)), open = mineR.filter((r) => r.status !== 'done').length, now = todayUnit() || {};
+  const radio = (n, t, L) => `<fieldset class="ups"><legend class="sr">${t}</legend>${L.map((x, i) => `<label><input type="radio" name="${n}" value="${x}" ${i ? '' : 'checked'}><span>${x}</span></label>`).join('')}</fieldset>`;
+  const hours = (n, t, v) => `<div><label for="${n}">${t}</label><select id="${n}" name="${n}">${HOURS.map((h) => `<option value="${h}" ${h === v ? 'selected' : ''}>${hh(h)}</option>`).join('')}</select></div>`;
+  const slot = (i, req) => `<div class="slot"><div><label for="d${i}">اليوم</label><input id="d${i}" name="d${i}" type="date" min="${dayIso(today + 1)}" max="${dayIso(today + 60)}" ${req ? 'required' : ''}></div>${hours('f' + i, 'من الساعة', 18)}${hours('t' + i, 'إلى الساعة', 20)}</div>`;
+  root.innerHTML = `${top()}<main class="wrap ask"><div class="vh band"><a class="btn sm" href="#/">${ic('back', 16)} الرئيسية</a><h1>احجز حصة مع الأستاذ</h1><p>على زوم أو تيليغرام. أنت تقترح الوقت، والأستاذ يؤكد الموعد ويرسل لك الرابط.</p></div>
+   ${open >= ASK_MAX ? '<p class="note2">لديك 3 طلبات حجز عند الأستاذ. احجز حصة جديدة بعد أن يجيب عن أحدها.</p>' : `<form class="panel" id="lf"><h2>1. أين تريد الحصة؟</h2>${radio('w', 'مكان الحصة', ['زوم', 'تيليغرام'])}
+    <h2>2. مستواك والدرس</h2>
+    <label for="ll">المستوى</label><select id="ll" name="l">${levelOpts(p.level)}</select>
+    <div id="lsb"><label for="ls">الشعبة</label><select id="ls" name="s"></select></div>
+    <label for="lu">الدرس</label><select id="lu" name="u"></select>
+    <div id="lob"><label for="lo">اكتب الدرس الذي تريده</label><input id="lo" name="o" maxlength="120"></div>
+    <h2>3. متى تكون جاهزا؟</h2><p class="meta">بتوقيت الجزائر.</p>${slot(1, true)}
+    <details class="alt"><summary>أضف وقتا آخر يناسبك</summary>${slot(2)}</details>
+    <h2><label for="ln" style="margin:0;font:inherit;color:inherit">4. ملاحظة للأستاذ، إن شئت</label></h2><textarea id="ln" name="note" maxlength="300" rows="2" placeholder="مثال: أريد حل تمارين النهايات"></textarea>
+    ${payPick(5)}${phoneAsk()}
+    <p class="err" id="lm" role="alert" hidden></p><button class="btn pri">أرسل طلب الحجز</button></form>`}
+   ${mineR.length ? `<section class="blk"><h2>حجوزاتي</h2><div class="list">${mineR.map((r) => `<div class="item"><div class="grow"><small>${esc(r.message)}</small></div><span class="st ${r.status === 'done' ? 'approved' : 'pending'}">${r.status === 'done' ? 'أجاب عنه الأستاذ' : 'عند الأستاذ'}</span><small>${fmtDate(r.createdAt)}</small></div>`).join('')}</div></section>` : ''}</main>${footer()}`;
+  acts({ logout: doLogout, install: doInstall });
+  const f = root.querySelector('#lf'); if (!f) return;
+  const L = f.elements, OTHER = 'درس آخر';
+  const other = () => { const on = L.u.value === OTHER; f.querySelector('#lob').hidden = !on; L.o.required = on; };
+  const lessons = () => {
+    const c = curriculum(L.l.value, L.s.value), seen = new Set(), own = mine(L.l.value, L.s.value);
+    L.u.innerHTML = TERM_KEYS.map((term) => { const U = unitsIn(c, term).filter((u) => !SPECIAL[u.k] && !seen.has(u.k) && seen.add(u.k)); return U.length ? `<optgroup label="${termTitle(term)}">${U.map((u) => `<option value="${esc(u.name)}" ${own && u.k === now.k ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</optgroup>` : ''; }).join('') + `<option>${OTHER}</option>`;
+    other();
+  };
+  const streams = () => { const st = streamsForLevel(L.l.value); L.s.innerHTML = st.map((k) => `<option value="${k}" ${k === defStream(L.l.value) ? 'selected' : ''}>${STREAMS[k] || 'عام'}</option>`).join(''); f.querySelector('#lsb').hidden = st.length < 2; lessons(); };
+  streams(); L.l.addEventListener('change', streams); L.s.addEventListener('change', lessons); L.u.addEventListener('change', other);
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const d = new FormData(f), g = (k) => String(d.get(k) || '').trim(), m = f.querySelector('#lm'), bad = (t) => { m.textContent = t; m.hidden = false; }, T = [1, 2].filter((i) => g('d' + i));
+    if (T.some((i) => +g('t' + i) <= +g('f' + i))) return bad('اجعل ساعة النهاية بعد ساعة البداية.');
+    const less = g('u') === OTHER ? g('o') : g('u'); if (!less) return bad('اكتب الدرس الذي تريده.');
+    const b = f.querySelector('button.pri'); if (b.disabled) return; b.disabled = true; m.hidden = true;
+    const r = { uid: S.user.uid, name: p.name, email: S.user.email, phone: p.phone || g('phone'), type: 'zoom', message: ['حصة على ' + g('w'), [LEVELS[g('l')], streamsForLevel(g('l')).length > 1 ? STREAMS[g('s')] : ''].filter(Boolean).join('، '), 'الدرس: ' + less, ...T.map((i, n) => `${n ? 'أو' : 'الوقت'}: ${dayText(isoDay(g('d' + i)))}، من ${hh(+g('f' + i))} إلى ${hh(+g('t' + i))}`), g('note') ? 'ملاحظة: ' + g('note') : '', g('pay') ? 'الدفع: ' + g('pay') : ''].filter(Boolean).join('\n') };
+    try { await sendReq(r); S.reqs = [{ ...r, id: 'l' + Date.now(), status: 'new', createdAt: Date.now() }, ...S.reqs]; toast('وصل طلب الحجز إلى الأستاذ. ينتظر تأكيده.', 'ok'); viewLesson(); scrollTo(0, 0); }
+    catch (er) { toast(arErr(er), 'err'); b.disabled = false; }
+  });
+}
+
 /* ---------- مؤلفات الأستاذ: صفحة تعريفية، وطلب نسخة ---------- */
 const orderOf = (w) => S.reqs.find((r) => r.type === 'books' && r.status !== 'done' && String(r.message || '').startsWith(`${w.t}: ${w.n}\n`));
 function viewOrder(i) {
@@ -1236,7 +1283,8 @@ async function viewServices() {
   const p = S.profile;
   root.innerHTML = `${top()}
   <main class="wrap"><div class="vh band"><a class="btn sm" href="#/me">${ic('back', 16)} حسابي</a><h1>خدمات الأستاذ لتلاميذه</h1><p class="meta">اختر الخدمة واكتب طلبك، وسيتواصل معك الأستاذ بعد مراجعته.</p></div>
-  <div class="svc">${Object.entries(REQ_TYPES).map(([k, v]) => `<form class="panel" data-type="${k}"><h3 style="margin-top:0;color:var(--gold)">${{ course: '🔓', zoom: '🎥', books: '📚', plan: '🗺️' }[k] || '📩'} ${v}</h3>
+  <p><a class="btn pri" href="#/lesson">احجز حصة مع الأستاذ</a></p>
+  <div class="svc">${Object.entries(REQ_TYPES).filter(([k]) => k !== 'zoom').map(([k, v]) => `<form class="panel" data-type="${k}"><h3 style="margin-top:0;color:var(--gold)">${{ course: '🔓', zoom: '🎥', books: '📚', plan: '🗺️' }[k] || '📩'} ${v}</h3>
     <p class="meta">${{ course: 'اطلب من الأستاذ فتح مواضيع الدورة الحصرية لحسابك، ويصلك إشعار عند فتحها.', zoom: 'حصة فردية أو لمجموعة صغيرة عبر زوم، تحدد فيها الدرس والوقت المناسب.', books: 'اطلب نسخة من مجلات الأستاذ وسلاسله وكتبه، واذكر العنوان الذي تريده.', plan: 'اذكر الوحدة (مثلًا الدوال الأسية واللوغاريتمية) ومستواك، فتصلك خطة عمل ومنهجية دراسة.' }[k] || ''}</p>
     <label>رسالتك</label><textarea name="message" required minlength="6" placeholder="${{ course: 'اسمك، والدورة التي تريد فتحها…', zoom: 'الدرس المطلوب، الأيام والساعات المناسبة…', books: 'عنوان المجلة أو الكتاب المطلوب…', plan: 'الوحدة التي تريد خطة لها ومستواك الحالي…' }[k] || 'اكتب طلبك…'}"></textarea>
     <label>هاتفك للتواصل</label><input name="phone" type="tel" dir="ltr" style="text-align:right" value="${esc(p.phone || '')}">

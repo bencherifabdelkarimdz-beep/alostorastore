@@ -247,3 +247,7 @@ html.waraq body:not(.g-explore) .fsl h2{font-size:1.3rem;line-height:1.5;margin:
 @media(max-width:560px){html.waraq body:not(.g-explore) .fsl .tm{padding:9px 11px;gap:6px;position:relative}.fsl .tm em{position:absolute;inset-block-start:-9px;inset-inline-end:10px;padding:5px 9px;font-size:.74rem}.fsl .tm .ic{display:none}}
 .wimg{flex:none;width:104px;height:146px;object-fit:cover;border-radius:4px 9px 9px 4px;box-shadow:0 5px 12px #14161c33}.wtx .btn{margin-top:6px}
 html.waraq body:not(.g-explore) .wkh{font-size:1.1rem;margin:0;padding:12px 16px 0;border-top:1px solid #e8e2dd;color:#14161c}.wkh+.wks{border-top:0}.wtx .pr{font-weight:700;color:#0b6b45}
+/* حجز حصة */
+.slot{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px}@media(max-width:560px){.slot{grid-template-columns:1fr 1fr}.slot>:first-child{grid-column:1/-1}}
+.ask .alt{margin:12px 0}.ask .alt summary{cursor:pointer;color:#8f0d05;font-weight:700;padding:8px 0}.ask [hidden]{display:none}
+.ask .panel+.blk{margin-top:22px}
