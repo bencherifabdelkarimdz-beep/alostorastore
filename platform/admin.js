@@ -1,4 +1,4 @@
-import { backend, COURSES, STREAMS, fitsStream, LEVELS, KINDS, TERMS, STATUS, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, REQ_LABEL, HW, ASK, isAskReq, UNIT_NAMES, announce } from './core.js?v=publish11';
+import { backend, COURSES, STREAMS, fitsStream, LEVELS, KINDS, TERMS, STATUS, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, REQ_LABEL, HW, ASK, isAskReq, UNIT_NAMES, announce } from './core.js?v=publish12';
 import { TEMPLATES, PHRASES, holes } from './templates.js';
 import { pushPane, resumePush } from './push-send.js';
 import { isClsReq, isClsCourse, joinReqs } from './marks.js';
@@ -52,6 +52,9 @@ async function render() {
   if (m) { history.replaceState(null, '', location.pathname); const L = A.topics.filter((t) => m[1].split(',').includes(t.id)); if (L.length) A.send = L; }
   const w = location.hash.match(/^#who=([\w-]+)$/);
   if (w) { history.replaceState(null, '', location.pathname); const t = A.topics.find((x) => x.id === w[1]); if (t) { viewMain(); return topicBox(t); } }
+  // رابط خاص بالأستاذ فيه قوائم أقسامه. ما بعد # لا يصل إلى أي خادم، ويُمحى من العنوان فور قراءته
+  const g = location.hash.match(/^#qism(?:=([\w-]+))?$/);
+  if (g) { history.replaceState(null, '', location.pathname); A.tab = 'qism'; A.pack = g[1] || ''; }
   if (A.send) return viewSend();
   if (A.edit) return viewEditor();
   viewMain();
@@ -86,7 +89,7 @@ function viewMain() {
   <main class="wrap"><div class="atabs">${tabs.map(([k, v]) => `<button class="${A.tab === k ? 'on' : ''}" data-act="tab" data-t="${k}">${v}${k === 'req' && pend ? `<b>${pend}</b>` : ''}${k === 'hw' && nsol ? `<b>${nsol}</b>` : ''}${k === 'qism' && ncls ? `<b>${ncls}</b>` : ''}${k === 'svc' && nreq ? `<b>${nreq}</b>` : ''}</button>`).join('')}</div>
   <div id="pane"></div></main>`;
   bind({ out: () => backend.signOut(), tab: (el) => { A.tab = el.dataset.t; viewMain(); } });
-  ({ req: paneReq, cur: paneCur, top: paneTop, hw: paneHw, subs: paneSubs, svc: paneSvc, acc: paneAcc, qism: async (p) => (await import('./qism.js')).paneQism(p, { users: A.users, reqs: A.reqs, topics: A.topics, pickBox, again: viewMain, reload: () => Promise.all([loadUsers(), loadReqs()]) }), ov: paneOv })[A.tab](root.querySelector('#pane'));
+  ({ req: paneReq, cur: paneCur, top: paneTop, hw: paneHw, subs: paneSubs, svc: paneSvc, acc: paneAcc, qism: async (p) => (await import('./qism.js')).paneQism(p, { users: A.users, reqs: A.reqs, topics: A.topics, pack: () => { const x = A.pack; A.pack = ''; return x; }, pickBox, again: viewMain, reload: () => Promise.all([loadUsers(), loadReqs()]) }), ov: paneOv })[A.tab](root.querySelector('#pane'));
 }
 
 function subRow(u) {

@@ -1,7 +1,7 @@
-// نافذتا «ملف حجز النقاط»: إدخال الأقسام منه، وملء ملف الفصل بالنقاط وتنزيله. الملف يُقرأ في جهاز الأستاذ، ولا يُحفظ منه رقم التعريف ولا تاريخ الميلاد
-import { backend, STREAMS, LEVELS, TERMS, esc, toast, arErr } from './core.js?v=publish11';
+// نافذتا «ملف حجز النقاط»: إدخال الأقسام منه، وملء ملف الفصل بالنقاط وتنزيله. الملف يُقرأ في جهاز الأستاذ، ولا يُحفظ منه رقم التعريف. تاريخ الميلاد يُحفظ في قائمة القسم التي لا يقرؤها إلا الأستاذ، لمطابقة من يسجل
+import { backend, STREAMS, LEVELS, TERMS, esc, toast, arErr } from './core.js?v=publish12';
 import { fieldName, markOf, testsMean } from './marks.js';
-import { readBook, fillBook, nameKey } from './xlsx.js';
+import { readBook, unpackLists, fillBook, nameKey } from './xlsx.js';
 
 const OFF = { tq: 'التقييم المستمر', mf: 'معدل الفروض', ex: 'الاختبار' };
 const find = (s, L) => L.find((c) => c.fid === s.id) || (s.group && L.find((c) => c.level === s.group.level && nameKey(c.name) === nameKey(s.group.name))) || null;
@@ -16,10 +16,10 @@ function box(html, run) {
 }
 
 export async function importBox(file, o) {
-  const { sheets } = await readBook(await file.arrayBuffer()), S = sheets.filter((s) => s.rows.length);
+  const sheets = typeof file === 'string' ? await unpackLists(file) : (await readBook(await file.arrayBuffer())).sheets, S = sheets.filter((s) => s.rows.length);
   if (!S.length) throw new Error('الملف بلا تلاميذ.');
   const old = S.map((s) => find(s, o.classes)), sum = (s, k) => s.rows.filter((r) => r.m[k] !== undefined).length;
-  const { d, go } = box(`<h3>أقسامك في الملف</h3><p class="help">تُؤخذ الأسماء والنقاط فقط. لا يُحفظ في المنصة رقم التعريف ولا تاريخ الميلاد.</p><div class="pscroll">${S.map((s, i) => { const m = Object.keys(OFF).filter((k) => sum(s, k)); return `<fieldset class="qimp"><label class="chk"><input type="checkbox" data-i="${i}" checked><span>${s.rows.length} تلميذا${s.group ? `، ${LEVELS[s.group.level]}، ${STREAMS[s.group.stream]}` : ''}</span></label>
+  const { d, go } = box(`<h3>${typeof file === 'string' ? 'قوائم أقسامك جاهزة' : 'أقسامك في الملف'}</h3><p class="help">تُؤخذ الأسماء وتواريخ الميلاد والنقاط، في قائمة لا يراها غيرك. لا يُحفظ رقم التعريف.</p><div class="pscroll">${S.map((s, i) => { const m = Object.keys(OFF).filter((k) => sum(s, k)); return `<fieldset class="qimp"><label class="chk"><input type="checkbox" data-i="${i}" checked><span>${s.rows.length} تلميذا${s.group ? `، ${LEVELS[s.group.level]}، ${STREAMS[s.group.stream]}` : ''}</span></label>
     <label for="im${i}">اسم القسم</label><input id="im${i}" maxlength="40" value="${esc(old[i] ? old[i].name : s.group ? s.group.name : s.id)}"${old[i] ? ' readonly' : ''}>
     <p class="help">${old[i] ? 'القسم موجود: تُحدَّث قائمته وتُضاف النقاط الناقصة، ولا يتغير ما وضعته في المنصة. ' : ''}${s.term && m.length ? `نقاط ${TERMS[s.term]}: ${m.map((k) => OFF[k]).join('، ')}.` : 'دون نقاط.'}</p></fieldset>`; }).join('')}</div>`, async () => {
     const on = S.map((s, i) => ({ s, old: old[i], name: d.querySelector('#im' + i).value.trim(), yes: d.querySelector(`[data-i="${i}"]`).checked })).filter((x) => x.yes);
@@ -33,9 +33,9 @@ export async function importBox(file, o) {
       const R = (c && c.roster) || [], at = pair(s.rows, R.map((r) => r.n)), live = c ? o.rowsOf(c) : [], items = [];
       const roster = s.rows.map((r, i) => {
         const was = at[i] < 0 ? null : R[at[i]], row = was && live.find((x) => x.i === at[i]), m = s.term ? r.m : {};
-        if (row && row.user) { const set = Object.fromEntries(Object.entries(m).filter(([k]) => markOf(row.user, s.term, k) === null)); if (Object.keys(set).length) items.push({ uid: row.user.uid, term: s.term, set, keys: [], text: '' }); return was; }
+        if (row && row.user) { const set = Object.fromEntries(Object.entries(m).filter(([k]) => markOf(row.user, s.term, k) === null)); if (Object.keys(set).length) items.push({ uid: row.user.uid, term: s.term, set, keys: [], text: '' }); return { ...was, d: r.d || was.d || '' }; }
         const mm = { ...(was && was.m) }; if (Object.keys(m).length) mm[s.term] = { ...m, ...mm[s.term] };
-        return { n: r.name, u: '', m: mm };
+        return { n: r.name, u: '', d: r.d || (was && was.d) || '', m: mm };
       });
       // من لم يعد في الملف يبقى آخر القائمة إن كان له حساب أو نقاط
       R.forEach((r, i) => { if (!at.includes(i) && (r.u || Object.keys(r.m || {}).length)) roster.push(r); });

@@ -140,3 +140,5 @@ html.waraq body:not(.g-explore) .unit .utabs button.on{background:var(--c);borde
 .qm{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;border-top:1px solid var(--line);padding:10px 0}.qm>div{grid-column:1/-1}.qm small{display:block;color:var(--mut)}.qm select{min-width:0;width:100%;margin:0}.qm .btn{margin:0;min-height:44px}
 .qimp p{margin:6px 0}.qimp summary{cursor:pointer;min-height:44px;line-height:44px}.qimp ul{margin:0;padding-inline-start:20px}.pbox .qimp{padding:10px 12px}
 .qlink .help{margin:0 0 12px}.qpanel .qm:first-of-type{margin-top:10px}
+.qv{display:block;font-weight:700;margin-top:4px}.qm .qv.ok,.qreq .qv.ok,.qrow label small.ok{color:var(--green)}.qm .qv.mid,.qreq .qv.mid{color:var(--gold)}.qm .qv.bad,.qreq .qv.bad{color:var(--red)}
+.jdob{text-align:start;margin:14px 0}.jdob .btn{margin-top:12px}
