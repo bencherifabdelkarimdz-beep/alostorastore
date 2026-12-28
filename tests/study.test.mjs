@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { buildPlan, replan, slots, wday, isoDay, dayIso, WORKS, WORK_LEVELS, MAX_PER_DAY } from '../platform/study.js';
+import { buildPlan, replan, slots, wday, isoDay, dayIso, WORKS, WORK_LEVELS, MAX_PER_DAY, lessonTotal } from '../platform/study.js';
 
 const from = isoDay('2026-12-27'); // يوم أحد
 
@@ -55,4 +55,9 @@ test('المؤلفات: الأرقام الدولية صحيحة، وغلاف ك
     assert.equal([...d].reduce((a, x, i) => a + x * (i % 2 ? 3 : 1), 0) % 10, 0, w.n);
     if (w.img) assert.ok(existsSync(new URL('../platform/' + w.img, import.meta.url)), w.img);
   });
+});
+
+test('الحجز: المجموع يتبع عدد الحصص، والموضوع التحضيري بثمن واحد', () => {
+  assert.deepEqual([1, 3, 10, 99, 0, NaN].map((n) => lessonTotal(0, n)), [500, 1500, 5000, 5000, 500, 500]);
+  assert.deepEqual([lessonTotal(1, 4), lessonTotal(2, 1)], [1000, 1000]);
 });
