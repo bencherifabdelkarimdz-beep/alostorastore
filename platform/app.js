@@ -1,5 +1,5 @@
 import { backend, STREAMS, LEVELS, KINDS, TERMS, LINKS, REQ_TYPES, REQ_LABEL, HW, isHwReq, ASK, COURSES, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, TRIAL_DAYS, UNIT_NAMES } from './core.js';
-import { curriculum, unitsIn, findUnit, place, scopeOf, SCOPE_NAMES, TERM_KEYS, weekAt, termAt, weeksText, shelf, BOXES, BAC_BOXES, BAC_TERM } from './curriculum.js';
+import { curriculum, unitsIn, findUnit, place, scopeOf, SCOPE_NAMES, TERM_KEYS, weekAt, termAt, weeksText, shelf, BOXES, BAC_BOXES, BAC_TERM, FUNC_BOXES, FUNC_TERM } from './curriculum.js';
 import { saveOffline, loadOffline, clearOffline } from './offline.js';
 import { bookOf, bookHtml, mountBook, pageJpeg } from './book.js';
 import { KUTUB, KGROUPS, FOR, forStream, topicOf, orderText, ordered } from './kutub.js';
@@ -273,7 +273,7 @@ async function render() {
   }
   if (h === '#/me') return viewMe();
   if (h === '#/all') return viewAll();
-  const tm = h.match(/^#\/term\/(t[123]|bac|other)$/);
+  const tm = h.match(/^#\/term\/(t[123]|bac|func|other)$/);
   if (tm) return viewTerm(tm[1]);
   if (h === '#/mine') return viewMine();
   const um = h.match(/^#\/unit\/(\w+)\/(\w+)$/);
@@ -493,7 +493,7 @@ const cur = () => curriculum(S.profile.level, S.profile.stream);
 const GLYPH = { deriv: 'f ′', exp: 'e<sup>x</sup>', log: 'ln', explog: 'e<sup>x</sup>', lim: 'lim', study: 'f', param: 'f<sub>m</sub>', seq: 'u<sub>n</sub>', primint: '∫', arith: 'ℤ', proba: 'P', complex: 'z', space: 'D', stat: 'Σ', diff: 'y ′', genfun: 'f', bary: 'G', angles: 'θ', homo: 'h', dot: 'u·v', percent: '%', eq2: 'x<sup>2</sup>', num: 'ℝ', vect: 'AB', ref: 'O', alg: 'x', plane: '∆' };
 const SPECIAL = { mix: 'مواضيع شاملة لعدة وحدات', exams: 'الفروض والاختبارات' };
 const unitTitle = (k, term) => SPECIAL[k] || (findUnit(cur(), k, term) || findUnit(cur(), k) || {}).name || UNIT_NAMES[k] || '';
-const termTitle = (k) => (k === 'other' ? 'مواضيع عامة' : k === 'bac' ? BAC_TERM : TERMS[k]);
+const termTitle = (k) => (k === 'other' ? 'مواضيع عامة' : k === 'bac' ? BAC_TERM : k === 'func' ? FUNC_TERM : TERMS[k]);
 const shelfOf = (t) => shelf(t, S.profile.level, whereIs(t));
 const backTo = (t) => { const k = shelfOf(t).term; return `<a class="btn sm noprint" href="#/term/${k}">${ic('back', 16)} ${termTitle(k)}</a>`; };
 const whereText = (t) => { const w = whereIs(t); return w.term === 'other' ? unitTitle(w.unit) : termTitle(w.term) + '، ' + unitTitle(w.unit, w.term); };
@@ -509,8 +509,8 @@ const countText = (L) => ['lesson', 'summary', 'ex', 'bac', 'exam', 'rev'].map((
 // الشعبة والمستوى والسنة بالأصفر الذهبي
 const goldText = (t) => [STREAMS[t.stream], LEVELS[t.level], t.year].filter(Boolean).map((x) => esc(String(x))).join(' · ');
 // غلاف البطاقة بأيقونات موسوعة الأسطورة
-const COVER = { lesson: '📘', serie: '📝', exclusive: '⭐', bac: '🏆', test: '✍️', devoir: '📄', summary: '🗒️', revision: '🔁' };
-const CK = { lesson: '--k:#00774c;--k2:#00a86b', serie: '--k:#1a56c4;--k2:#4a95ff', bac: '--k:#d9560a;--k2:#ff9a3c', exclusive: '--k:#5f1fd0;--k2:#a066ff', summary: '--k:#067484;--k2:#19b7cb', revision: '--k:#a3154f;--k2:#e9558f' };
+const COVER = { lesson: '📘', serie: '📝', exclusive: '⭐', bac: '🏆', test: '✍️', devoir: '📄', summary: '🗒️', revision: '🔁', func: '📈' };
+const CK = { lesson: '--k:#00774c;--k2:#00a86b', serie: '--k:#1a56c4;--k2:#4a95ff', bac: '--k:#d9560a;--k2:#ff9a3c', exclusive: '--k:#5f1fd0;--k2:#a066ff', summary: '--k:#067484;--k2:#19b7cb', revision: '--k:#a3154f;--k2:#e9558f', func: '--k:#a34a00;--k2:#e07a1f' };
 const card = (t, done, fav) => `<a class="card" href="#/topic/${encodeURIComponent(t.id)}"><span class="cover" style="${CK[t.kind] || ''}" aria-hidden="true">${isRef(t) ? '📚' : COVER[t.kind] || '📄'}</span>
         ${done.has(t.id) ? '<span class="done">✓</span>' : ''}${fav.has(t.id) ? '<span class="favmark">⭐</span>' : ''}
         <span class="tag ${t.kind}">${KINDS[t.kind] || ''}</span>${t.private ? ' <span class="tag exclusive">واجب خاص</span>' : ''}${pubVip(t) ? ' ' + STAMP : ''}${t.locked ? ' <span class="tag" style="background:#3a1216;color:#ffb4b4">' + ic('lock', 13) + ' مقفل</span>' : ''}
@@ -554,7 +554,7 @@ const disciplineBlock = () => `<section class="disc"><div><h3>${ic('shield', 20)
 
 /* ---------- ألوان الفصول والوحدة الحالية ---------- */
 // خمري للفصل الأول، أخضر للثاني، أزرق للثالث: اللون نفسه في الرئيسية والبرنامج وصفحة الوحدة
-const TCOL = { t1: '#8f0d05', t2: '#00704a', t3: '#1a5fd0', bac: '#6d22e8' };
+const TCOL = { t1: '#8f0d05', t2: '#00704a', t3: '#1a5fd0', bac: '#6d22e8', func: '#a34a00' };
 const tcol = (k) => TCOL[k] || '#39424f';
 const nowUnit = (term) => { const w = weekAt(Date.now()); return termAt(Date.now()) === term ? (unitsIn(cur(), term).filter((x) => x.w && x.w[0] <= w && w <= x.w[1]).pop() || {}).k : ''; };
 // وحدة اليوم من التوزيع السنوي. في أسابيع الاختبارات نأخذ الوحدة القادمة، ومن لا توزيع له فوحدة آخر موضوع
@@ -584,7 +584,7 @@ const topicRow = (t, done, small) => { const [c, x] = state(t, done); return `<a
 
 /* ---------- فصول السنة، وداخل كل فصل: المواضيع حسب النوع ---------- */
 const inTerm = (term) => (S.topics || []).filter((t) => shelfOf(t).term === term);
-const termKeys = () => [...TERM_KEYS, ...['bac', 'other'].filter((k) => (k === 'bac' && S.profile.level === '3as') || inTerm(k).length)];
+const termKeys = () => [...TERM_KEYS, ...['func', 'bac', 'other'].filter((k) => (k !== 'other' && S.profile.level === '3as') || inTerm(k).length)];
 function termCards() {
   const now = (todayUnit() || {}).term, done = getDone();
   return `<div class="tms">${termKeys().map((k) => { const L = inTerm(k), d = L.filter((t) => done.has(t.id)).length; return `<a class="tm ${k === now ? 'now' : ''}" style="--c:${tcol(k)}" href="#/term/${k}"><span><b>${termTitle(k)}</b><small>${L.length ? count(L.length, N.exam) + (d ? `، أنجزت ${d}` : '') : 'لا مواضيع بعد'}</small></span>${k === now ? '<em>أنت هنا</em>' : ic('fwd', 20)}</a>`; }).join('')}</div>`;
@@ -596,9 +596,9 @@ function viewTerm(term) {
   const order = TERM_KEYS.flatMap((k) => unitKeys(k).map((u) => k + '/' + u)), at = (t) => { const w = whereIs(t), i = order.indexOf(w.term + '/' + w.unit); return i < 0 ? 999 : i; };
   const small = (t) => { const w = whereIs(t); return [esc(unitTitle(w.unit === 'exams' ? 'mix' : w.unit, w.term)), t.private ? 'واجب خاص' : ''].filter(Boolean).join('، '); };
   const sub2 = (t, k) => (k === 'exam' ? KINDS[t.kind] || '' : small(t));
-  const F = Object.entries(term === 'bac' ? BAC_BOXES : BOXES).map(([k, name]) => [k, name, L.filter((t) => shelfOf(t).box === k).map((t, i) => [t, i]).sort((a, b) => at(a[0]) - at(b[0]) || a[1] - b[1]).map((x) => x[0])]).filter((x) => x[2].length);
+  const F = Object.entries(term === 'bac' ? BAC_BOXES : term === 'func' ? FUNC_BOXES : BOXES).map(([k, name]) => [k, name, L.filter((t) => shelfOf(t).box === k).map((t, i) => [t, i]).sort((a, b) => at(a[0]) - at(b[0]) || a[1] - b[1]).map((x) => x[0])]).filter((x) => x[2].length);
   root.innerHTML = `${top()}
-  <main class="wrap term" style="--c:${tcol(term)}"><div class="vh band"><a class="btn sm" href="#/plan">${ic('back', 16)} الأقسام</a><h1>${termTitle(term)}</h1><p class="crumb">${LEVELS[S.profile.level] || ''} <i aria-hidden="true">◂</i> ${STREAMS[S.profile.stream] || ''}</p></div>
+  <main class="wrap term" style="--c:${tcol(term)}"><div class="vh band"><a class="btn sm" href="#/plan">${ic('back', 16)} الأقسام</a><h1>${termTitle(term)}</h1><p class="crumb">${LEVELS[S.profile.level] || ''} <i aria-hidden="true">◂</i> ${STREAMS[S.profile.stream] || ''}</p>${term === 'func' ? '<p>دوال مقترحة لبكالوريا 2027، مع المتتاليات والتكاملات.</p>' : ''}</div>
    ${units ? `<div class="picks" role="group" aria-label="طريقة العرض">${[['type', 'حسب النوع'], ['unit', 'حسب الوحدة']].map(([k, t]) => `<button class="${by === k ? 'on' : ''}" aria-pressed="${by === k}" data-act="tview" data-k="${k}">${t}</button>`).join('')}</div>` : ''}
    ${by === 'unit' ? unitKeys(term).map((k, i) => unitRow(term, k, i, now.term === term && now.k === k)).join('')
     : F.map(([k, name, X], i) => `<details class="fd" ${i === 0 || X.length <= 3 ? 'open' : ''}><summary><b>${name}</b><small>${count(X.length, N.exam)}</small></summary><div class="rows">${X.map((t) => topicRow(t, done, sub2(t, k))).join('')}</div></details>`).join('') || `<div class="empty">لا مواضيع في ${termTitle(term)} بعد.${units ? ' اضغط «حسب الوحدة» لترى برنامجه.' : ''}</div>`}
