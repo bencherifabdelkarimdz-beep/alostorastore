@@ -1,5 +1,6 @@
 import { backend, STREAMS, LEVELS, KINDS, TERMS, LINKS, REQ_TYPES, REQ_LABEL, HW, isHwReq, ASK, COURSES, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, TRIAL_DAYS, UNIT_NAMES } from './core.js';
 import { curriculum, unitsIn, findUnit, place, scopeOf, SCOPE_NAMES, TERM_KEYS, weekAt, termAt, weeksText, shelf, BOXES, BAC_BOXES, BAC_TERM, FUNC_BOXES, FUNC_TERM } from './curriculum.js';
+import { FIELDS, markOf, showMark, CLS, parseJoin } from './marks.js';
 import { saveOffline, loadOffline, clearOffline } from './offline.js';
 import { bookOf, bookHtml, mountBook, pageJpeg } from './book.js';
 import { KUTUB, KGROUPS, FOR, forStream, topicOf, orderText, ordered } from './kutub.js';
@@ -179,7 +180,7 @@ function deviceId() {
   try { let d = localStorage.getItem('alo-device'); if (!d && (d = adoptDevice())) localStorage.setItem('alo-device', d); if (!d) { d = (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2)); localStorage.setItem('alo-device', d); } return d; } catch (e) { return 'nolocalstorage'; }
 }
 /* ---------- الواجبات المنزلية والإشعارات ---------- */
-const isHw = (n) => n.kind === 'hw';
+const isHw = (n) => n.kind === 'hw', isMark = (n) => n.kind === 'mark';
 const hwReqs = (n) => S.reqs.filter((r) => r.type === HW + n.id);
 const hwTodo = () => S.notes.filter((n) => isHw(n) && !hwReqs(n).length);
 const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
@@ -192,14 +193,14 @@ function watchNotes() {
     const before = new Set(S.notes.map((n) => n.id));
     S.notes = ns;
     const fresh = ns.filter((n) => !n.read && !told.has(n.id));
-    fresh.forEach((n) => { told.add(n.id); toast(n.text, isHw(n) ? 'ok' : ''); if (!isHw(n)) backend.markRead(n.id).catch(() => {}); });
+    fresh.forEach((n) => { told.add(n.id); toast(n.text, isHw(n) ? 'ok' : ''); if (!isHw(n) && !isMark(n)) backend.markRead(n.id).catch(() => {}); });
     if (S.topics) saveOffline(uid, S);
     // وصل واجب أو قبول أو فتح والمنصة مفتوحة: نعيد قراءة المواضيع كي لا تبقى مقفلة أمام التلميذ حتى يعيد فتح المنصة
     const at = /^#\/topic\/(.+)$/.exec(location.hash), shut = () => !!at && (S.topics || []).some((t) => t.id === decodeURIComponent(at[1]) && t.locked), was = shut();
     if (S.topics && ns.some((n) => !before.has(n.id) && (isHw(n) ? !S.topics.some((t) => t.id === n.topicId && !t.locked) : !n.read))) {
       try { const pr = await backend.getProfile(uid), tp = await backend.listTopicsForStudent(pr); S.profile = pr; S.topics = tp; saveOffline(uid, S); } catch (e) { /* عند الزيارة التالية */ }
     }
-    if ((/^#\/(homework|mine|plan|me)?$/.test(location.hash || '#/') || (was && !shut())) && !typing()) render();
+    if ((/^#\/(homework|mine|plan|me|marks)?$/.test(location.hash || '#/') || (was && !shut())) && !typing()) render();
   });
 }
 const quick = (p, t = 9000) => Promise.race([p, new Promise((_, no) => setTimeout(() => no({ code: 'unavailable' }), t))]);
@@ -236,6 +237,7 @@ async function render() {
   if (h === '#/install') { root.innerHTML = `${demoBar()}${header('')}${installHtml()}`; return wireInstall(root); }
   leaveInstall();
   if (h === '#/check') { root.innerHTML = `${demoBar()}${header('')}${checkHtml()}`; return runCheck(root); }
+  if (parseJoin(h)) joinKeep(h);
   if (!S.user) return viewAuth();
   // قبل كل الأقفال: من لم يُقبل بعد، أو رُفض، أو غيّر جهازه، يستطيع حذف حسابه أيضا
   if (h === '#/delete') return viewDelete();
@@ -271,6 +273,8 @@ async function render() {
     if (pl[1] && S.profile.preview && LEVELS[pl[1]]) { const st = streamsForLevel(pl[1]).includes(pl[2]) ? pl[2] : defStream(pl[1]); if (!mine(pl[1], st)) return window.__pv(pl[1] + '/' + st); }
     return viewPlan(pl[1], pl[2]);
   }
+  if (parseJoin(h)) return viewJoin(parseJoin(h));
+  if (h === '#/marks' && S.profile.cls) return viewMarks();
   if (h === '#/me') return viewMe();
   if (h === '#/all') return viewAll();
   const tm = h.match(/^#\/term\/(t[123]|bac|func|other)$/);
@@ -656,6 +660,7 @@ function viewDash() {
    </div></section>
    <div class="wrap">
    ${sub(p).active ? '' : subBanner(p)}
+   ${newMarks().length ? marksBox() : ''}
    <section class="gift"><h2>${!S.topics ? 'جارٍ التحميل…' : now ? `📖 درس اليوم: <a href="#/unit/${now.term}/${now.k}">${esc(unitTitle(now.k, now.term))}</a>` : '📖 مواضيعك'}</h2>
      <p>${now && u ? [week ? 'وصلنا إلى الأسبوع ' + week : '', termTitle(now.term)].filter(Boolean).join('، ') : `${LEVELS[p.level] || ''}، ${STREAMS[p.stream] || ''}`}</p>
      ${go ? `<a class="go" href="#/topic/${encodeURIComponent(go.id)}"><span><small>${lastT ? 'تابع من حيث توقفت' : 'آخر موضوع منشور'}</small><b>${esc(go.title)}</b></span>${ic('fwd', 24)}</a>` : ''}</section>
@@ -666,6 +671,7 @@ function viewDash() {
      ${tile('#/homework', 'hw', '#1f6feb', 'واجباتي', todo ? count(todo, ['واجب ينتظرك', 'واجبان ينتظرانك', 'واجبات تنتظرك', 'واجبًا ينتظرك']) : '')}
      ${tile(fresh ? '#/topic/' + encodeURIComponent(fresh.id) : '#/all', 'news', '#e91e63', 'جديد الأسطورة', fresh ? fmtDate(pubAt(fresh)) : '')}
      ${tile('#/services', 'zoom', '#0aa7b8', 'حصة على زوم')}</nav>
+   ${newMarks().length ? '' : marksBox()}
    ${isBac() ? kutubBox() : ''}
    ${hwBanner()}
    ${block('مواضيعك المفتوحة لك', mineL.slice(0, 3), own > 3 ? `<a class="row more" href="#/mine"><span><b>كل مواضيعك المفتوحة: ${own}</b></span>${ic('fwd', 20)}</a>` : '')}
@@ -692,6 +698,7 @@ function viewMe() {
    ${subBanner(p)}
    <div class="rows">
     ${row('#/homework', 'inbox', 'واجباتي المنزلية', todo ? count(todo, ['واجب ينتظر حلك', 'واجبان ينتظران حلك', 'واجبات تنتظر حلك', 'واجبًا ينتظر حلك']) : 'لا واجب ينتظر حلك')}
+    ${p.cls ? row('#/marks', 'cap', 'علاماتي', 'قسم ' + esc(p.clsName || '') + ' بالثانوية') : ''}
     ${isBac() ? row('#/kutub', 'book', KTITLE, 'كتب تلاميذ البكالوريا') : ''}
     ${row('#/services', 'chat', 'خدمات الأستاذ', 'فتح الدورات، حصة زوم، الكتب، خطة عمل')}
    </div>
@@ -858,11 +865,52 @@ function viewKutub() {
 
 /* ---------- خانة إشعارات التلميذ: ما الذي تم قبوله/فتحه ---------- */
 function notesBox() {
-  const L = (S.notes || []).filter((n) => !isHw(n)).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 6);
+  const L = (S.notes || []).filter((n) => !isHw(n) && n.kind !== 'cls').sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 6);
   if (!L.length) return '';
-  const row = (n) => `<${n.topicId ? `a href="#/topic/${encodeURIComponent(n.topicId)}"` : 'div'} class="noteItem"><span class="nok">✓</span><div class="grow"><span>${esc(n.text)}</span><small class="meta">${fmtDate(n.createdAt)}</small></div></${n.topicId ? 'a' : 'div'}>`;
+  const to = (n) => (n.topicId ? '#/topic/' + encodeURIComponent(n.topicId) : isMark(n) && S.profile.cls ? '#/marks' : '');
+  const row = (n) => `<${to(n) ? `a href="${to(n)}"` : 'div'} class="noteItem"><span class="nok">✓</span><div class="grow"><span>${esc(n.text)}</span><small class="meta">${fmtDate(n.createdAt)}</small></div></${to(n) ? 'a' : 'div'}>`;
   return `<div class="notesbox"><div class="nbh"><b>🔔 إشعاراتك</b></div>${row(L[0])}
    ${L.length > 1 ? `<details><summary>إشعارات سابقة (${L.length - 1})</summary>${L.slice(1).map(row).join('')}</details>` : ''}</div>`;
+}
+
+/* ---------- علاماتي: لتلاميذ أقسام الأستاذ بالثانوية فقط ---------- */
+// رابط القسم يُحفظ على الجهاز: قد يفتحه من لم يُقبل بعد، فيجده في الرئيسية بعد قبوله
+const JK = 'alo-join';
+const joinSaved = () => { try { return localStorage.getItem(JK) || ''; } catch (e) { return ''; } };
+const joinKeep = (h) => { try { if (h) localStorage.setItem(JK, h); else localStorage.removeItem(JK); } catch (e) { /* لهذه الزيارة فقط */ } };
+const newMarks = () => S.notes.filter((n) => isMark(n) && !n.read);
+// إعلان في الرئيسية يبقى حتى يفتح التلميذ علاماته
+function marksBox() {
+  const j = !S.profile.cls && parseJoin(joinSaved());
+  if (j && !S.profile.preview) return `<a class="promo hwb mkb" href="${esc(joinSaved())}"><div><b>هل أنت من قسم ${esc(j.name)} بالثانوية؟</b><span>أرسل طلبك إلى الأستاذ لتظهر لك علاماتك.</span></div><span class="btn pri">تابع</span></a>`;
+  if (!S.profile.cls) return '';
+  const n = newMarks()[0];
+  return `<a class="promo hwb mkb" href="#/marks"><div><b>${n ? esc(n.text) : '📊 علاماتي'}</b><span>قسم ${esc(S.profile.clsName || '')}، الأستاذ بن شريف عبد الكريم</span></div><span class="btn ${n ? 'pri' : ''}">${n ? 'شاهد علامتك' : 'افتحها'}</span></a>`;
+}
+function viewMarks() {
+  const p = S.profile, now = termAt(Date.now()), T = TERM_KEYS.filter((t) => t === now || FIELDS.some(([k]) => markOf(p, t, k) !== null)).sort((a, b) => (b === now) - (a === now) || TERM_KEYS.indexOf(b) - TERM_KEYS.indexOf(a));
+  // الجديد يبقى مميزا حتى يغادر التلميذ المنصة، والإعلان يختفي من الرئيسية
+  S.mnew = S.mnew || new Set();
+  if (!S.offline) newMarks().forEach((n) => { n.read = true; (n.keys || []).forEach((k) => S.mnew.add(n.term + k)); backend.markRead(n.id).catch(() => {}); });
+  root.innerHTML = `${top()}
+  <main class="wrap marks"><div class="vh band"><a class="btn sm" href="#/">${ic('back', 16)} الرئيسية</a><h1>علاماتي</h1><p>${esc(p.name)}، قسم ${esc(p.clsName || '')}</p></div>
+   ${T.map((t) => { const L = FIELDS.map(([k, n]) => [k, n, markOf(p, t, k)]).filter((x) => x[2] !== null); return `<section class="mterm" style="--c:${tcol(t)}"><h2>${TERMS[t]}</h2>${L.length ? `<dl>${L.map(([k, n, v]) => `<div><dt>${n}${S.mnew.has(t + k) ? ' <em>جديدة</em>' : ''}</dt><dd><bdi dir="ltr"><b>${showMark(v)}</b>/20</bdi></dd></div>`).join('')}</dl>` : '<p class="meta">لم يضع الأستاذ علامات هذا الفصل بعد. يصلك إشعار عند وضعها.</p>'}</section>`; }).join('')}
+   <p class="meta">علاماتك لا يراها إلا أنت والأستاذ. إن وجدت خطأ فراجع الأستاذ في القسم.</p></main>${footer()}`;
+  acts({ install: doInstall });
+}
+// رابط القسم: طلب يؤكده الأستاذ. لا يُظهر شيئا لمن ليس من تلاميذه
+function viewJoin(c) {
+  const p = S.profile, sent = S.reqs.some((r) => r.type === CLS + c.cid && r.status === 'new'), inIt = p.cls === c.cid;
+  if (sent || inIt) joinKeep('');
+  root.innerHTML = `${top()}
+  <main class="wrap"><div class="panel" style="max-width:520px;margin:24px auto;text-align:center"><h1 style="margin-top:0;font-size:1.5em">قسم ${esc(c.name)}</h1>
+   ${inIt ? '<p>أنت مسجل في هذا القسم.</p><a class="btn pri" href="#/marks">افتح علاماتي</a>' : sent ? '<p>طلبك عند الأستاذ. يصلك إشعار عندما يؤكده.</p><a class="btn" href="#/">الرئيسية</a>'
+    : `<p>هذا الرابط لتلاميذ الأستاذ بن شريف عبد الكريم في الثانوية. أرسل طلبك باسم <b>${esc(p.name)}</b>، وبعد أن يؤكده الأستاذ تظهر لك علاماتك.</p><button class="btn pri" data-act="join" ${p.preview ? 'disabled' : ''}>أنا من هذا القسم</button>`}</div></main>${footer()}`;
+  acts({ install: doInstall, join: async (el) => {
+    el.disabled = true;
+    const r = { uid: S.user.uid, name: p.name, email: S.user.email, phone: p.phone || '', type: CLS + c.cid, message: 'أنا من تلاميذ قسم ' + c.name };
+    try { await sendReq(r); S.reqs = [{ ...r, id: 'l' + Date.now(), status: 'new', createdAt: Date.now() }, ...S.reqs]; joinKeep(''); viewJoin(c); } catch (e) { toast(arErr(e), 'err'); el.disabled = false; }
+  } });
 }
 
 /* ---------- واجباتي المنزلية ---------- */

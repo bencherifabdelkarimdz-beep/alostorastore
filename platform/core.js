@@ -1,5 +1,6 @@
 // الطبقة المشتركة بين صفحة التلميذ وصفحة المشرف: الثوابت، عرض النصوص والرياضيات، وخلفية البيانات.
 import { CONFIG } from './firebase-config.js';
+import { CLS } from './marks.js';
 export { UNIT_NAMES, UNIT_ORDER } from './curriculum.js';
 
 export const DEMO = !CONFIG || !CONFIG.apiKey;
@@ -51,7 +52,7 @@ export const VIP_EMAIL = 'vip@alostora.dz';
 // موضوع بطلب (ask): لا يفتحه القبول ولا «فتح كل المواضيع»، بل يطلبه التلميذ من صفحته ويفعّله الأستاذ له وحده. النوع ask:<معرّف الموضوع>
 export const ASK = 'ask:';
 export const isAskReq = (r) => String(r.type || '').startsWith(ASK);
-export const REQ_LABEL = (t) => (isAskReq({ type: t }) ? 'تفعيل موضوع' : '') || REQ_TYPES[t] || { vip: 'فتح المواضيع الحصرية' }[t] || t;
+export const REQ_LABEL = (t) => (isAskReq({ type: t }) ? 'تفعيل موضوع' : String(t || '').startsWith(CLS) ? 'الانضمام إلى قسم الأستاذ بالثانوية' : '') || REQ_TYPES[t] || { vip: 'فتح المواضيع الحصرية' }[t] || t;
 // حل واجب منزلي: يُحفظ في requests بنوع hw:<معرّف الواجب>، فلا يحتاج إلى تغيير قواعد Firestore
 export const HW = 'hw:';
 export const isHwReq = (r) => String(r.type || '').startsWith(HW);
@@ -338,6 +339,47 @@ async function firebaseBackend() {
         await b.commit();
       }
     },
+    // ---- أقسام الأستاذ بالثانوية: القسم وثيقة في notifications باسم المشرف (لا يقرؤها تلميذ)، فلا يلزم تغيير قواعد Firestore ----
+    async listClasses() {
+      const s = await S.getDocs(S.query(S.collection(db, 'notifications'), S.where('kind', '==', 'cls')));
+      return s.docs.map((d) => ({ doc: d.id, ...d.data() })).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+    },
+    // القواعد لا تسمح بتعديل وثيقة إشعار، فتغيير الاسم حذف ثم إنشاء بالمعرّف cid نفسه
+    async saveClass({ doc, cid, name, level, stream }, uids) {
+      const c = { cid: cid || rid(), name, level, stream }, b = S.writeBatch(db);
+      if (doc) b.delete(S.doc(db, 'notifications', doc));
+      b.set(S.doc(S.collection(db, 'notifications')), { uid: auth.currentUser.uid, kind: 'cls', ...c, read: true, createdAt: S.serverTimestamp() });
+      uids.forEach((u) => b.update(S.doc(db, 'users', u), { clsName: name }));
+      await b.commit();
+      return c;
+    },
+    async deleteClass(c, uids) {
+      const b = S.writeBatch(db);
+      b.delete(S.doc(db, 'notifications', c.doc));
+      uids.forEach((u) => b.update(S.doc(db, 'users', u), { cls: '', clsName: '' }));
+      await b.commit();
+    },
+    async setClass(uid, c, text) {
+      const b = S.writeBatch(db);
+      b.update(S.doc(db, 'users', uid), { cls: c ? c.cid : '', clsName: c ? c.name : '' });
+      if (text) b.set(S.doc(S.collection(db, 'notifications')), { uid, kind: 'mark', keys: [], text, read: false, createdAt: S.serverTimestamp() });
+      await b.commit();
+      if (text) pushed([{ uid, title: 'منصة الأسطورة', body: text, url: '#/marks' }]);
+    },
+    // العلامة وإشعارها معا: لا إشعار دون علامة، ولا علامة دون إشعار
+    async saveMarks(items) {
+      for (let i = 0; i < items.length; i += 150) {
+        const b = S.writeBatch(db), out = [];
+        for (const x of items.slice(i, i + 150)) {
+          b.update(S.doc(db, 'users', x.uid), Object.fromEntries(Object.entries(x.set).map(([k, v]) => [`marks.${x.term}.${k}`, v === null ? S.deleteField() : v])));
+          if (!x.text) continue;
+          b.set(S.doc(S.collection(db, 'notifications')), { uid: x.uid, kind: 'mark', term: x.term, keys: x.keys, text: x.text, read: false, createdAt: S.serverTimestamp() });
+          out.push({ uid: x.uid, title: 'منصة الأسطورة', body: x.text, url: '#/marks' });
+        }
+        await b.commit();
+        if (out.length) pushed(out);
+      }
+    },
     watchSubmissions: (cb) => S.onSnapshot(S.query(S.collection(db, 'requests'), S.where('type', '>=', HW), S.where('type', '<', 'hw;')),
       (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data(), createdAt: ms(d.data().createdAt) })).sort((a, b) => b.createdAt - a.createdAt)), () => {}),
     markRead: (id) => S.updateDoc(S.doc(db, 'notifications', id), { read: true }),
@@ -520,6 +562,19 @@ function demoBackend() {
       const ids = rows.map((x) => x.id); jset('alo_nt', jget('alo_nt').filter((n) => !ids.includes(n.id)));
       for (const x of rows) if (x.revoke) { const p = data.users[x.uid].profile; p.vipTopics = (p.vipTopics || []).filter((t) => t !== x.topicId); } save();
     },
+    async listClasses() { return jget('alo_cls').sort((a, b) => a.name.localeCompare(b.name, 'ar')); },
+    async saveClass({ cid, name, level, stream }, uids) { const c = { cid: cid || rid(), name, level, stream }; jset('alo_cls', [...jget('alo_cls').filter((x) => x.cid !== c.cid), c]); uids.forEach((u) => { data.users[u].profile.clsName = name; }); save(); return c; },
+    async deleteClass(c, uids) { jset('alo_cls', jget('alo_cls').filter((x) => x.cid !== c.cid)); uids.forEach((u) => Object.assign(data.users[u].profile, { cls: '', clsName: '' })); save(); },
+    async setClass(uid, c, text) { Object.assign(data.users[uid].profile, { cls: c ? c.cid : '', clsName: c ? c.name : '' }); save(); if (text) jset('alo_nt', [...jget('alo_nt'), { id: 'n' + rid(), uid, kind: 'mark', keys: [], text, read: false, createdAt: Date.now() }]); },
+    async saveMarks(items) {
+      const a = jget('alo_nt');
+      for (const x of items) {
+        const p = data.users[x.uid].profile, m = ((p.marks = p.marks || {})[x.term] = p.marks[x.term] || {});
+        for (const [k, v] of Object.entries(x.set)) if (v === null) delete m[k]; else m[k] = v;
+        if (x.text) a.push({ id: 'n' + rid(), uid: x.uid, kind: 'mark', term: x.term, keys: x.keys, text: x.text, read: false, createdAt: Date.now() });
+      }
+      save(); jset('alo_nt', a);
+    },
     watchSubmissions: (cb) => watch(() => jget('alo_req').filter(isHwReq).sort((a, b) => b.createdAt - a.createdAt), cb),
     async shutVip(uid, ids) { const p = data.users[uid].profile; p.vipTopics = (p.vipTopics || []).filter((x) => !ids.includes(x)); save(); },
     async setVipTopics(uid, ids) { const p = data.users[uid].profile; p.vipTopics = [...new Set([...(p.vipTopics || []), ...ids])]; save(); },
@@ -554,7 +609,7 @@ function demoBackend() {
       c.used = true; c.usedBy = uid; c.usedAt = Date.now(); pr.subUntil = until; pr.lastCode = code; save();
       return until;
     },
-    resetDemo() { localStorage.removeItem('alo_nt'); localStorage.removeItem('alo_req'); data = seed(); data.codes = data.codes || {}; save(); emit(); }
+    resetDemo() { localStorage.removeItem('alo_nt'); localStorage.removeItem('alo_req'); localStorage.removeItem('alo_cls'); data = seed(); data.codes = data.codes || {}; save(); emit(); }
   };
 }
 

@@ -112,3 +112,22 @@ html.waraq body:not(.g-explore) .unit .utabs button.on{background:var(--c);borde
 .ed .pv{font-family:Naskh,Cairo,serif;color:#111;background:#fff;border:0;border-radius:3px;box-shadow:0 3px 14px #1b1f2a26;backdrop-filter:none;-webkit-backdrop-filter:none}.ed .pv .pvl{height:40px;margin:0;padding:0}.ed .pv :is(h3,h4){color:#111;font-size:1.1em}.ed .pv .pvt{font-size:1.35em;text-align:center;border-top:2px solid #111;padding-top:10px}
 @media(max-width:860px){.ed{margin-inline:0;border-radius:0;padding-inline:16px}.ed .editor{grid-template-columns:minmax(0,1fr)}.tpls{grid-template-columns:repeat(2,minmax(0,1fr))}.tpl b{font-size:1.15rem;height:80px}.ed .sticky{position:static}}
 .ed .editor #st{min-height:320px}.ed .editor #so{min-height:200px}.ed .editor #qz{min-height:160px}
+/* علاماتي وأقسام الأستاذ بالثانوية */
+.mterm{background:#fff;border:1px solid #e8e2dd;border-radius:16px;padding:14px 18px;margin:0 0 16px;color:#14161c}
+.mterm h2{margin:0 0 6px;font-size:1.2rem;color:var(--c)}.mterm dl{margin:0}
+.mterm dl>div{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:52px}.mterm dl>div+div{border-top:1px solid #ece7e2}
+.mterm dt{font-weight:700}.mterm dt em{font-style:normal;font-size:.78rem;background:#e3170a;color:#fff;border-radius:20px;padding:2px 10px;white-space:nowrap}
+.mterm dd{margin:0;color:#4a5262;white-space:nowrap}.mterm dd b{font-size:1.45rem;color:#14161c}
+.qcls,.qpick{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.qcls button,.qpick button{min-height:44px;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:10px;padding:6px 14px;font:inherit;font-weight:700;cursor:pointer}
+.qcls button.on,.qpick button.on{background:var(--gold);color:#0b1612;border-color:transparent}.qcls .add{border-style:dashed}
+.qcls small,.qpick small{font-weight:400}.qreq{margin-bottom:16px}.qform{max-width:560px;margin-bottom:18px}.qform h3{margin:0}.qform .btn{margin-top:16px}
+.qhead{margin:18px 0 12px}.qhead h3{margin:0 0 4px;font-size:1.3rem}.qhead h3 small{font-size:.9rem;font-weight:400;color:var(--mut)}.qhead .bar{margin:0;gap:8px}
+.qmarks{max-width:640px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px 0}.qmarks h4{margin:0;font-size:1.1rem}
+.qrow{display:flex;align-items:center;gap:8px;min-height:56px;border-top:1px solid var(--line)}
+.qrow label{flex:1;min-width:0;margin:0;font-size:1rem;color:var(--text);overflow-wrap:anywhere}.qrow input{width:84px;flex:none;text-align:center;font-size:1.15rem;font-weight:700;padding:8px}.qrow span{color:var(--mut)}
+.qrow input[aria-invalid=true]{border-color:var(--red);color:var(--red)}
+.qsave{position:sticky;bottom:0;margin:0 -16px;padding:10px 16px;background:var(--card);border-top:1px solid var(--line);border-radius:0 0 14px 14px}.qsave .btn{width:100%;margin:0}.qsave .btn:disabled{opacity:.55;cursor:default;transform:none}
+.qall{margin:18px 0}.qall summary{cursor:pointer;font-weight:700;padding:10px 0}.qscroll{overflow-x:auto}.qall table{border-collapse:collapse;min-width:100%}
+.qall th,.qall td{border:1px solid var(--line);padding:8px 10px;text-align:center;white-space:nowrap}.qall tbody th{text-align:start;position:sticky;inset-inline-start:0;background:var(--card)}
+.pickbox label[hidden]{display:none}
