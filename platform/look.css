@@ -135,3 +135,8 @@ html.waraq body:not(.g-explore) .unit .utabs button.on{background:var(--c);borde
 .pmark{font-size:1.1rem;margin:0}.pmark b{font-size:1.7rem;color:var(--c)}.brm{padding:10px 18px}.brm h2{font-size:1.05rem}.brm dl>div{min-height:36px;padding:2px 0}.brm dd b{font-size:1.1rem}
 .qpaper{max-width:640px;margin:14px 0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}.qpaper h4{margin:0}.qpaper .bar{margin:0}
 .pbox{color-scheme:dark}.pscroll{overflow:auto;min-height:0}.pscroll [data-p][hidden]{display:none}.pbox fieldset{border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:4px 12px}.pbox legend{color:var(--mut);font-size:.9rem}.pbox textarea{min-height:104px}.pbox .chk{min-height:44px;margin:0}.pbox .chk input{width:20px;height:20px;flex:none}
+.qrow label small{color:var(--mut);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:.78rem;white-space:nowrap}.qfile{margin:0 0 14px;gap:8px}
+.qpanel{max-width:640px;margin:0 0 14px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px 16px 10px}.qpanel summary{cursor:pointer;font-weight:700;padding:10px 0}
+.qm{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;border-top:1px solid var(--line);padding:10px 0}.qm>div{grid-column:1/-1}.qm small{display:block;color:var(--mut)}.qm select{min-width:0;width:100%;margin:0}.qm .btn{margin:0;min-height:44px}
+.qimp p{margin:6px 0}.qimp summary{cursor:pointer;min-height:44px;line-height:44px}.qimp ul{margin:0;padding-inline-start:20px}.pbox .qimp{padding:10px 12px}
+.qlink .help{margin:0 0 12px}.qpanel .qm:first-of-type{margin-top:10px}

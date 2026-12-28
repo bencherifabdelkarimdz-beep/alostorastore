@@ -345,13 +345,14 @@ async function firebaseBackend() {
       return s.docs.map((d) => ({ doc: d.id, ...d.data() })).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
     },
     // القواعد لا تسمح بتعديل وثيقة إشعار، فتغيير الاسم حذف ثم إنشاء بالمعرّف cid نفسه
-    async saveClass({ doc, cid, name, level, stream }, uids) {
-      const c = { cid: cid || rid(), name, level, stream }, b = S.writeBatch(db);
+    async saveClass({ doc, cid, name, level, stream, fid, roster }, uids) {
+      // roster قائمة القسم الرسمية بترتيبها [{ n الاسم, u حساب التلميذ إن سجل, m علامات من لم يسجل }]: في وثيقة لا يقرؤها إلا الأستاذ
+      const c = { cid: cid || rid(), name, level, stream, ...(fid ? { fid } : {}), ...(roster ? { roster } : {}) }, b = S.writeBatch(db), ref = S.doc(S.collection(db, 'notifications'));
       if (doc) b.delete(S.doc(db, 'notifications', doc));
-      b.set(S.doc(S.collection(db, 'notifications')), { uid: auth.currentUser.uid, kind: 'cls', ...c, read: true, createdAt: S.serverTimestamp() });
+      b.set(ref, { uid: auth.currentUser.uid, kind: 'cls', ...c, read: true, createdAt: S.serverTimestamp() });
       uids.forEach((u) => b.update(S.doc(db, 'users', u), { clsName: name }));
       await b.commit();
-      return c;
+      return { doc: ref.id, ...c };
     },
     async deleteClass(c, uids) {
       const b = S.writeBatch(db);
@@ -603,7 +604,7 @@ function demoBackend() {
       for (const x of rows) if (x.revoke) { const p = data.users[x.uid].profile; p.vipTopics = (p.vipTopics || []).filter((t) => t !== x.topicId); } save();
     },
     async listClasses() { return jget('alo_cls').sort((a, b) => a.name.localeCompare(b.name, 'ar')); },
-    async saveClass({ cid, name, level, stream }, uids) { const c = { cid: cid || rid(), name, level, stream }; jset('alo_cls', [...jget('alo_cls').filter((x) => x.cid !== c.cid), c]); uids.forEach((u) => { data.users[u].profile.clsName = name; }); save(); return c; },
+    async saveClass({ cid, name, level, stream, fid, roster }, uids) { const c = { cid: cid || rid(), name, level, stream, fid, roster }; jset('alo_cls', [...jget('alo_cls').filter((x) => x.cid !== c.cid), c]); uids.forEach((u) => { data.users[u].profile.clsName = name; }); save(); return c; },
     async deleteClass(c, uids) { jset('alo_cls', jget('alo_cls').filter((x) => x.cid !== c.cid)); uids.forEach((u) => Object.assign(data.users[u].profile, { cls: '', clsName: '' })); save(); },
     async setClass({ uid }, c, text) { Object.assign(data.users[uid].profile, { cls: c ? c.cid : '', clsName: c ? c.name : '' }); save(); if (text) jset('alo_nt', [...jget('alo_nt'), { id: 'n' + rid(), uid, kind: 'mark', keys: [], text, read: false, createdAt: Date.now() }]); },
     async listPapers(c) { return demoPapers.filter((p) => p.cid === c.cid); },

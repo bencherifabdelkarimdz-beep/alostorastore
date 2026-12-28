@@ -1,6 +1,7 @@
 // لوحة المشرف: أقسام الأستاذ بالثانوية، ووضع العلامات. العلامة والإشعار يُكتبان معا في عملية واحدة
-import { backend, STREAMS, LEVELS, TERMS, streamsForLevel, esc, toast, arErr } from './core.js?v=publish10';
+import { backend, STREAMS, LEVELS, TERMS, streamsForLevel, esc, toast, arErr } from './core.js?v=publish11';
 import { termAt, TERM_KEYS } from './curriculum.js';
+import { matchName } from './xlsx.js';
 import { FIELDS, PAPERS, fieldName, markOf, showMark, parseMark, markText, CLS, joinReqs, joinHash } from './marks.js';
 
 const Q = { list: null, cid: '', term: termAt(Date.now()), k: 'w1', draft: {}, form: false, papers: {} };
@@ -20,23 +21,48 @@ export function paneQism(pane, X) {
   const again = () => paneQism(pane, X), L = Q.list, c = L.find((x) => x.cid === Q.cid) || L[0];
   Q.cid = c ? c.cid : '';
   const members = (x) => X.users.filter((u) => u.cls === x.cid && u.status === 'approved').sort(byName);
-  const M = c ? members(c) : [], reqs = joinReqs(X.reqs);
-  const drafts = (x) => { const ids = new Set(members(x).map((u) => u.uid)); return Object.keys(Q.draft).filter((d) => ids.has(d.split('|')[0])); };
+  // صفوف القسم: القائمة الرسمية بترتيبها، ثم من انضم وليس فيها. من لم يسجل بعد تُحفظ علاماته في القائمة حتى يسجل
+  const rowsOf = (x) => {
+    const U = members(x), R = x.roster || [], used = new Set(), out = R.map((r, i) => { const u = r.u && U.find((y) => y.uid === r.u); if (u) used.add(u.uid); return u ? { uid: u.uid, name: r.n, i, user: u, marks: u.marks } : { uid: `${x.cid}#${i}`, name: r.n, i, user: null, marks: r.m || {} }; });
+    return [...out, ...U.filter((u) => !used.has(u.uid)).map((u) => ({ uid: u.uid, name: u.name, i: -1, user: u, marks: u.marks }))];
+  };
+  const M = c ? rowsOf(c) : [], reqs = joinReqs(X.reqs), keep = async (x) => { const n = await backend.saveClass(x, []); Q.list = (Q.list || L).map((y) => (y.cid === n.cid ? n : y)); return n; };
+  // ربط حساب باسمه في القائمة: علاماته المحفوظة فيها تنتقل إليه ويصله إشعارها
+  const link = async (x, pairs) => {
+    if (!pairs.length) return x;
+    const roster = x.roster.map((y) => ({ ...y })), items = [];
+    for (const [u, i] of pairs) {
+      const m = roster[i].m || {};
+      for (const t of Object.keys(m)) { const ks = Object.keys(m[t]).filter((k) => markOf(u, t, k) === null); if (ks.length) items.push({ uid: u.uid, term: t, set: Object.fromEntries(ks.map((k) => [k, m[t][k]])), keys: ks, text: markText(TERMS[t], ks, []) }); }
+      roster[i] = { n: roster[i].n, u: u.uid, m: {} };
+      const from = `${x.cid}#${i}|`; for (const d of Object.keys(Q.draft)) if (d.startsWith(from)) { Q.draft[u.uid + '|' + d.slice(from.length)] = Q.draft[d]; delete Q.draft[d]; }
+    }
+    await backend.saveMarks(items); return keep({ ...x, roster });
+  };
+  const free = (x) => rowsOf(x).filter((r) => r.i >= 0 && !r.user);
+  const guess = (x, u) => { const F = free(x), m = matchName(u.name, F.map((r) => r.name)); return m && { i: F[m.i].i, sure: m.sure }; };
+  // المطابق تماما يُربط وحده، بشرط ألا يتنافس حسابان على اسم واحد
+  const auto = (x, us) => { const P = x.roster ? us.map((u) => [u, guess(x, u)]).filter(([, g]) => g && g.sure) : []; return link(x, P.filter(([, g]) => P.filter(([, h]) => h.i === g.i).length === 1).map(([u, g]) => [u, g.i])); };
+  const drafts = (x) => { const ids = new Set(rowsOf(x).map((u) => u.uid)); return Object.keys(Q.draft).filter((d) => ids.has(d.split('|')[0])); };
   const val = (u, term, k) => { const d = Q.draft[key(u.uid, term, k)]; return d === undefined ? showMark(markOf(u, term, k)) : d; };
+  // «معدل الفروض» يظهر إن جاء من الملف الرسمي فقط، لأنه يُحسب من الفرضين
+  const F = FIELDS.filter(([k]) => k !== 'mf' || M.some((u) => markOf(u, Q.term, 'mf') !== null)); if (!F.some(([k]) => k === Q.k)) Q.k = 'w1';
   const chip = (on, a, v, t) => `<button type="button" class="${on ? 'on' : ''}" aria-pressed="${on}" data-q="${a}" data-v="${v}">${t}</button>`;
   pane.innerHTML = `<p class="help" style="margin-top:0">هذه الخانة لتلاميذ أقسامك بالثانوية فقط. من ليس في قسم من أقسامك لا يرى أي شيء منها، وكل تلميذ يرى علاماته وحده.</p>
    ${reqs.length ? `<div class="list qreq">${reqs.map((r) => { const k = L.find((x) => CLS + x.cid === r.type); return `<div class="item"><div class="grow"><b>${esc(r.name)}</b><small>${k ? 'يطلب الانضمام إلى قسم ' + esc(k.name) : 'يطلب الانضمام إلى قسم محذوف'} · <span dir="ltr">${esc(r.email || '')}</span></small></div>${k ? `<button class="btn sm grn" data-q="yes" data-v="${r.id}">✓ هو من قسمي</button>` : ''}<button class="btn sm red" data-q="no" data-v="${r.id}">رفض</button></div>`; }).join('')}</div>` : ''}
-   <div class="qcls" role="group" aria-label="الأقسام">${L.map((x) => chip(x === c, 'cls', x.cid, `${esc(x.name)} <small>${members(x).length}</small>${drafts(x).length ? ' •' : ''}`)).join('')}<button type="button" class="add" data-q="form">+ قسم جديد</button></div>
+   <div class="qcls" role="group" aria-label="الأقسام">${L.map((x) => chip(x === c, 'cls', x.cid, `${esc(x.name)} <small>${rowsOf(x).length}</small>${drafts(x).length ? ' •' : ''}`)).join('')}<button type="button" class="add" data-q="form">+ قسم جديد</button></div>
+   <div class="bar qfile"><button type="button" class="btn sm${L.length ? '' : ' pri'}" data-q="imp">أدخل الأقسام من ملف حجز النقاط</button>${L.length ? '<button type="button" class="btn sm" data-q="exp">املأ الملف الرسمي بالنقاط</button>' : ''}<input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></div>
    ${Q.form || !L.length ? `<form class="panel qform"><h3>قسم جديد</h3><label for="qn">اسم القسم كما تسميه في الثانوية</label><input id="qn" name="name" maxlength="40" required placeholder="مثال: 3 ع ت 1">
      <div class="row2"><div><label for="ql">المستوى</label><select id="ql" name="level">${['3as', '2as', '1as'].map((l) => `<option value="${l}">${LEVELS[l]}</option>`).join('')}</select></div><div><label for="qs">الشعبة</label><select id="qs" name="stream"></select></div></div><button class="btn pri">أنشئ القسم</button></form>` : ''}
    ${c ? `<div class="qhead"><h3>${esc(c.name)} <small>${LEVELS[c.level] || ''}، ${STREAMS[c.stream] || ''}</small></h3><div class="bar"><button class="btn sm grn" data-q="add">اختر تلاميذ القسم</button><button class="btn sm" data-q="link">انسخ رابط القسم</button><button class="btn sm" data-q="ren">غيّر الاسم</button><button class="btn sm red" data-q="del">احذف القسم</button></div></div>
+   ${c.roster || M.length ? '<section class="qlink"></section>' : ''}
    ${M.length ? `<div class="qpick" role="group" aria-label="الفصل">${TERM_KEYS.map((t) => chip(t === Q.term, 'term', t, TERMS[t])).join('')}</div>
-   <div class="qpick" role="group" aria-label="نوع العلامة">${FIELDS.map(([k, , s]) => { const n = M.filter((u) => markOf(u, Q.term, k) !== null).length; return chip(k === Q.k, 'k', k, `${s} <small>${n}/${M.length}</small>`); }).join('')}</div>
+   <div class="qpick" role="group" aria-label="نوع العلامة">${F.map(([k, , s]) => { const n = M.filter((u) => markOf(u, Q.term, k) !== null).length; return chip(k === Q.k, 'k', k, `${s} <small>${n}/${M.length}</small>`); }).join('')}</div>
    <form class="qmarks" novalidate><h4>${fieldName(Q.k)}، ${TERMS[Q.term]}</h4><p class="help">اكتب العلامة من 20 واضغط Enter للانتقال إلى التالي. اترك الخانة فارغة لمن لا علامة له.</p>
-     ${M.map((u, i) => `<div class="qrow"><label for="q${i}">${i + 1}. ${esc(u.name)}</label><input id="q${i}" data-u="${u.uid}" inputmode="decimal" autocomplete="off" enterkeyhint="${i < M.length - 1 ? 'next' : 'done'}" dir="ltr" maxlength="5" value="${esc(val(u, Q.term, Q.k))}"><span dir="ltr">/20</span></div>`).join('')}
+     ${M.map((u, i) => `<div class="qrow"><label for="q${i}">${i + 1}. ${esc(u.name)}${u.user ? '' : ' <small>لم يسجل</small>'}</label><input id="q${i}" data-u="${u.uid}" inputmode="decimal" autocomplete="off" enterkeyhint="${i < M.length - 1 ? 'next' : 'done'}" dir="ltr" maxlength="5" value="${esc(val(u, Q.term, Q.k))}"><span dir="ltr">/20</span></div>`).join('')}
      <div class="qsave"><button class="btn pri" disabled></button></div></form>
    ${PAPERS.includes(Q.k) ? '<section class="qpaper" aria-live="polite"></section>' : ''}
-   <details class="qall"><summary>كشف علامات القسم، ${TERMS[Q.term]}</summary><div class="qscroll"><table><thead><tr><th scope="col">التلميذ</th>${FIELDS.map((f) => `<th scope="col">${f[2]}</th>`).join('')}</tr></thead><tbody>${M.map((u) => `<tr><th scope="row">${esc(u.name)}</th>${FIELDS.map(([k]) => `<td>${showMark(markOf(u, Q.term, k)) || '–'}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`
+   <details class="qall"><summary>كشف علامات القسم، ${TERMS[Q.term]}</summary><div class="qscroll"><table><thead><tr><th scope="col">التلميذ</th>${F.map((f) => `<th scope="col">${f[2]}</th>`).join('')}</tr></thead><tbody>${M.map((u) => `<tr><th scope="row">${esc(u.name)}</th>${F.map(([k]) => `<td>${showMark(markOf(u, Q.term, k)) || '–'}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`
     : `<div class="empty">لا تلاميذ في هذا القسم بعد. اضغط «اختر تلاميذ القسم» وأشّر أسماءهم، أو أرسل إليهم رابط القسم ثم أكّد طلباتهم هنا.</div>`}` : ''}`;
 
   const on = (q, fn) => pane.querySelectorAll(`[data-q=${q}]`).forEach((b) => b.addEventListener('click', () => fn(b.dataset.v, b)));
@@ -59,9 +85,16 @@ export function paneQism(pane, X) {
   on('yes', (id, b) => tryDo(b, async () => {
     const r = reqs.find((x) => x.id === id), x = L.find((y) => CLS + y.cid === r.type), u = X.users.find((y) => y.uid === r.uid);
     if (!u) throw new Error('هذا الحساب لم يعد موجودًا');
-    await join(u, x); await closeReqs(u.uid); Q.cid = x.cid; await X.reload(); toast(`أُضيف ${u.name} إلى ${x.name}`, 'ok'); X.again();
+    await join(u, x); await closeReqs(u.uid); Q.cid = x.cid; await X.reload(); await auto(x, [{ ...u, cls: x.cid }]); await X.reload(); toast(`أُضيف ${u.name} إلى ${x.name}`, 'ok'); X.again();
   }));
   on('no', (id, b) => tryDo(b, async () => { await backend.setRequestStatus(id, 'done'); await X.reload(); X.again(); }));
+  const fi = pane.querySelector('.qfile input'); let act = '';
+  const pick = (a) => () => { act = a; fi.value = ''; fi.click(); }; on('imp', pick('imp')); on('exp', pick('exp'));
+  fi.addEventListener('change', async () => {
+    const file = fi.files[0]; if (!file) return;
+    if (act === 'exp' && Object.keys(Q.draft).length) return toast('احفظ النقاط التي كتبتها أولا', 'err');
+    try { const { importBox, exportBox } = await import('./qfile.js'); await (act === 'imp' ? importBox : exportBox)(file, { classes: L, rowsOf, async done(cid) { Q.list = null; if (cid) Q.cid = cid; Q.form = false; await X.reload(); X.again(); } }); } catch (e) { toast(arErr(e), 'err'); }
+  });
   if (!c) return;
   on('link', async () => {
     const url = new URL('./' + joinHash(c), location.href).href;
@@ -69,7 +102,7 @@ export function paneQism(pane, X) {
   });
   on('ren', (v, b) => { const name = (prompt('الاسم الجديد للقسم:', c.name) || '').trim().slice(0, 40); if (!name || name === c.name) return; if (clash(name, c)) return toast('لديك قسم بهذا الاسم', 'err');
     tryDo(b, async () => { await backend.saveClass({ ...c, name }, X.users.filter((u) => u.cls === c.cid).map((u) => u.uid)); Q.list = null; await X.reload(); X.again(); }); });
-  on('del', (v, b) => { if (!confirm(`حذف القسم ${c.name}؟ يخرج منه ${M.length} من التلاميذ ولا يرون علاماتهم بعد ذلك. حساباتهم في المنصة تبقى كما هي.`)) return;
+  on('del', (v, b) => { if (!confirm(`حذف القسم ${c.name}؟ يخرج منه ${members(c).length} من التلاميذ ولا يرون علاماتهم بعد ذلك${c.roster ? '، وتُحذف القائمة الرسمية ونقاط من لم يسجل' : ''}. حساباتهم في المنصة تبقى كما هي.`)) return;
     tryDo(b, async () => { await backend.deleteClass(c, X.users.filter((u) => u.cls === c.cid).map((u) => u.uid)); Q.list = null; Q.cid = ''; Q.draft = {}; await X.reload(); toast('حُذف القسم'); X.again(); }); });
   on('add', () => {
     // تلاميذ المستوى نفسه: شعبة القسم أولا، ومن هو في قسم آخر يظهر اسم قسمه
@@ -85,10 +118,25 @@ export function paneQism(pane, X) {
         const [a, b] = diff(ids);
         for (const u of a) { await join(u, c); await closeReqs(u.uid); }
         for (const u of b) await backend.setClass(u, null);
+        // من أُزيل يبقى اسمه وعلاماته في القائمة الرسمية
+        let x = c; if (c.roster && b.length) x = await keep({ ...c, roster: c.roster.map((r) => { const u = r.u && b.find((y) => y.uid === r.u); return u ? { n: r.n, u: '', m: u.marks || {} } : r; }) });
+        await auto(x, a);
         return a.length || b.length ? 'حُفظت قائمة القسم' : 'لم يتغير شيء';
       }
     });
   });
+
+  // من سجل ولم يُربط باسمه، ومن في المنصة باسم من القائمة
+  const lk = pane.querySelector('.qlink');
+  if (lk && c.roster) {
+    const F2 = free(c), inn = members(c).filter((u) => !c.roster.some((r) => r.u === u.uid)).map((u) => [u, guess(c, u)]);
+    const out = X.users.filter((u) => ['approved', 'pending'].includes(u.status) && !u.cls && u.level === c.level && u.stream === c.stream).map((u) => [u, guess(c, u)]).filter(([, g]) => g), P = F2.length ? [...inn, ...out] : [], sure = out.filter(([, g]) => g.sure && out.filter(([, h]) => h.i === g.i).length === 1), done = c.roster.length - F2.length;
+    lk.innerHTML = `<p class="help">سجّل في المنصة ${done} من ${c.roster.length} في القائمة.${F2.length ? ' انسخ رابط القسم وأرسله إلى البقية. ومن لم يسجل تضع نقاطه الآن، فتصله عند تسجيله.' : ''}</p>
+     ${P.length ? `<details class="qpanel"${inn.length ? ' open' : ''}><summary>أسماء تنتظر تأكيدك (${P.length})</summary>${sure.length > 1 ? `<button type="button" class="btn sm grn" data-q="sure">أكّد المتطابقة تماما (${sure.length})</button>` : ''}${P.map(([u, g], n) => `<div class="qm"><div><b>${esc(u.name)}</b><small>${u.cls ? 'في القسم' : u.status === 'pending' ? 'تسجيل جديد، والتأكيد يقبل حسابه أيضا' : 'مسجل في المنصة'} · <span dir="ltr">${esc(u.email || '')}</span></small></div><select aria-label="اسمه في القائمة" data-n="${n}"><option value="">من هو في القائمة؟</option>${F2.map((r) => `<option value="${r.i}"${g && g.i === r.i ? ' selected' : ''}>${r.i + 1}. ${esc(r.name)}</option>`).join('')}</select><button type="button" class="btn sm grn" data-q="lk" data-v="${n}">أكّد</button></div>`).join('')}</details>` : ''}`;
+    const bind = async (pairs) => { let n = 0; for (const [u] of pairs) if (!u.cls) { if (u.status === 'pending') { await backend.setStatus(u.uid, 'approved'); try { await backend.startTrial(u.uid); } catch (e) { /* التجربة */ } } await join(u, c); await closeReqs(u.uid); n++; } await link(c, pairs); await X.reload(); toast(pairs.length > 1 ? `أُكّد ${pairs.length} من التلاميذ` : `رُبط ${pairs[0][0].name} باسمه في القائمة`, 'ok'); X.again(); return n; };
+    on('lk', (v, b) => { const s = lk.querySelector(`select[data-n="${v}"]`); if (!s.value) return s.focus(); tryDo(b, () => bind([[P[+v][0], +s.value]])); });
+    on('sure', (v, b) => { if (confirm(`إضافة ${sure.length} من التلاميذ إلى ${c.name}؟ أسماؤهم مطابقة تماما لقائمتك.`)) tryDo(b, () => bind(sure.map(([u, g]) => [u, g.i]))); });
+  }
 
   // نص الفرض وحله وتنقيطه، أسفل العلامات
   const pb = pane.querySelector('.qpaper');
@@ -103,7 +151,7 @@ export function paneQism(pane, X) {
 
   const mf = pane.querySelector('.qmarks'); if (!mf) return;
   const ins = [...mf.querySelectorAll('input')], save = mf.querySelector('.qsave button');
-  const paint = () => { const n = drafts(c).length; save.disabled = !n; save.textContent = n ? `احفظ (${n}) وأعلم التلاميذ` : 'لا علامات جديدة للحفظ'; };
+  const paint = () => { const n = drafts(c).length; save.disabled = !n; save.textContent = n ? `احفظ (${n})${drafts(c).some((d) => !d.includes('#')) ? ' وأعلم التلاميذ' : ''}` : 'لا علامات جديدة للحفظ'; };
   const check = (i) => i.setAttribute('aria-invalid', Number.isNaN(parseMark(i.value)));
   ins.forEach((i, n) => {
     check(i);
@@ -121,10 +169,14 @@ export function paneQism(pane, X) {
     const items = [...jobs.values()].map(({ added, changed, ...j }) => ({ ...j, keys: [...added, ...changed], text: added.length || changed.length ? markText(TERMS[j.term], added, changed) : '' }));
     tryDo(save, async () => {
       save.textContent = 'جارٍ الحفظ…';
-      try { await backend.saveMarks(items); } catch (er) { paint(); throw er; }
+      try {
+        await backend.saveMarks(items.filter((i) => !i.uid.includes('#')));
+        const mine = items.filter((i) => i.uid.includes('#')); // من لم يسجل بعد
+        if (mine.length) { const roster = c.roster.map((y) => ({ ...y, m: { ...y.m } })); for (const j of mine) { const y = roster[+j.uid.split('#')[1]], t = { ...y.m[j.term] }; for (const [k, v] of Object.entries(j.set)) if (v === null) delete t[k]; else t[k] = v; y.m[j.term] = t; } await keep({ ...c, roster }); }
+      } catch (er) { paint(); throw er; }
       D.forEach((x) => delete Q.draft[x.d]);
-      const n = new Set(items.filter((i) => i.text).map((i) => i.uid)).size;
-      await X.reload(); toast(n ? `حُفظت العلامات، ووصل الإشعار إلى ${n} من تلاميذك` : 'حُفظ التغيير', 'ok'); X.again();
+      const n = new Set(items.filter((i) => i.text && !i.uid.includes('#')).map((i) => i.uid)).size;
+      await X.reload(); toast(n ? `حُفظت العلامات، ووصل الإشعار إلى ${n} من تلاميذك` : 'حُفظت النقاط', 'ok'); X.again();
     });
   });
 }
