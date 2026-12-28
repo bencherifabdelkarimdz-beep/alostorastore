@@ -63,7 +63,7 @@ test('unitsIn و findUnit يعملان على توزيع حقيقي', () => {
   if (u1.length) assert.equal(findUnit(cur, u1[0].k, 't1').k, u1[0].k);
 });
 
-test('الرف: كل نوع في مكانه، والتحضير للبكالوريا للسنة الثالثة وحدها', () => {
+test('الرف: كل نوع في مكانه، والمواضيع التحضيرية والدوال الشاملة للسنة الثالثة وحدها', () => {
   const at = (t, level = '3as') => { const h = shelf(t, level, place(t, level, 'sciences')); return h.term + '/' + h.box; };
   assert.equal(at({ kind: 'summary', title: 'ملخص: المتتاليات العددية', term: 't2' }), 't2/summary');
   assert.equal(at({ kind: 'devoir', title: 'فرض 1: الدوال الأسية', term: 't1' }), 't1/exam');
@@ -72,5 +72,9 @@ test('الرف: كل نوع في مكانه، والتحضير للبكالور�
   assert.equal(at({ kind: 'bac', title: 'بكالوريا 2025 (الدورة الأولى): الدوال اللوغاريتمية' }), 'bac/past');
   assert.equal(at({ kind: 'bac', title: 'الموضوع الثاني: متتاليات ودوال' }), 'bac/model');
   assert.equal(at({ kind: 'revision', title: 'مراجعة شاملة' }, '2as'), 'other/rev');
+  assert.equal(at({ kind: 'func', title: 'دالة أسية مع متتالية تراجعية وتكاملات', term: 't2' }), 'func/ft2');
+  assert.equal(at({ kind: 'func', title: 'دالة لوغاريتمية', term: 't1', unit: 'log' }), 'func/ft1');
+  assert.equal(at({ kind: 'func', title: 'دالة شاملة' }), 'func/fall');
+  assert.equal(at({ kind: 'func', title: 'دالة شاملة', term: 't2' }, '2as'), 't2/ex');
   assert.equal(at({ kind: 'exclusive', title: 'مسألة: دراسة دالة أسية' }), 't1/ex');
 });

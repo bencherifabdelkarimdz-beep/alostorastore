@@ -32,7 +32,8 @@ export const KINDS = {
   devoir: 'فرض',
   serie: 'سلسلة تمارين',
   summary: 'ملخص',
-  revision: 'موضوع مراجعة'
+  revision: 'موضوع مراجعة',
+  func: 'دالة شاملة'
 };
 export const TERMS = { '': 'غير محدد', t1: 'الفصل الأول', t2: 'الفصل الثاني', t3: 'الفصل الثالث' };
 export const STATUS = { pending: 'قيد المراجعة', approved: 'مقبول', blocked: 'مرفوض' };

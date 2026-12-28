@@ -1,7 +1,7 @@
 import { backend, COURSES, STREAMS, fitsStream, LEVELS, KINDS, TERMS, STATUS, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, REQ_LABEL, HW, ASK, isAskReq, UNIT_NAMES, announce } from './core.js?v=publish8';
 import { TEMPLATES, PHRASES, holes } from './templates.js';
 import { pushPane, resumePush } from './push-send.js';
-import { curriculum, repStream, unitsIn, findUnit, place, scopeOf, SCOPE_NAMES, TERM_KEYS, termAt, weeksText, shelf, BOXES, BAC_BOXES, BAC_TERM } from './curriculum.js';
+import { curriculum, repStream, unitsIn, findUnit, place, scopeOf, SCOPE_NAMES, TERM_KEYS, termAt, weeksText, shelf, BOXES, BAC_BOXES, BAC_TERM, FUNC_BOXES, FUNC_TERM } from './curriculum.js';
 
 const root = document.getElementById('app');
 const A = { reqs: null, user: null, isAdmin: false, ready: false, tab: 'req', users: null, topics: null, codes: null, fStatus: 'pending', fq: '', edit: null, send: null, hw: null, sols: [], openHw: new Set(), err: '', fl: 'all', fs: 'all' };
@@ -344,7 +344,7 @@ const SPECIAL = { mix: 'مواضيع شاملة لعدة وحدات', exams: 'ا
 const unitLabel = (cu, w) => SPECIAL[w.unit] || (findUnit(cu, w.unit, w.term) || findUnit(cu, w.unit) || {}).name || UNIT_NAMES[w.unit] || '';
 const termLabel = (k) => (k === 'other' ? 'مواضيع عامة' : TERMS[k]);
 // المكان الذي يراه التلميذ. موضوع الشعب المشتركة يُحسب بشعبة تمثلها
-const spot = (t) => { const st = repStream(t.stream, t.level), w = place(t, t.level, st), h = shelf(t, t.level, w), u = w.unit === 'exams' ? '' : unitLabel(curriculum(t.level, st), w); return [h.term === 'bac' ? BAC_TERM : termLabel(h.term), BOXES[h.box] || BAC_BOXES[h.box], u].filter(Boolean).join(' ◂ '); };
+const spot = (t) => { const st = repStream(t.stream, t.level), w = place(t, t.level, st), h = shelf(t, t.level, w), u = w.unit === 'exams' ? '' : unitLabel(curriculum(t.level, st), w); return [h.term === 'bac' ? BAC_TERM : h.term === 'func' ? FUNC_TERM : termLabel(h.term), BOXES[h.box] || BAC_BOXES[h.box] || FUNC_BOXES[h.box], u].filter(Boolean).join(' ◂ '); };
 const unitOptions = (level, stream, sel, first) => {
   const st = repStream(stream, level), cu = curriculum(level, st), seen = new Set(), opt = (k, n) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(n)}</option>`;
   const groups = cu ? TERM_KEYS.map((T) => `<optgroup label="${TERMS[T]}">${unitsIn(cu, T).filter((x) => !seen.has(x.k) && seen.add(x.k)).map((x) => opt(x.k, x.name)).join('')}</optgroup>`).join('') : '';
