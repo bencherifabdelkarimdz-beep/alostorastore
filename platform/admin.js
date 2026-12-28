@@ -1,6 +1,8 @@
-import { backend, COURSES, STREAMS, fitsStream, LEVELS, KINDS, TERMS, STATUS, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, REQ_LABEL, HW, ASK, isAskReq, UNIT_NAMES, announce } from './core.js?v=publish8';
+import { backend, COURSES, STREAMS, fitsStream, LEVELS, KINDS, TERMS, STATUS, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, REQ_LABEL, HW, ASK, isAskReq, UNIT_NAMES, announce } from './core.js?v=publish9';
 import { TEMPLATES, PHRASES, holes } from './templates.js';
 import { pushPane, resumePush } from './push-send.js';
+import { paneQism, joinReqs } from './qism.js';
+import { isClsReq } from './marks.js';
 import { curriculum, repStream, unitsIn, findUnit, place, scopeOf, SCOPE_NAMES, TERM_KEYS, termAt, weeksText, shelf, BOXES, BAC_BOXES, BAC_TERM, FUNC_BOXES, FUNC_TERM } from './curriculum.js';
 
 const root = document.getElementById('app');
@@ -79,13 +81,13 @@ function viewDenied() {
 function viewMain() {
   const pend = A.users.filter((u) => u.status === 'pending').length;
   const nsol = A.sols.filter((r) => r.status === 'new').length;
-  const nreq = (A.reqs || []).filter((r) => r.status === 'new').length;
-  const tabs = [['req', 'طلبات التسجيل'], ['cur', 'المنهج'], ['top', 'المواضيع'], ['hw', 'الواجبات المنزلية'], ['subs', 'الاشتراكات والأكواد'], ['svc', 'طلبات الخدمات'], ['acc', 'الطلبات المقبولة ✅'], ['ov', 'نظرة عامة']];
+  const nreq = (A.reqs || []).filter((r) => r.status === 'new' && !isClsReq(r)).length, ncls = joinReqs(A.reqs).length;
+  const tabs = [['req', 'طلبات التسجيل'], ['cur', 'المنهج'], ['top', 'المواضيع'], ['hw', 'الواجبات المنزلية'], ['qism', 'أقسامي في الثانوية'], ['subs', 'الاشتراكات والأكواد'], ['svc', 'طلبات الخدمات'], ['acc', 'الطلبات المقبولة ✅'], ['ov', 'نظرة عامة']];
   root.innerHTML = `${demoBar()}${header('<a class="btn sm" href="./" target="_blank">صفحة التلاميذ</a><button class="btn sm" data-act="out">خروج</button>')}
-  <main class="wrap"><div class="atabs">${tabs.map(([k, v]) => `<button class="${A.tab === k ? 'on' : ''}" data-act="tab" data-t="${k}">${v}${k === 'req' && pend ? `<b>${pend}</b>` : ''}${k === 'hw' && nsol ? `<b>${nsol}</b>` : ''}${k === 'svc' && nreq ? `<b>${nreq}</b>` : ''}</button>`).join('')}</div>
+  <main class="wrap"><div class="atabs">${tabs.map(([k, v]) => `<button class="${A.tab === k ? 'on' : ''}" data-act="tab" data-t="${k}">${v}${k === 'req' && pend ? `<b>${pend}</b>` : ''}${k === 'hw' && nsol ? `<b>${nsol}</b>` : ''}${k === 'qism' && ncls ? `<b>${ncls}</b>` : ''}${k === 'svc' && nreq ? `<b>${nreq}</b>` : ''}</button>`).join('')}</div>
   <div id="pane"></div></main>`;
   bind({ out: () => backend.signOut(), tab: (el) => { A.tab = el.dataset.t; viewMain(); } });
-  ({ req: paneReq, cur: paneCur, top: paneTop, hw: paneHw, subs: paneSubs, svc: paneSvc, acc: paneAcc, ov: paneOv })[A.tab](root.querySelector('#pane'));
+  ({ req: paneReq, cur: paneCur, top: paneTop, hw: paneHw, subs: paneSubs, svc: paneSvc, acc: paneAcc, qism: (p) => paneQism(p, { users: A.users, reqs: A.reqs, pickBox, again: viewMain, reload: () => Promise.all([loadUsers(), loadReqs()]) }), ov: paneOv })[A.tab](root.querySelector('#pane'));
 }
 
 function subRow(u) {
@@ -155,12 +157,13 @@ async function activate(u, t) {
 }
 /* ---------- ما يُفتح لكل تلميذ: لا شيء يُفتح وحده، بل ما يختاره الأستاذ ---------- */
 // نافذة اختيار واحدة: rows = [{ id, name, sub, on, group }]. ok(on) تصله المعرّفات المختارة، ونص الزر يتبع الاختيار
-function pickBox({ title, help, rows, none, label, ok, warn }) {
+function pickBox({ title, help, rows, none, label, ok, warn, search }) {
   const d = document.createElement('dialog');
   d.className = 'pickbox';
   const groups = [...new Set(rows.map((r) => r.group || ''))];
   d.innerHTML = `<form method="dialog"><h3>${esc(title)}</h3><p class="${warn ? 'note' : 'help'}">${esc(help)}</p>
-   ${rows.length > 1 ? '<div class="pickall"><button type="button" class="btn sm" data-all="1">حدّد الكل</button><button type="button" class="btn sm" data-all="">ألغِ التحديد</button></div>' : ''}
+   ${search && rows.length > 8 ? '<input type="search" data-find aria-label="ابحث بالاسم" placeholder="ابحث بالاسم">' : ''}
+   ${rows.length > 1 && !search ? '<div class="pickall"><button type="button" class="btn sm" data-all="1">حدّد الكل</button><button type="button" class="btn sm" data-all="">ألغِ التحديد</button></div>' : ''}
    <div class="picklist">${rows.length ? groups.map((g) => `${g ? `<h4>${esc(g)}</h4>` : ''}${rows.filter((r) => (r.group || '') === g).map((r) => `<label class="chk"><input type="checkbox" value="${esc(r.id)}" ${r.on ? 'checked' : ''}><span>${esc(r.name)}${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</span></label>`).join('')}`).join('') : `<div class="empty">${esc(none)}</div>`}</div>
    <div class="err" role="alert" hidden></div><div class="pickgo"><button type="button" class="btn ${warn ? 'red' : 'pri'}" data-go></button><button class="btn" value="x">إلغاء</button></div></form>`;
   document.body.append(d);
@@ -169,6 +172,8 @@ function pickBox({ title, help, rows, none, label, ok, warn }) {
   const paint = () => { const t = label(chosen()); go.textContent = t; };
   d.addEventListener('change', paint);
   d.querySelectorAll('[data-all]').forEach((b) => b.addEventListener('click', () => { boxes.forEach((x) => { x.checked = !!b.dataset.all; }); paint(); }));
+  const find = d.querySelector('[data-find]');
+  if (find) find.addEventListener('input', () => { const q = find.value.trim().toLowerCase(); boxes.forEach((b) => { const l = b.closest('label'); l.hidden = !!q && !l.textContent.toLowerCase().includes(q); }); });
   d.addEventListener('close', () => d.remove());
   go.addEventListener('click', async () => {
     go.disabled = true; go.textContent = 'جارٍ الحفظ…';
@@ -438,7 +443,7 @@ async function closeAsks(u, t) {
 }
 
 function paneSvc(pane) {
-  const rs = (A.reqs || []).filter((r) => r.status !== 'done');
+  const rs = (A.reqs || []).filter((r) => r.status !== 'done' && !isClsReq(r));
   pane.innerHTML = `<p class="help">الطلبات الجديدة التي تنتظر معالجتك. عند الضغط «تمّت المعالجة» يصل إشعار للتلميذ وينتقل الطلب إلى «الطلبات المقبولة». في طلبات الفتح تختار أنت ما تفتحه للتلميذ، ويصله إشعار.</p>
    <div class="list">${rs.length ? rs.map((r) => `<div class="item"><div class="grow"><b>${esc(r.name)} · ${esc(REQ_LABEL(r.type))}</b><small>${esc(r.message)}</small><small dir="ltr" style="text-align:right">${esc(r.phone || '')} · ${esc(r.email || '')}</small></div>
     <span class="st pending">جديد</span>
@@ -459,7 +464,7 @@ function wireOpen(pane) {
 
 /* ---------- الطلبات المقبولة: خدمات عولجت + تلاميذ قُبِلوا ---------- */
 function paneAcc(pane) {
-  const done = (A.reqs || []).filter((r) => r.status === 'done').sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  const done = (A.reqs || []).filter((r) => r.status === 'done' && !isClsReq(r)).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   const appr = (A.users || []).filter((u) => u.status === 'approved').sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   pane.innerHTML = `<div class="accwrap">
    <h3 class="acch">✅ طلبات خدمات عولجت (${done.length})</h3>

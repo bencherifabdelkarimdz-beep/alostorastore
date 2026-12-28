@@ -1,0 +1,28 @@
+// علامات تلاميذ أقسام الأستاذ بالثانوية. لا تظهر لغيرهم من تلاميذ المنصة.
+// القسم والعلامات في ملف التلميذ نفسه (cls و clsName و marks): قواعد Firestore تسمح بقراءته لصاحبه وللأستاذ فقط، ولا يكتب هذه الحقول إلا الأستاذ
+export const FIELDS = [['w1', 'الواجب المنزلي الأول', 'واجب 1'], ['w2', 'الواجب المنزلي الثاني', 'واجب 2'], ['f1', 'الفرض الأول', 'فرض 1'], ['f2', 'الفرض الثاني', 'فرض 2'], ['tq', 'التقويم المستمر', 'التقويم'], ['nd', 'الانضباط', 'الانضباط'], ['kr', 'الكراس', 'الكراس']];
+export const MAX = 20;
+export const fieldName = (k) => (FIELDS.find((f) => f[0] === k) || ['', k])[1];
+export const markOf = (u, term, k) => { const v = (((u || {}).marks || {})[term] || {})[k]; return typeof v === 'number' ? v : null; };
+export const showMark = (v) => (v === null || v === undefined ? '' : String(v).replace('.', ','));
+// ما يكتبه الأستاذ: 14 أو 14,5 أو 14.25 أو ١٤٫٥. الفارغ null (حذف العلامة)، وغير الصالح NaN
+export function parseMark(s) {
+  const t = String(s ?? '').trim().replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[,٫،]/g, '.');
+  if (!t) return null;
+  return /^\d{1,2}(\.\d{1,2})?$/.test(t) && +t <= MAX ? +t : NaN;
+}
+// نص الإشعار. العلامة نفسها لا تُكتب فيه لأنه يظهر على شاشة الهاتف المقفلة
+export function markText(term, added, changed) {
+  const names = (ks) => ks.map(fieldName).join('، ');
+  const say = (ks, one, many) => (ks.length ? (ks.length === 1 ? one + ' في ' : many + ' في: ') + names(ks) : '');
+  return '📊 ' + [say(added, 'تم وضع علامتك', 'تم وضع علاماتك'), say(changed, 'عُدّلت علامتك', 'عُدّلت علاماتك')].filter(Boolean).join('، و') + ` (${term})`;
+}
+// الانضمام: رابط القسم يحمل معرّفه واسمه. الرابط لا يفتح شيئا، بل يرسل طلبا يؤكده الأستاذ
+export const CLS = 'cls:';
+export const isClsReq = (r) => String(r.type || '').startsWith(CLS);
+export const joinHash = (c) => '#/join/' + c.cid + '/' + encodeURIComponent(c.name);
+export function parseJoin(h) {
+  const m = /^#\/join\/([a-z0-9]{4,30})\/(.{1,200})$/.exec(h || '');
+  if (!m) return null;
+  try { return { cid: m[1], name: decodeURIComponent(m[2]).slice(0, 40) }; } catch (e) { return null; }
+}
