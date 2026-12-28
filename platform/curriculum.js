@@ -199,13 +199,17 @@ export function place(t, level, stream) {
   return { term, unit: k || 'mix', type };
 }
 
-/* ---------- الرف: المكان الذي يراه التلميذ. الفصل ثم النوع، وللسنة الثالثة قسم التحضير للبكالوريا ---------- */
+/* ---------- الرف: المكان الذي يراه التلميذ. الفصل ثم النوع، وللسنة الثالثة قسم المواضيع التحضيرية للبكالوريا ---------- */
 export const BOXES = { lesson: 'الدروس', summary: 'الملخصات', ex: 'سلاسل التمارين', exam: 'الفروض والاختبارات', rev: 'مواضيع المراجعة', bacs: 'مواضيع بكالوريا' };
 export const BAC_BOXES = { model: 'نماذج ومواضيع بكالوريا', past: 'بكالوريا السنوات الماضية', revall: 'مواضيع المراجعة الشاملة' };
-export const BAC_TERM = 'التحضير للبكالوريا';
-// w ناتج place(). موضوع المراجعة الذي يجمع وحدات ولم يُحدد له فصل يذهب إلى التحضير للبكالوريا
+export const BAC_TERM = 'مواضيع تحضيرية لبكالوريا 2027';
+// خانة الدوال الشاملة للسنة الثالثة: النوع func، والفصل الذي اختاره الأستاذ يحدد مكانه فيها
+export const FUNC_BOXES = { ft2: 'دوال الفصل الثاني', ft1: 'دوال الفصل الأول', fall: 'دوال شاملة أخرى' };
+export const FUNC_TERM = 'الدوال الشاملة للفصل الثاني والأول';
+// w ناتج place(). موضوع المراجعة الذي يجمع وحدات ولم يُحدد له فصل يذهب إلى المواضيع التحضيرية للبكالوريا
 export function shelf(t, level, w) {
   if (level === '3as') {
+    if (t.kind === 'func') return { term: 'func', box: { t1: 'ft1', t2: 'ft2' }[t.term] || 'fall' };
     if (w.type === 'bac') return { term: 'bac', box: /^\s*بكالوريا\s*(دورة\s*)?\d{4}/.test(plain(t.title)) ? 'past' : 'model' };
     if (w.type === 'rev' && w.term === 'other') return { term: 'bac', box: 'revall' };
   }
