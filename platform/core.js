@@ -56,7 +56,7 @@ export const REQ_LABEL = (t) => (isAskReq({ type: t }) ? 'تفعيل موضوع'
 // حل واجب منزلي: يُحفظ في requests بنوع hw:<معرّف الواجب>، فلا يحتاج إلى تغيير قواعد Firestore
 export const HW = 'hw:';
 export const isHwReq = (r) => String(r.type || '').startsWith(HW);
-export const REQ_TYPES = { course: 'فتح دورة الدوال الحصرية', zoom: 'حصة خاصة عن بُعد (Zoom)', books: 'نسخة من مؤلفات الأستاذ', plan: 'خطة عمل ودراسة لوحدة من المنهج' };
+export const REQ_TYPES = { course: 'فتح دورة الدوال الحصرية', zoom: 'حصة عن بعد مع الأستاذ', books: 'نسخة من مؤلفات الأستاذ', plan: 'خطة عمل ودراسة لوحدة من المنهج' };
 export const streamsForLevel = (l) => {
   if (l === 'univ') return ['all'];           // جامعي: عام
   if (l && l.endsWith('am')) return ['all'];  // متوسط: لا شعب، عام لكل التلاميذ
