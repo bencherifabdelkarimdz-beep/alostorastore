@@ -32,7 +32,9 @@ export const KINDS = {
   devoir: 'فرض',
   serie: 'سلسلة تمارين',
   summary: 'ملخص',
-  revision: 'موضوع مراجعة'
+  revision: 'موضوع مراجعة',
+  prep: 'تحضير البكالوريا',
+  sug: 'موضوع مقترح للبكالوريا'
 };
 export const TERMS = { '': 'غير محدد', t1: 'الفصل الأول', t2: 'الفصل الثاني', t3: 'الفصل الثالث' };
 export const STATUS = { pending: 'قيد المراجعة', approved: 'مقبول', blocked: 'مرفوض' };
@@ -50,11 +52,11 @@ export const VIP_EMAIL = 'vip@alostora.dz';
 // موضوع بطلب (ask): لا يفتحه القبول ولا «فتح كل المواضيع»، بل يطلبه التلميذ من صفحته ويفعّله الأستاذ له وحده. النوع ask:<معرّف الموضوع>
 export const ASK = 'ask:';
 export const isAskReq = (r) => String(r.type || '').startsWith(ASK);
-export const REQ_LABEL = (t) => (isAskReq({ type: t }) ? 'تفعيل موضوع' : '') || REQ_TYPES[t] || { vip: 'فتح المواضيع الحصرية' }[t] || t;
+export const REQ_LABEL = (t) => (isAskReq({ type: t }) ? 'تفعيل موضوع' : '') || REQ_TYPES[t] || { vip: 'فتح المواضيع الحصرية', topic: 'موضوع أو سلسلة بالطلب' }[t] || t;
 // حل واجب منزلي: يُحفظ في requests بنوع hw:<معرّف الواجب>، فلا يحتاج إلى تغيير قواعد Firestore
 export const HW = 'hw:';
 export const isHwReq = (r) => String(r.type || '').startsWith(HW);
-export const REQ_TYPES = { course: 'فتح دورة الدوال الحصرية', zoom: 'حصة خاصة عن بُعد (Zoom)', books: 'نسخة من مؤلفات الأستاذ', plan: 'خطة عمل ودراسة لوحدة من المنهج' };
+export const REQ_TYPES = { course: 'فتح دورة الدوال الحصرية', zoom: 'حصة عن بعد مع الأستاذ', books: 'نسخة من مؤلفات الأستاذ', plan: 'خطة عمل ودراسة لوحدة من المنهج' };
 export const streamsForLevel = (l) => {
   if (l === 'univ') return ['all'];           // جامعي: عام
   if (l && l.endsWith('am')) return ['all'];  // متوسط: لا شعب، عام لكل التلاميذ
@@ -420,7 +422,7 @@ async function firebaseBackend() {
 
 /* ---------- خلفية تجريبية (localStorage) ---------- */
 function demoBackend() {
-  const KEY = 'alostora_platform_demo_v3';
+  const KEY = 'alostora_platform_demo_v4';
   const now = Date.now();
   const sample = (id, o) => ({ id, published: true, order: 0, createdAt: now - o.age * 3600e3, updatedAt: now, statementUrl: '', solutionUrl: '', ...o });
   const seed = () => ({
@@ -447,6 +449,10 @@ function demoBackend() {
         statement: 'احسب النهايات التالية:\n\n- $\\lim_{x\\to 2}\\dfrac{x^{2}-4}{x-2}$\n- $\\lim_{x\\to+\\infty}\\left(\\sqrt{x^{2}+x}-x\\right)$',
         solution: 'الأولى: $\\dfrac{x^{2}-4}{x-2}=x+2\\to 4$.\n\nالثانية: بالضرب في المرافق نجد النهاية $\\dfrac{1}{2}$.' }),
       sample('t4', { age: 6, title: 'موضوع حصري: الاحتمالات والأعداد المركبة', stream: 'maths', level: '3as', kind: 'exclusive', year: '2027', term: 't1', order: 3, statement: 'نص تجريبي لشعبة الرياضيات.', solution: 'حل تجريبي.' }),
+      sample('q1', { age: 30, title: 'فرض 1: الدوال الأسية', stream: 'sciences', level: '3as', kind: 'devoir', year: '2027', term: 't1', order: 2, unit: 'exp', statement: '## التمرين الأول\n\nحل في $\\mathbb{R}$ المعادلة $e^{2x}-3e^{x}+2=0$.', solution: '## حل التمرين الأول\n\nنضع $X=e^{x}$ حيث $X>0$. المعادلة تكافئ $X^{2}-3X+2=0$، ومنه $X=1$ أو $X=2$.\n\nإذن مجموعة الحلول هي $\\{0;\\ln 2\\}$.' }),
+      sample('q2', { age: 28, title: 'اختبار الفصل الأول: دوال ومتتاليات', stream: 'sciences', level: '3as', kind: 'test', year: '2027', term: 't1', order: 2, statement: '## التمرين الأول\n\nالمتتالية $(u_n)$ هندسية حدها الأول $u_0=3$ وأساسها $2$. اكتب $u_n$ بدلالة $n$.', solution: '## حل التمرين الأول\n\n$u_n=3\\times 2^{n}$ من أجل كل عدد طبيعي $n$.' }),
+      sample('q3', { age: 26, title: 'موضوع تحضيري 1: دالة أسية ومتتالية', stream: 'sciences', level: '3as', kind: 'prep', year: '2027', term: 't1', order: 2, unit: 'exp', statement: '## التمرين الأول\n\nادرس تغيرات الدالة $f$ المعرفة على $\\mathbb{R}$ بـ $f(x)=e^{x}-x$.', solution: '## حل التمرين الأول\n\n$f\'(x)=e^{x}-1$، ومنه $f$ متناقصة تماما على $]-\\infty;0]$ ومتزايدة تماما على $[0;+\\infty[$.' }),
+      sample('q4', { age: 25, title: 'الموضوع المقترح 1: دراسة دالة', stream: 'sciences', level: '3as', kind: 'sug', year: '2027', term: 't1', order: 2, unit: 'exp', statement: '## التمرين الأول\n\nنعتبر الدالة $g$ المعرفة على $\\mathbb{R}$ بـ $g(x)=xe^{-x}$. احسب $g\'(x)$ وادرس إشارتها.', solution: '## حل التمرين الأول\n\n$g\'(x)=(1-x)e^{-x}$، وإشارتها من إشارة $1-x$.' }),
       sample('t5', { age: 8, title: 'فرض الفصل الأول: المتتاليات', stream: 'sciences', level: '2as', kind: 'devoir', year: '2027', term: 't1', order: 1, statement: 'تجريبي لمستوى آخر.', solution: 'تجريبي.' })
     ]
   });
