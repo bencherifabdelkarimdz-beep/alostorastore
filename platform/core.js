@@ -224,6 +224,10 @@ async function firebaseBackend() {
           await b.commit();
         }
       }
+      // تقدمه وبلاغات أعطاله. قبل نشر قواعدها لا يوجد منها شيء، فالمنع هنا ليس فشلا
+      const gone = (e) => { if (e.code !== 'permission-denied') throw e; };
+      await S.deleteDoc(S.doc(db, 'progress', u.uid)).catch(gone);
+      await S.getDocs(S.query(S.collection(db, 'errors'), S.where('uid', '==', u.uid))).then((q) => Promise.all(q.docs.map((d) => S.deleteDoc(d.ref)))).catch(gone);
       await S.deleteDoc(S.doc(db, 'users', u.uid));
       await A.deleteUser(u);
     },
@@ -468,6 +472,12 @@ async function firebaseBackend() {
     async myRequests(uid) { const s = await S.getDocs(S.query(S.collection(db, 'requests'), S.where('uid', '==', uid))); return s.docs.map((d) => ({ id: d.id, ...d.data(), createdAt: ms(d.data().createdAt) })).sort((a, b) => b.createdAt - a.createdAt); },
     async listRequests() { const s = await S.getDocs(S.collection(db, 'requests')); return s.docs.map((d) => ({ id: d.id, ...d.data(), createdAt: ms(d.data().createdAt) })).sort((a, b) => b.createdAt - a.createdAt); },
     setRequestStatus: (id, status) => S.updateDoc(S.doc(db, 'requests', id), { status }),
+    // ---- تقدم التلميذ (progress.js) والأعطال (errors.js) ----
+    async loadProgress(uid) { const d = await S.getDocFromServer(S.doc(db, 'progress', uid)); return d.exists() ? d.data() : null; },
+    saveProgress: (uid, p) => S.setDoc(S.doc(db, 'progress', uid), { d: p.d, f: p.f, u: p.u, xp: p.xp, last: p.last, streak: p.streak, at: S.serverTimestamp() }),
+    reportError: (id, row) => S.setDoc(S.doc(db, 'errors', id), { ...row, at: S.serverTimestamp() }),
+    async listErrors() { const s = await S.getDocs(S.query(S.collection(db, 'errors'), S.orderBy('at', 'desc'), S.limit(200))); return s.docs.map((d) => ({ id: d.id, ...d.data(), at: ms(d.data().at) })); },
+    async clearErrors(ids) { const b = S.writeBatch(db); ids.forEach((id) => b.delete(S.doc(db, 'errors', id))); await b.commit(); },
     // ---- الاشتراك وأكواد التفعيل ----
     startTrial: (uid) => S.updateDoc(S.doc(db, 'users', uid), { trialStart: S.serverTimestamp() }),
     async grantSub(uid, days) {
@@ -661,6 +671,11 @@ function demoBackend() {
     async listRequests() { return JSON.parse(localStorage.getItem('alo_req') || '[]'); },
     async setRequestStatus(id, status) { const a = jget('alo_req'); a.forEach((x) => { if (x.id === id) x.status = status; }); jset('alo_req', a); },
     // ---- الاشتراك وأكواد التفعيل (تجريبي) ----
+    async loadProgress(uid) { return JSON.parse(localStorage.getItem('alo_pg_' + uid) || 'null'); },
+    async saveProgress(uid, p) { jset('alo_pg_' + uid, p); },
+    async reportError(id, row) { const a = jget('alo_err'); if (!a.some((x) => x.id === id)) jset('alo_err', [{ id, ...row, at: Date.now() }, ...a]); },
+    async listErrors() { return jget('alo_err'); },
+    async clearErrors(ids) { jset('alo_err', jget('alo_err').filter((x) => !ids.includes(x.id))); },
     async startTrial(uid) { const pr = data.users[uid].profile; if (!pr.trialStart) { pr.trialStart = Date.now(); save(); } },
     async grantSub(uid, days) { const pr = data.users[uid].profile; const until = Math.max(pr.subUntil || 0, Date.now()) + days * 86400e3; pr.subUntil = until; save(); return until; },
     async setSubUntil(uid, until) { data.users[uid].profile.subUntil = until || 0; save(); },

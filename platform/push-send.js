@@ -1,7 +1,7 @@
 // جهة المشرف: كل إشعار تكتبه المنصة (قبول، موضوع، واجب...) يُرسل أيضا إلى هواتف أصحابه.
 // الإرسال من متصفح الأستاذ نفسه بحساب Google صاحب مشروع Firebase: لا خادم، ولا كلفة، ولا مفتاح سري في الموقع.
 // إذن Google يدوم ساعة ويبقى في ذاكرة الصفحة فقط. قبله تنتظر الإشعارات في هذا الجهاز ويظهر شريط «أرسلها الآن».
-import { backend, toast, arErr, esc } from './core.js?v=publish14';
+import { backend, toast, arErr, esc } from './core.js?v=publish15';
 
 const Q = 'alo-push-queue', DAY = 86400e3;
 const CONSOLE = 'https://console.firebase.google.com/project/alostora-platform/authentication/providers';

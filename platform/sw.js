@@ -1,5 +1,5 @@
-const V='alo-v41-twins',L='alo-lib-1';
-const SHELL=['./','index.html','app.css','app.js','core.js','curriculum.js','marks.js','device.js','theme.css','look.css','edu.css','tahiya.webp','nav-home.webp','nav-plan.webp','nav-mine.webp','nav-books.webp','nav-me.webp','nav-hw.webp','nav-news.webp','nav-zoom.webp','khatm.png','install.js','push.js','badge-96.png','install.css','offline.js','book.js','kutub.js','firebase-config.js','manifest.webmanifest','logo-h.png','globe.js','globe.css','icon-192.png'];
+const V='alo-v42-fawri',L='alo-lib-1';
+const SHELL=['./','index.html','app.css','app.js','core.js','curriculum.js','marks.js','device.js','theme.css','look.css','edu.css','tahiya.webp','nav-home.webp','nav-plan.webp','nav-mine.webp','nav-books.webp','nav-me.webp','nav-hw.webp','nav-news.webp','nav-zoom.webp','khatm.png','install.js','push.js','badge-96.png','install.css','offline.js','progress.js','errors.js','book.js','kutub.js','firebase-config.js','manifest.webmanifest','logo-h.png','globe.js','globe.css','icon-192.png'];
 // المكتبات والخطوط لا تتغير: تُحفظ مرة واحدة ولا يعاد تحميلها مع كل تحديث. عند ترقية مكتبة ارفع رقم L
 const LIBS=['firebase/firebase-app.js','firebase/firebase-auth.js','firebase/firebase-firestore.js','firebase/firebase-messaging.js','katex/katex.min.js','katex/katex.min.css','katex/contrib/auto-render.min.js','cairo/cairo.css',
   ...['arabic','latin'].flatMap(s=>[400,600,800].map(w=>`cairo/cairo-${s}-${w}-normal.woff2`)),

@@ -1,5 +1,5 @@
 // لوحة المشرف: أقسام الأستاذ بالثانوية، ووضع العلامات. العلامة والإشعار يُكتبان معا في عملية واحدة
-import { backend, STREAMS, LEVELS, TERMS, streamsForLevel, esc, toast, arErr } from './core.js?v=publish14';
+import { backend, STREAMS, LEVELS, TERMS, streamsForLevel, esc, toast, arErr } from './core.js?v=publish15';
 import { termAt, TERM_KEYS } from './curriculum.js';
 import { matchName } from './xlsx.js';
 import { sameDevice } from './device.js';

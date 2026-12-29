@@ -1,8 +1,10 @@
-import { backend, STREAMS, LEVELS, KINDS, TERMS, LINKS, REQ_TYPES, REQ_LABEL, HW, isHwReq, ASK, COURSES, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, TRIAL_DAYS, UNIT_NAMES } from './core.js';
+import { backend as server, STREAMS, LEVELS, KINDS, TERMS, LINKS, REQ_TYPES, REQ_LABEL, HW, isHwReq, ASK, COURSES, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, TRIAL_DAYS, UNIT_NAMES } from './core.js';
 import { curriculum, unitsIn, findUnit, place, scopeOf, SCOPE_NAMES, TERM_KEYS, weekAt, termAt, weeksText, shelf, BOXES, BAC_BOXES, BAC_TERM, FUNC_BOXES, FUNC_TERM } from './curriculum.js';
 import { FIELDS, PAPERS as WITH_PAPER, fieldName, markOf, showMark, isDob, packDob, parseBareme, CLS, parseJoin } from './marks.js';
 import { packDev, thisDevice, trusted, devCode, DEV, NOID, isDevReq } from './device.js';
 import { saveOffline, loadOffline, clearOffline } from './offline.js';
+import { syncProgress, touchProgress, stopProgress } from './progress.js';
+import { report, watchErrors, repair } from './errors.js';
 import { bookOf, bookHtml, mountBook, pageJpeg, leaves } from './book.js';
 import { KUTUB, KGROUPS, FOR, forStream, topicOf, orderText, ordered } from './kutub.js';
 import { pushCard, pushSwitch, wirePush, refreshPush, leavePush } from './push.js';
@@ -11,20 +13,24 @@ import { doInstall, installCard, canPrompt, inAppBar, installHtml, wireInstall, 
 const root = document.getElementById('app');
 // رابط مباشر لتسجيل مستوى معين: ?level=2as
 const LVL0 = ((l) => (LEVELS[l] ? l : ''))(new URLSearchParams(location.search).get('level'));
-const S = { user: null, profile: null, topics: null, kind: 'all', q: '', utab: {}, route: '', homeY: 0, tab: LVL0 ? 'up' : 'in', lvl: LVL0 || '3as', ready: false, vtab: 'st', shown: {}, busy: false, err: '', loadingTopics: false, zoom: 1, notes: [], reqs: [], offline: false, offNow: 0 };
+const S = { user: null, profile: null, topics: null, kind: 'all', q: '', utab: {}, route: '', homeY: 0, tab: LVL0 ? 'up' : 'in', lvl: LVL0 || '3as', ready: false, vtab: 'st', shown: {}, busy: false, err: '', loadingTopics: false, zoom: 1, notes: [], reqs: [], offline: false, offNow: 0, fast: false };
+// الفتح الفوري (openFast) يعرض النسخة المحفوظة قبل أن يؤكد الخادم الحساب. كل طلب إلى الخادم في هذه الثواني ينتظر التأكيد بدل أن يُرفض
+let signedIn; const signed = new Promise((ok) => { signedIn = ok; });
+const NOW = ['onAuth', 'signOut', 'watchNotifications', 'resetDemo'];
+const backend = new Proxy(server, { get: (o, k) => (typeof o[k] !== 'function' || NOW.includes(k) ? o[k] : (...a) => (S.fast ? signed.then(() => o[k](...a)) : o[k](...a))) });
 const demo = backend.mode === 'demo';
 // نسخة متجر Google Play: يفتحها التطبيق بالرابط ?app=play. دخول وقراءة فقط، بلا سعر ولا رمز تفعيل ولا روابط إلى صفحات البيع،
 // لأن سياسة المتجر تمنع توجيه المستخدم إلى دفع خارج نظامه. تُحفظ في الجلسة لا في الجهاز: التطبيق ومتصفح Chrome يتقاسمان التخزين نفسه
 const PLAY = (() => { const on = new URLSearchParams(location.search).get('app') === 'play'; try { if (on) sessionStorage.setItem('alo-app', 'play'); return on || sessionStorage.getItem('alo-app') === 'play'; } catch (e) { return on; } })();
 // المتوسط يبقى على الموقع: وجوده في المتجر يعني جمهورا دون 13 سنة وشروطا أخرى
 const levelOpts = (cur) => Object.entries(LEVELS).filter(([k]) => !PLAY || !k.endsWith('am')).map(([k, v]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${v}</option>`).join('');
-const sub = (p) => subInfo(p, S.offline ? S.offNow : Date.now());
+const sub = (p) => subInfo(p, S.offline || S.fast ? S.offNow : Date.now());
 const OFF_MSG = 'لا يوجد اتصال بالإنترنت. اتصل ثم أعد المحاولة.';
 const sendReq = (r) => (S.offline || navigator.onLine === false ? Promise.reject(new Error(OFF_MSG)) : backend.createRequest(r));
 
 const doneKey = () => 'alostora_done_' + (S.user ? S.user.uid : '');
 const getDone = () => { try { return new Set(JSON.parse(localStorage.getItem(doneKey()) || '[]')); } catch (e) { return new Set(); } };
-const setDone = (set) => localStorage.setItem(doneKey(), JSON.stringify([...set]));
+const setDone = (set) => { localStorage.setItem(doneKey(), JSON.stringify([...set])); touchProgress(); };
 
 /* ---------- حماية المحتوى (ردع، لا حظر مطلق: المتصفح لا يستطيع منع تصوير الشاشة تقنيا) ---------- */
 setInterval(() => { document.body.classList.toggle('veil', !document.hasFocus() && !!S.user); }, 400);
@@ -50,7 +56,7 @@ protect();
 /* ---------- نقاط الخبرة والمتابعة والمفضلة (محلية في المتصفح) ---------- */
 const stKey = () => 'alostora_stats_' + (S.user ? S.user.uid : '');
 const getStats = () => { try { return JSON.parse(localStorage.getItem(stKey()) || '{}'); } catch (e) { return {}; } };
-const saveStats = (s) => localStorage.setItem(stKey(), JSON.stringify(s));
+const saveStats = (s) => { localStorage.setItem(stKey(), JSON.stringify(s)); touchProgress(); };
 const dayNum = (d = new Date()) => Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 864e5);
 function touchStreak() {
   const s = getStats(), today = dayNum();
@@ -60,7 +66,7 @@ function touchStreak() {
 function addXp(n, why) { const s = getStats(); const before = Math.floor((s.xp || 0) / 100); s.xp = (s.xp || 0) + n; saveStats(s); toast('+' + n + ' نقطة خبرة · ' + why); if (Math.floor(s.xp / 100) > before) toast('🎉 ارتقيتَ إلى المستوى ' + (Math.floor(s.xp / 100) + 1)); }
 const favKey = () => 'alostora_fav_' + (S.user ? S.user.uid : '');
 const getFav = () => { try { return new Set(JSON.parse(localStorage.getItem(favKey()) || '[]')); } catch (e) { return new Set(); } };
-const setFav = (set) => localStorage.setItem(favKey(), JSON.stringify([...set]));
+const setFav = (set) => { localStorage.setItem(favKey(), JSON.stringify([...set])); touchProgress(); };
 const unlockKey = () => 'alostora_unlock_' + (S.user ? S.user.uid : '');
 const getUnlocked = () => { try { return new Set(JSON.parse(localStorage.getItem(unlockKey()) || '[]')); } catch (e) { return new Set(); } };
 
@@ -188,6 +194,7 @@ const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement ||
 const told = new Set();
 let stopNotes = null, stopWait = null;
 function watchNotes() {
+  if (S.fast) return; // تبدأ بعد تأكيد الحساب
   const uid = S.user.uid;
   stopNotes = backend.watchNotifications(uid, async (ns) => {
     if (!S.user || S.user.uid !== uid) return;
@@ -212,7 +219,58 @@ async function goOffline() {
   Object.assign(S, { offline: true, offNow: v.now, offUntil: v.until, profile: v.profile, topics: v.topics, notes: v.notes || [], reqs: v.reqs || [] });
   return true;
 }
+/* ---------- الفتح الفوري ---------- */
+// آخر تلميذ فتح المنصة على هذا الجهاز: تُعرض نسخته المحفوظة فورا، ثم يتأكد الخادم من حسابه وتصل المواضيع الجديدة في الخلفية
+const LAST = 'alo-last';
+const keepLast = (u) => { try { if (u) localStorage.setItem(LAST, JSON.stringify({ uid: u.uid, email: u.email })); else localStorage.removeItem(LAST); } catch (e) { /* وضع خفي */ } };
+let authSeen = false;
+async function openFast() {
+  let l; try { l = JSON.parse(localStorage.getItem(LAST)); } catch (e) { return; }
+  if (!l || !l.uid) return;
+  const v = await loadOffline(l.uid);
+  // نسخة قديمة أو حساب غير مقبول أو جهاز آخر: ننتظر الخادم كالمعتاد
+  if (authSeen || !v || v.stale || !v.topics || v.profile.status !== 'approved' || !v.profile.deviceId || v.profile.deviceId !== deviceId()) return;
+  Object.assign(S, { user: l, offNow: v.now, profile: v.profile, topics: v.topics, notes: v.notes || [], reqs: v.reqs || [], fast: true, ready: true });
+  document.body.classList.add('fresh');
+  render();
+}
+const endFast = () => { S.fast = false; document.body.classList.remove('fresh'); };
+// هل تتغير الصفحة المفتوحة بما وصل؟ من يقرأ موضوعا لم يتغير لا يُعاد رسمه تحت عينيه
+const viewKey = () => {
+  const m = /^#\/topic\/(.+)$/.exec(location.hash);
+  if (!m) return JSON.stringify([S.profile, S.topics, S.notes, S.reqs]);
+  const t = (S.topics || []).find((x) => x.id === decodeURIComponent(m[1])) || {};
+  return JSON.stringify([t.title, t.statement, t.solution, t.statementUrl, t.solutionUrl, t.quiz, !!t.locked, sub(S.profile).active, S.notes.filter((n) => n.topicId === t.id).map((n) => n.id)]);
+};
+// تعيد true إن اكتمل التحديث في الخلفية، وfalse إن وجب الفتح من البداية
+async function refresh(u) {
+  let pr, topics, reqs;
+  try {
+    pr = await quick(server.getProfile(u.uid));
+    if (!pr || pr.status !== 'approved' || pr.deviceId !== S.profile.deviceId) return false;
+    [topics, reqs] = await quick(Promise.all([server.listTopicsForStudent(pr), server.myRequests(u.uid).catch(() => S.reqs)]), 25000);
+  } catch (e) {
+    if (!S.user || S.user.uid !== u.uid || !isNet(e)) return false;
+    endFast(); if (!(await goOffline())) return false;
+    render(); return true;
+  }
+  if (!S.user || S.user.uid !== u.uid) return true; // خرج أثناء التحديث
+  const was = viewKey();
+  endFast();
+  Object.assign(S, { profile: pr, topics, reqs });
+  saveOffline(u.uid, S);
+  if (was !== viewKey() && !typing()) render(); else if (!stopNotes) watchNotes();
+  return true;
+}
+// بعد أن تُفتح المنصة: ما لا يحتاجه التلميذ فورا
+function settled(u) {
+  watchErrors(u.uid); refreshPush(u.uid);
+  syncProgress(u.uid).then((news) => { if (news && S.user && S.user.uid === u.uid && /^#\/(me|plan|mine|all|(unit|term)\/.*)?$/.test(location.hash || '#/') && !typing()) render(); });
+}
 async function boot(u) {
+  authSeen = true; signedIn();
+  if (S.fast && u && u.uid === S.user.uid) { S.user = u; if (await refresh(u)) { if (S.user && !S.offline) settled(u); return; } }
+  endFast(); stopProgress(); watchErrors('');
   if (stopNotes) { stopNotes(); stopNotes = null; }
   if (stopWait) { stopWait(); stopWait = null; }
   Object.assign(S, { user: u, profile: null, topics: null, notes: [], reqs: [], offline: false, noNet: '' });
@@ -223,18 +281,35 @@ async function boot(u) {
     } catch (e) { if (isNet(e)) await goOffline(); }
     if (!S.profile && !S.noNet) { try { if (await backend.isAdmin(u.uid)) S.profile = { uid: u.uid, name: 'معاينة المشرف', level: '3as', stream: 'sciences', status: 'approved', courses: [], vipTopics: [], preview: true }; } catch (e) { /* ليس مشرفًا */ } }
     if (S.profile && !S.offline && S.profile.status !== 'approved') clearOffline(u.uid);
+    if (S.profile && !S.offline) keepLast(S.profile.status === 'approved' && !S.profile.preview ? u : null);
     if (S.profile && !S.profile.preview) { S.sib = false; S.tab = 'in'; accSet([...accs().filter((x) => x !== u.uid), u.uid]); }
   }
   S.ready = true; render();
-  if (S.profile && !S.offline && !S.profile.preview) refreshPush(u.uid);
+  if (S.profile && !S.offline && !S.profile.preview) settled(u);
 }
 window.__on = () => { if (S.user) boot(S.user); };
 window.addEventListener('online', () => { if (S.offline || S.noNet) window.__on(); });
 backend.onAuth(boot);
+openFast();
 window.addEventListener('hashchange', () => { if (S.route === '#/') S.homeY = window.scrollY; render(); });
 
 const clsView = (h) => { if (!S.profile.cls) return null; const p = h.match(/^#\/paper\/(t[123])\/(\w+)$/); return h === '#/marks' ? viewMarks : p ? () => viewPaper(p[1], p[2]) : null; };
+// كل رسم يمر من هنا: عطل في صفحة لا يترك التلميذ أمام شاشة بيضاء، واسم الصفحة يظهر في شريط المتصفح وقارئ الشاشة
 async function render() {
+  const from = S.shownAt, at = location.hash || '#/';
+  try { await draw(); } catch (e) { report(e); return viewCrash(); }
+  if (!S.ready) return;
+  const h = root.querySelector('main h1'), name = at === '#/' ? '' : h ? h.textContent.trim().slice(0, 70) : '';
+  document.title = (name ? name + ' | ' : '') + 'منصة الأسطورة';
+  if (from !== at) { S.shownAt = at; root.classList.remove('enter'); if (from) { void root.offsetWidth; root.classList.add('enter'); const m = root.querySelector('main'); if (m && !typing()) { m.tabIndex = -1; m.focus({ preventScroll: true }); } } }
+}
+function viewCrash() {
+  root.innerHTML = `${demoBar()}${header('')}
+  <main class="wrap"><div class="state" role="alert"><div class="big">🛠️</div><h2>تعذّر فتح هذه الصفحة</h2><p>أعد المحاولة. وإن تكرر الأمر فاضغط «أصلح المنصة»: يُعاد تحميل ملفاتها، ولا يضيع حسابك ولا تقدمك.</p>
+  <button class="btn pri" data-act="again">أعد المحاولة</button> <button class="btn" data-act="home">الرئيسية</button> <button class="btn" data-act="repair">أصلح المنصة</button></div></main>`;
+  acts({ again: () => location.reload(), home: () => { location.hash = '#/'; render(); }, repair: (el) => { el.disabled = true; repair().catch((e) => { el.disabled = false; toast(arErr(e), 'err'); }); } });
+}
+async function draw() {
   if (!S.ready) return;
   const h = location.hash || '#/';
   if (h === '#/install') { root.innerHTML = `${demoBar()}${header('')}${installHtml()}`; return wireInstall(root); }
@@ -321,7 +396,7 @@ function bind(sel, ev, fn) { root.querySelectorAll(sel).forEach((el) => el.addEv
 function acts(map) {
   root.querySelectorAll('[data-act]').forEach((el) => el.addEventListener('click', (e) => { const f = map[el.dataset.act]; if (f) f(el, e); }));
 }
-const doLogout = () => { if (S.user) clearOffline(S.user.uid); S.topics = null; location.hash = '#/'; leavePush().finally(() => backend.signOut()); };
+const doLogout = () => { keepLast(null); stopProgress(); if (S.user) clearOffline(S.user.uid); S.topics = null; location.hash = '#/'; leavePush().finally(() => backend.signOut()); };
 
 /* ---------- الدخول والتسجيل ---------- */
 // الحسابات التي فُتحت في هذا المتصفح: جهاز واحد لحساب واحد، ومن شاركه أخوه الجهاز يسجل وينتظر إذن الأستاذ
@@ -751,6 +826,7 @@ function viewMe() {
 function forgetLocal(uid) {
   accSet(accs().filter((x) => x !== uid));
   try { Object.keys(localStorage).filter((k) => k.endsWith(uid) || /^alo-(draft-|push$)/.test(k)).forEach((k) => localStorage.removeItem(k)); } catch (e) { /* وضع خفي */ }
+  keepLast(null); stopProgress();
   return clearOffline(uid);
 }
 function viewDelete() {
@@ -1216,7 +1292,7 @@ function gradeQuiz(t) {
   t.quiz.forEach((q, qi) => { const c = root.querySelector(`input[name=q${qi}]:checked`); if (c && Number(c.value) === q.a) n++; });
   const ok = n >= PASS;
   if (ok) {
-    const u = getUnlocked(); u.add(t.id); localStorage.setItem(unlockKey(), JSON.stringify([...u])); S.shown[t.id] = true; S.qz = null;
+    const u = getUnlocked(); u.add(t.id); localStorage.setItem(unlockKey(), JSON.stringify([...u])); touchProgress(); S.shown[t.id] = true; S.qz = null;
     addXp(50, 'فتح الحل بعد المحاولة');
   } else S.qz = { id: t.id, order: t.quiz.map((q) => shuffle(q.o.map((_, i) => i))), res: { ok, n } };
   viewTopic(t.id);

@@ -22,6 +22,9 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
+      - name: جلب النسخة المنشورة للمقارنة
+        if: github.event_name == 'pull_request'
+        run: git fetch --depth=1 origin +refs/heads/main:refs/remotes/origin/main
       - name: فحص سلامة المستودع
         run: npm run check
       - name: اختبارات الوحدة
