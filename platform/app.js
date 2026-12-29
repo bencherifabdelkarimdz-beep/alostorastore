@@ -1,7 +1,7 @@
 import { backend, STREAMS, LEVELS, KINDS, TERMS, LINKS, REQ_TYPES, REQ_LABEL, HW, isHwReq, ASK, COURSES, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, TRIAL_DAYS, UNIT_NAMES } from './core.js';
 import { curriculum, unitsIn, findUnit, place, scopeOf, SCOPE_NAMES, TERM_KEYS, weekAt, termAt, weeksText, shelf, BOXES, BAC_BOXES, BAC_TERM, FUNC_BOXES, FUNC_TERM } from './curriculum.js';
 import { FIELDS, PAPERS as WITH_PAPER, fieldName, markOf, showMark, isDob, packDob, parseBareme, CLS, parseJoin } from './marks.js';
-import { packDev, thisDevice } from './device.js';
+import { packDev, thisDevice, trusted, devCode, DEV, NOID, isDevReq } from './device.js';
 import { saveOffline, loadOffline, clearOffline } from './offline.js';
 import { bookOf, bookHtml, mountBook, pageJpeg, leaves } from './book.js';
 import { KUTUB, KGROUPS, FOR, forStream, topicOf, orderText, ordered } from './kutub.js';
@@ -250,9 +250,10 @@ async function render() {
   if (S.profile.status === 'blocked') return viewState('🚫', 'لم يُقبل طلبك', 'تواصل مع الأستاذ إن كنتَ ترى أنّ في الأمر خطأ.');
   // قفل الحساب على جهاز واحد: يُربط بأول جهاز يدخل منه بعد القبول
   if (!S.profile.preview) {
-    const did = deviceId();
-    if (!S.profile.deviceId) { try { await backend.bindDevice(S.user.uid, did); S.profile.deviceId = did; } catch (e) { /* يُعاد عند الدخول التالي */ } }
-    else if (S.profile.deviceId !== did) return viewState('📱', 'هذا الحساب مرتبط بجهاز آخر', 'حسابك مفتوح على جهاز واحد فقط. إن غيّرتَ هاتفك أو حاسوبك فتواصل مع الأستاذ ليفرّغ الجهاز القديم.');
+    const did = deviceId(), P = S.profile, at = trusted(P);
+    if (at && at !== did) return viewDevice(did);
+    if (!P.deviceId) { try { await backend.bindDevice(S.user.uid, did); P.deviceId = did; } catch (e) { /* يُعاد عند الدخول التالي */ } }
+    if (!S.offline && !P.sdev && !(P.dev && P.dev.id === did) && P.deviceId === did) { P.dev = { id: did, name: '' }; thisDevice(did).then((dev) => { P.dev = dev; return backend.saveDev(P, dev); }).catch(() => {}); }
     if (!S.offline && !stopNotes) watchNotes();
   }
   if (!PLAY && !followDone()) return viewFollow();
@@ -357,7 +358,7 @@ function viewAuth() {
        <div><label>الشعبة</label><select name="stream" id="str">${streamsForLevel(lvl).map((k) => `<option value="${k}">${STREAMS[k]}</option>`).join('')}</select></div></div>` : ''}
        ${S.err ? `<div class="err">${esc(S.err)}</div>` : ''}
        <button class="btn pri" ${S.busy ? 'disabled' : ''}>${up ? 'أنشئ حسابي' : 'ادخل'}</button>
-       ${up ? '<p class="help">يُسجَّل نوع جهازك مع حسابك، ويراه الأستاذ لمنع التسجيل بأسماء الآخرين.</p><p class="help">بإنشاء الحساب توافق على <a href="privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>. إن كان عمرك أقل من 13 سنة فاطلب من وليّك أن يسجّلك.</p>' : ''}
+       ${up ? '<p class="help">يُسجَّل نوع جهازك ورقم له مع حسابك، ويراهما الأستاذ. الدخول من جهاز آخر يحتاج إلى قبوله.</p><p class="help">بإنشاء الحساب توافق على <a href="privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>. إن كان عمرك أقل من 13 سنة فاطلب من وليّك أن يسجّلك.</p>' : ''}
      </form>
    </section>
   </main>${footer()}`;
@@ -413,6 +414,26 @@ function viewWelcome() {
   waitAccept();
 }
 
+// حساب فُتح من جهاز غير جهازه: لا يُفتح إلا بعد أن يقبله الأستاذ
+async function viewDevice(did) {
+  const uid = S.user.uid, dev = await thisDevice(did);
+  let r = null; try { r = (await backend.myRequests(uid)).find((x) => x.type === DEV + did) || null; } catch (e) { /* دون إنترنت */ }
+  if (!S.user || S.user.uid !== uid) return;
+  const st = did === NOID ? 'noid' : !r ? 'ask' : r.status === 'new' ? 'wait' : 'no';
+  root.innerHTML = `${demoBar()}${header(`<span class="chip">${esc(S.profile.name)}</span>${logoutBtn}`)}
+  <main class="wrap"><div class="state"><div class="big">📱</div><h2>${st === 'wait' ? 'طلبك عند الأستاذ' : st === 'no' ? 'لم يقبل الأستاذ هذا الجهاز' : 'هذا جهاز جديد على حسابك'}</h2>
+  <p>${{ ask: 'حسابك مرتبط بجهاز آخر. إن غيّرت هاتفك أو حاسوبك فاطلب من الأستاذ قبول هذا الجهاز. بعد القبول يتوقف حسابك على الجهاز القديم.', wait: 'يُفتح حسابك هنا وحده عندما يقبل هذا الجهاز.', no: 'ادخل من جهازك الأول، أو تواصل مع الأستاذ.', noid: 'متصفحك يمنع حفظ البيانات، فلا يمكن التعرف على جهازك. اخرج من التصفح الخفي أو افتح المنصة في Chrome أو Safari.' }[st]}</p>
+  ${st === 'noid' ? '' : `<p class="help">هذا الجهاز: <bdi>${esc(dev.name)}</bdi><br>رقمه: <b dir="ltr">${devCode(did)}</b></p>`}
+  ${st === 'ask' ? '<button class="btn pri" data-act="askdev">اطلب قبول هذا الجهاز</button>' : '<button class="btn" data-act="refresh">تحديث الحالة</button>'}</div></main>${footer()}`;
+  acts({ logout: doLogout, refresh: window.__on, askdev: async (el) => {
+    el.disabled = true;
+    try { await sendReq({ uid, name: S.profile.name, email: S.user.email, phone: S.profile.phone || '', type: DEV + did, message: dev.name }); viewDevice(did); } catch (e) { toast(arErr(e), 'err'); el.disabled = false; }
+  } });
+  if (stopWait || S.offline || st !== 'wait') return;
+  stopWait = backend.watchNotifications(uid, async () => {
+    try { const p = await backend.getProfile(uid); if (!S.user || S.user.uid !== uid || !p) return; if (trusted(p) === did) return boot(S.user); const q = (await backend.myRequests(uid)).find((x) => x.type === DEV + did); if (q && q.status !== 'new' && stopWait) { stopWait(); stopWait = null; viewDevice(did); } } catch (e) { /* زر «تحديث الحالة» */ }
+  });
+}
 function viewState(icon, title, text) {
   root.innerHTML = `${demoBar()}${header(`<span class="chip">${esc(S.profile ? S.profile.name : '')}</span>${logoutBtn}`)}
   <main class="wrap"><div class="state"><div class="big">${icon}</div><h2>${title}</h2><p>${text}</p>
@@ -720,7 +741,7 @@ function viewMe() {
    ${lockedVip().length ? vipBanner() : ''}
    ${installCard()}
    <p style="text-align:center;margin:26px 0">${logoutBtn}</p>
-   ${p.preview ? '' : '<p class="meta" style="text-align:center"><a href="privacy.html">سياسة الخصوصية</a> · <a href="#/delete">حذف حسابي</a></p>'}</main>${footer()}`;
+   ${p.preview ? '' : '<p class="meta" style="text-align:center"><a href="privacy.html">سياسة الخصوصية</a> · <a href="#/delete">حذف حسابي</a></p>' + `<p class="meta" style="text-align:center">رقم هذا الجهاز: <b dir="ltr">${devCode(deviceId())}</b></p>`}</main>${footer()}`;
   acts({ remind: toggleRemind, reqvip: reqVip, logout: doLogout, install: doInstall });
   wirePush(root, S.user.uid, render);
 }
@@ -1221,7 +1242,7 @@ async function viewServices() {
     catch (er) { toast(arErr(er), 'err'); btn.disabled = false; }
   }));
   try {
-    const rs = (S.offline ? S.reqs : await backend.myRequests(S.user.uid)).filter((r) => !isHwReq(r));
+    const rs = (S.offline ? S.reqs : await backend.myRequests(S.user.uid)).filter((r) => !isHwReq(r) && !isDevReq(r));
     const box = root.querySelector('#myreq');
     if (box) box.innerHTML = rs.length ? rs.map((r) => `<div class="item"><div class="grow"><b>${esc(REQ_LABEL(r.type))}</b><small>${esc(r.message)}</small></div><span class="st ${r.status === 'done' ? 'approved' : 'pending'}">${r.status === 'done' ? 'تمت المعالجة' : 'قيد الانتظار'}</span><small>${fmtDate(r.createdAt)}</small></div>`).join('') : '<div class="empty">لا طلبات بعد.</div>';
   } catch (e) { const box = root.querySelector('#myreq'); if (box) box.innerHTML = ''; }
