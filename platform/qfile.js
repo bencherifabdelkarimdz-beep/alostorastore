@@ -1,5 +1,5 @@
 // نافذتا «ملف حجز النقاط»: إدخال الأقسام منه، وملء ملف الفصل بالنقاط وتنزيله. الملف يُقرأ في جهاز الأستاذ، ولا يُحفظ منه رقم التعريف. تاريخ الميلاد يُحفظ في قائمة القسم التي لا يقرؤها إلا الأستاذ، لمطابقة من يسجل
-import { backend, STREAMS, LEVELS, TERMS, esc, toast, arErr } from './core.js?v=publish15';
+import { backend, STREAMS, LEVELS, TERMS, esc, toast, arErr } from './core.js?v=publish16';
 import { fieldName, markOf, testsMean } from './marks.js';
 import { readBook, unpackLists, fillBook, nameKey } from './xlsx.js';
 

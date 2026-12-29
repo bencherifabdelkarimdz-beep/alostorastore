@@ -194,6 +194,24 @@ async function firebaseBackend() {
     if (t.access === 'vip' && !t.private) await S.setDoc(ref, { title: t.title || '', stream: t.stream, level: t.level, kind: t.kind || 'serie', year: t.year || '', term: t.term || '', unit: t.unit || '', section: t.section || '', order: t.order || 0, published: t.published === true, access: 'vip', ask: t.ask === true });
     else { try { await S.deleteDoc(ref); } catch (e) { /* لا شيء */ } }
   };
+  // قوائم لوحة المشرف (التلاميذ والطلبات): تُقرأ كاملة مرة واحدة، ثم لا يصل إلا ما تغيّر.
+  // كانت كل نقرة «قبول» تعيد قراءة كل الحسابات، فيقترب الاستعمال من حد Firebase المجاني.
+  const live = {};
+  const liveList = async (name) => {
+    if (!live[name]) {
+      const L = live[name] = { docs: [] };
+      L.first = new Promise((ok, no) => {
+        const drop = (e) => { if (live[name] === L) delete live[name]; no(e); };
+        L.stop = S.onSnapshot(S.collection(db, name), (s) => { L.docs = s.docs; if (!s.metadata.fromCache) ok(); }, drop);
+        setTimeout(() => { if (!L.on) { L.stop(); drop({ code: 'unavailable' }); } }, 45000);
+      });
+      L.first.then(() => { L.on = true; }, () => {});
+    }
+    const L = live[name];
+    await L.first;
+    return L.docs;
+  };
+  A.onAuthStateChanged(auth, () => { for (const k of Object.keys(live)) { live[k].stop(); delete live[k]; } });
   return {
     mode: 'firebase',
     onAuth: (cb) => A.onAuthStateChanged(auth, (u) => cb(u ? { uid: u.uid, email: u.email } : null)),
@@ -233,10 +251,7 @@ async function firebaseBackend() {
     },
     async getProfile(uid) { return prof(await S.getDoc(S.doc(db, 'users', uid))); },
     async isAdmin(uid) { try { return (await S.getDoc(S.doc(db, 'admins', uid))).exists(); } catch (e) { return false; } },
-    async listUsers() {
-      const s = await S.getDocs(S.collection(db, 'users'));
-      return s.docs.map(prof).sort((a, b) => b.createdAt - a.createdAt);
-    },
+    async listUsers() { return (await liveList('users')).map(prof).sort((a, b) => b.createdAt - a.createdAt); },
     setDob: (u, dob, cid) => S.updateDoc(S.doc(db, 'users', u.uid), { phone: packDev(u.sdev ? null : u.dev, packDob(dob, cid, u.phone)) }),
     // بعد التأكيد: يُمحى تاريخ الميلاد، ويُثبَّت جهاز التسجيل في حقل لا يكتبه إلا المشرف
     settle: (u) => S.updateDoc(S.doc(db, 'users', u.uid), { phone: u.phone || '', ...(u.dev ? { sdev: u.dev } : {}) }),
@@ -470,7 +485,7 @@ async function firebaseBackend() {
     async deleteTopic(id) { await S.deleteDoc(S.doc(db, 'topics', id)); try { await S.deleteDoc(S.doc(db, 'vipIndex', id)); } catch (e) { /* لا شيء */ } },
     async createRequest(r) { return (await S.addDoc(S.collection(db, 'requests'), { ...r, status: 'new', createdAt: S.serverTimestamp() })).id; },
     async myRequests(uid) { const s = await S.getDocs(S.query(S.collection(db, 'requests'), S.where('uid', '==', uid))); return s.docs.map((d) => ({ id: d.id, ...d.data(), createdAt: ms(d.data().createdAt) })).sort((a, b) => b.createdAt - a.createdAt); },
-    async listRequests() { const s = await S.getDocs(S.collection(db, 'requests')); return s.docs.map((d) => ({ id: d.id, ...d.data(), createdAt: ms(d.data().createdAt) })).sort((a, b) => b.createdAt - a.createdAt); },
+    async listRequests() { return (await liveList('requests')).map((d) => ({ id: d.id, ...d.data(), createdAt: ms(d.data().createdAt) })).sort((a, b) => b.createdAt - a.createdAt); },
     setRequestStatus: (id, status) => S.updateDoc(S.doc(db, 'requests', id), { status }),
     // ---- تقدم التلميذ (progress.js) والأعطال (errors.js) ----
     async loadProgress(uid) { const d = await S.getDocFromServer(S.doc(db, 'progress', uid)); return d.exists() ? d.data() : null; },
