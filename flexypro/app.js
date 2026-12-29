@@ -15,6 +15,8 @@ const isMobileDevice = () =>
   /Android|iPhone|iPad|iPod|Mobile|Silk|KFAPWI/i.test(navigator.userAgent) ||
   (navigator.maxTouchPoints > 1 && matchMedia('(pointer:coarse)').matches);
 const autoSendMode = () => (isMobileDevice() ? 'phone' : 'modem');
+// شاشة عريضة (كمبيوتر) ⇐ قالب سطح المكتب بثلاثة أعمدة وتبويبات علوية
+const isWide = () => matchMedia('(min-width:980px)').matches;
 if (state.settings.sendModeAuto !== false) {
   const m = autoSendMode();
   if (state.settings.sendMode !== m) { state.settings.sendMode = m; S.save(state); }
@@ -57,11 +59,21 @@ function applyChrome() {
   html.lang = I.getLang();
   html.dir = I.dirOf();
   html.dataset.theme = state.settings.theme || 'light';
+  document.body.classList.toggle('desk', isWide());
   const sub = $('#subtitle'); if (sub) sub.textContent = t('subtitle');
   const lb = $('#langBtn'); if (lb) { lb.textContent = ({ ar: 'ع', fr: 'FR', en: 'EN' })[I.getLang()]; lb.title = t('lang.toggle'); }
   const tb = $('#themeBtn'); if (tb) { tb.textContent = (state.settings.theme === 'dark' ? '☀️' : '🌙'); tb.title = t('theme.toggle'); }
   const ib = $('#installBtn'); if (ib) ib.textContent = t('install');
+  const as = $('#actStatus'); if (as) { const txt = actStatusText(); as.textContent = txt; as.hidden = !txt; }
   const mc = document.querySelector('meta[name="theme-color"]'); if (mc) mc.content = state.settings.theme === 'dark' ? '#0f1713' : '#1f6f4a';
+}
+// نصّ حالة التفعيل في الرأس (لعرض سطح المكتب)
+function actStatusText() {
+  const s = Lic.getStatus();
+  if (s.state === 'active') return s.lifetime ? t('lic.activeLife') : t('lic.activeUntil', { d: Lic.fmtExp(s.exp) });
+  if (s.state === 'trial') return t('lic.trialLeft', { h: Lic.trialHoursLeft() });
+  if (s.state === 'expired') return t('lic.expiredTitle');
+  return t('lic.lockTitle');
 }
 function setTheme(th) { state.settings.theme = th; S.save(state); applyChrome(); }
 function cycleLang() {
@@ -86,6 +98,7 @@ function render() {
   trialBar();
   app.innerHTML = '';
   if (gated || showAct) vLock(gated ? g : 'trial');
+  else if (tab === 'charge') drawCharge();
   else views[tab]();
 }
 
@@ -191,22 +204,135 @@ function vCharge() {
     <p class="hint">${mode === 'modem' ? t('hint.modem') : mode === 'wallet' ? t('hint.wallet') : t('hint.phone')}</p>
   </section>`;
 
-  $('#amtIn').oninput = (e) => { charge.amount = e.target.value.replace(/\D/g, ''); liveScreen(); };
-  $('#custSel').onchange = (e) => { charge.customerId = e.target.value; };
+  bindCharge();
+}
+// ربط حقول ومعالِجات نقر شاشة الشحن (مشتركة بين عرض الهاتف وعرض سطح المكتب)
+function bindCharge() {
+  const amtIn = $('#amtIn'); if (amtIn) amtIn.oninput = (e) => { charge.amount = e.target.value.replace(/\D/g, ''); liveScreen(); };
+  const cs = $('#custSel'); if (cs) cs.onchange = (e) => { charge.customerId = e.target.value; };
+  const svc = $('#svcSel'); if (svc) svc.onchange = (e) => { charge.type = e.target.value; drawCharge(); };
   const portSel = $('#portSel'); if (portSel) portSel.onchange = (e) => { state.settings.modemPort = e.target.value; S.save(state); };
   const sqBtn = $('#shopQuickSave'); if (sqBtn) sqBtn.onclick = () => { const v = $('#shopQuick').value.trim(); if (!v) return toast(t('toast.shopNameAsk'), 'err'); state.settings.shop = v; commit(); toast(t('toast.shopSaved')); };
-  app.onclick = (e) => {
-    const b = e.target.closest('button,a'); if (!b) return;
-    if (b.dataset.k) { keypad(b.dataset.k); liveScreen(); }
-    else if (b.dataset.stype) { charge.type = b.dataset.stype; vCharge(); }
-    else if (b.dataset.act === 'display') { openDisplay(); }
-    else if (b.dataset.amt) { charge.amount = b.dataset.amt; liveScreen(); }
-    else if (b.dataset.act === 'copy') { navigator.clipboard?.writeText(b.dataset.v); toast(t('toast.codeCopied')); }
-    else if (b.dataset.act === 'recheck') { bridge.checked = false; toast(t('toast.checking')); checkBridge(); }
-    else if (b.dataset.act === 'modemsend') sendViaModem();
-    else if (b.dataset.bal) checkBalance(b.dataset.bal);
-    else if (b.dataset.act === 'rec') recordCharge(b.dataset.status);
-  };
+  app.onclick = chargeClick;
+}
+function chargeClick(e) {
+  const b = e.target.closest('button,a'); if (!b) return;
+  if (b.dataset.k) { keypad(b.dataset.k); liveScreen(); }
+  else if (b.dataset.stype) { charge.type = b.dataset.stype; drawCharge(); }
+  else if (b.dataset.pop !== undefined) { charge.op = charge.op === b.dataset.pop ? '' : b.dataset.pop; drawCharge(); }
+  else if (b.dataset.pickc !== undefined) { charge.customerId = charge.customerId === b.dataset.pickc ? '' : b.dataset.pickc; drawCharge(); }
+  else if (b.dataset.act === 'display') { openDisplay(); }
+  else if (b.dataset.amt) { charge.amount = b.dataset.amt; liveScreen(); }
+  else if (b.dataset.act === 'copy') { navigator.clipboard?.writeText(b.dataset.v); toast(t('toast.codeCopied')); }
+  else if (b.dataset.act === 'recheck') { bridge.checked = false; toast(t('toast.checking')); checkBridge(); }
+  else if (b.dataset.act === 'modemsend') sendViaModem();
+  else if (b.dataset.bal) checkBalance(b.dataset.bal);
+  else if (b.dataset.act === 'rec') recordCharge(b.dataset.status);
+}
+// يرسم شاشة الشحن بالعرض المناسب للجهاز
+function drawCharge() { if (isWide()) vChargeDesktop(); else vCharge(); }
+
+// ===================== شحن — قالب سطح المكتب (٣ أعمدة) =====================
+function vChargeDesktop() {
+  const op = charge.op || L.detectOperator(charge.phone, state.settings.operators);
+  const valid = L.isValidPhone(charge.phone);
+  const amt = Number(charge.amount) || 0;
+  const type = charge.type || 'normal';
+  const tplMissing = op && type !== 'normal' && !L.templateFor(state.settings.operators[op], type);
+  const ussd = op && valid && amt > 0 && !tplMissing ? L.buildUssd(op, charge.phone, amt, state.settings.operators, type) : '';
+  postDisplay();
+  const mode = state.settings.sendMode;
+  if (mode === 'modem' && !bridge.checked) setTimeout(checkBridge, 0);
+  const quick = [100, 200, 500, 1000, 2000];
+  const pinVal = op ? (state.settings.operators[op].pin || '') : '';
+  const bal = op ? state.balances[op] : null;
+
+  // عمود الزبائن (يسار)
+  const clientRows = state.customers.length ? state.customers.map((c) => {
+    const d = L.debtBalance(state.ledger, c.id);
+    return `<button class="dcrow ${c.id === charge.customerId ? 'on' : ''}" data-pickc="${c.id}">
+      <span class="cn">${esc(c.name)}</span><span class="cp" dir="ltr">${esc(c.phone || '')}</span>
+      <span class="cd ${d > 0 ? 'debtc' : ''}">${d > 0 ? dz(d) : '—'}</span></button>`;
+  }).join('') : `<p class="empty sm">${t('cust.empty')}</p>`;
+
+  // عمود المودم/المتعامل (يمين)
+  const opTabs = L.OP_KEYS.map((k) => `<button class="doptab ${op === k ? 'on' : ''}" data-pop="${k}" style="--oc:${opColor(k)}"><span class="odot" style="background:${opColor(k)}"></span>${esc(opName(k))}</button>`).join('');
+
+  app.innerHTML = `
+  ${!state.settings.shop ? `<div class="setupbar">${t('setup.ask')}
+    <input id="shopQuick" placeholder="${esc(t('setup.ph'))}" value=""><button class="mini save" id="shopQuickSave">${t('setup.save')}</button></div>` : ''}
+  <div class="deskwrap">
+    <aside class="dpanel dclients">
+      <h4>${t('d.clients')}</h4>
+      <div class="dctbl">
+        <div class="dcrow dhead"><span class="cn">${t('d.name')}</span><span class="cp">${t('d.phone')}</span><span class="cd">${t('d.debt')}</span></div>
+        ${clientRows}
+      </div>
+    </aside>
+
+    <section class="dpanel dcenter">
+      <div class="screen">
+        <div class="num">${charge.phone ? esc(charge.phone) : `<span class="ph">${t('charge.phonePH')}</span>`}
+          ${op ? `<span class="chip" style="background:${opColor(op)}">${opName(op)}</span>` : (charge.phone && valid ? `<span class="chip warn">${t('charge.unknown')}</span>` : '')}</div>
+        <div class="amt">${amt ? dz(amt) : `<span class="ph">${t('charge.amountPH')}</span>`}</div>
+      </div>
+      <div class="dkeyrow">
+        <div class="keys">
+          ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => `<button data-k="${d}">${d}</button>`).join('')}
+          <button data-k="clear" class="clr">C</button><button data-k="0">0</button><button data-k="back">⌫</button>
+        </div>
+        <div class="dsendcol">
+          <button class="dsendbtn" data-act="rec" data-status="done" ${valid && amt ? '' : 'disabled'}>⚡<span>${t('d.send')}</span></button>
+          <div class="dquick">${quick.map((q) => `<button data-amt="${q}" class="q ${amt === q ? 'on' : ''}">${q}</button>`).join('')}</div>
+        </div>
+      </div>
+      <div class="drow2">
+        <div class="field"><label>${t('d.amount')} (${I.currency()})</label><input id="amtIn" inputmode="numeric" value="${charge.amount}" placeholder="${esc(t('charge.amountWrite'))}"></div>
+        <div class="field"><label>${t('d.service')}</label>
+          <select id="svcSel">${SEND_TYPES.map((k) => `<option value="${k}" ${type === k ? 'selected' : ''}>${t('type.' + k)}</option>`).join('')}</select></div>
+      </div>
+      ${tplMissing ? `<div class="ussd warnmsg">${t('charge.tplMissing', { t: typeLabelOf(type), op: opName(op) })}</div>` : ''}
+      ${ussd ? `<div class="ussd"><b>${t('charge.sendCode')}</b> <code>${esc(ussd)}</code></div>` : ''}
+      <div class="save">
+        ${mode === 'modem' && bridge.ok && ussd ? `<button class="btn main" data-act="modemsend">${sending ? t('modem.addQueue') : t('modem.send')}</button>` : ''}
+        ${mode === 'phone' && ussd ? `<a class="btn main" href="${L.telUri(ussd)}">${t('charge.call')}</a>` : ''}
+        <button class="btn warnb" data-act="rec" data-status="pending" ${valid && amt ? '' : 'disabled'}>${t('charge.pending')}</button>
+        <button class="btn debtb" data-act="rec" data-status="debt" ${valid && amt && charge.customerId ? '' : 'disabled'}>${t('charge.debt')}</button>
+        ${ussd ? `<button class="btn alt" data-act="copy" data-v="${esc(ussd)}">${t('charge.copy')}</button>` : ''}
+        <button class="btn alt" data-act="display">${t('charge.display')}</button>
+      </div>
+    </section>
+
+    <aside class="dpanel dmodem">
+      <div class="doptabs">${opTabs}</div>
+      <label class="dlab">${t('d.modem')}</label>
+      ${mode === 'modem' ? modemBlock(ussd) : `<p class="hint sm">${mode === 'phone' ? t('hint.phone') : t('hint.wallet')}</p>`}
+      <label class="dlab">${t('d.pin')}</label>
+      <input class="dfld" id="pinView" value="${esc(pinVal)}" dir="ltr" readonly>
+      <label class="dlab">${t('d.signal')}</label>
+      ${balanceStrip()}
+      <div class="dbalbox"><span>${t('d.newBal')}</span><b>${bal && bal.amount != null ? dz(bal.amount) : '—'}</b></div>
+      <div class="save">
+        ${op ? `<button class="btn main" data-bal="${op}">💳 ${t('d.balance')}</button>` : ''}
+      </div>
+      <label class="dlab">${t('d.alert', { cur: I.currency() })}</label>
+      <input class="dfld" id="lowBalD" inputmode="numeric" value="${esc(state.settings.lowBalance)}">
+    </aside>
+  </div>
+  <div class="dpanel dlog">
+    <h4>${t('d.recent')}</h4>
+    <div class="dltbl">
+      <div class="dlrow dhead"><span>${t('d.time')}</span><span>${t('d.client')}</span><span dir="ltr">${t('d.phoneNum')}</span><span>${t('d.op')}</span><span>${t('d.charged')}</span><span>${t('d.status')}</span></div>
+      ${state.txns.slice(0, 8).map((tx) => {
+    const c = state.customers.find((x) => x.id === tx.customerId);
+    const stLabel = { done: t('b.done'), pending: t('b.pending'), debt: t('b.debt'), cancelled: t('b.cancelled') }[tx.status] || '';
+    return `<div class="dlrow"><span>${fmtTime(tx.ts)}</span><span>${esc(c ? c.name : '—')}</span><span dir="ltr">${esc(tx.phone)}</span><span><span class="odot" style="background:${opColor(tx.op)}"></span>${esc(opName(tx.op))}</span><span>${dz(tx.amount)}</span><span class="st-${tx.status}">${stLabel}</span></div>`;
+  }).join('') || `<p class="empty sm">${t('log.empty')}</p>`}
+    </div>
+  </div>`;
+
+  bindCharge();
+  const lb = $('#lowBalD'); if (lb) lb.onchange = (e) => { state.settings.lowBalance = Number(String(e.target.value).replace(/\D/g, '')) || 0; S.save(state); };
 }
 function modemBlock(ussd) {
   let status;
@@ -234,14 +360,14 @@ function sendViaModem() {
   sendQ.push({ phone: L.normalizePhone(charge.phone), op, amount: amt, customerId: charge.customerId || '', type });
   charge = { phone: '', amount: '', op: '', customerId: '', type: 'normal' };
   toast(sending ? t('toast.queued', { n: sendQ.length }) : t('toast.sending'));
-  vCharge();
+  drawCharge();
   drainQ();
 }
 async function drainQ() {
   if (sending || !sendQ.length) return;
   const item = sendQ.shift();
   sending = true;
-  if (tab === 'charge') vCharge();
+  if (tab === 'charge') drawCharge();
   let r;
   try {
     const ussd = L.buildUssd(item.op, item.phone, item.amount, state.settings.operators, item.type || 'normal');
@@ -324,7 +450,7 @@ function openDisplay() {
   setTimeout(postDisplay, 500);
   toast(t('disp.opened'));
 }
-function liveScreen() { if (tab === 'charge') { const amtIn = $('#amtIn'); const f = document.activeElement === amtIn; vCharge(); if (f) { const n = $('#amtIn'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); } } }
+function liveScreen() { if (tab === 'charge') { const amtIn = $('#amtIn'); const f = document.activeElement === amtIn; drawCharge(); if (f) { const n = $('#amtIn'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); } } }
 function keypad(k) {
   if (k === 'back') charge.phone = charge.phone.slice(0, -1);
   else if (k === 'clear') charge.phone = '';
@@ -571,6 +697,10 @@ function downloadFile(name, text, type) {
 }
 
 nav.addEventListener('click', (e) => { const b = e.target.closest('button[data-tab]'); if (b) { tab = b.dataset.tab; render(); } });
+
+// إعادة الرسم عند عبور حدّ العرض بين الهاتف وسطح المكتب
+let _wasWide = isWide();
+window.addEventListener('resize', () => { const w = isWide(); if (w !== _wasWide) { _wasWide = w; render(); } });
 
 // ---- أزرار الرأس ----
 const langBtn = document.getElementById('langBtn'); if (langBtn) langBtn.onclick = cycleLang;

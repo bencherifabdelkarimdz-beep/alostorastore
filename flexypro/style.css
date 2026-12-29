@@ -141,3 +141,84 @@ header b{font-size:18px}header small{opacity:.9;font-size:12px;display:block;mar
 .licbox{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px}
 .licbox .licstate{font-size:13px;color:var(--mute);margin-top:2px}
 .licbox .btn{width:auto;flex:none;margin:0;padding:8px 14px}
+
+/* ================= وضع سطح المكتب (الكمبيوتر): قالب البرنامج الأصلي ================= */
+.hcredit{display:none}
+.actstatus{display:none}
+@media(min-width:980px){
+  body{padding-bottom:0}
+  /* خلفية داكنة احترافية مثل برنامج سطح المكتب */
+  body.desk{--paper:#0b1322;--card:#132032;--ink:#e7eef7;--mute:#8ea3bb;--line:#27384f;--soft:#16233a;--shadow:0 10px 30px rgba(0,0,0,.5);
+    background:radial-gradient(1200px 600px at 70% -10%,#13243c,#0a1120 60%);min-height:100vh;display:flex;flex-direction:column}
+  body.desk header{order:0}body.desk #nav{order:1}body.desk #trialbar{order:2}body.desk #app{order:3;flex:1}
+
+  /* الرأس */
+  body.desk header{background:linear-gradient(180deg,#0e2036,#0a1626);border-bottom:1px solid #27384f;padding:10px 18px;gap:14px}
+  body.desk header .logo{width:38px;height:38px}
+  body.desk header b{font-size:19px}
+  body.desk .hcredit{display:block;text-align:center;font-size:11px;line-height:1.3;color:#9fb6d2;border:1px dashed #d4361e;border-radius:8px;padding:4px 14px;margin-inline:auto}
+  body.desk .hcredit b{display:block;font-size:14px;color:#fff}
+  body.desk .actstatus{display:inline-block;background:rgba(255,255,255,.1);border:1px solid #2b70e4;border-radius:999px;padding:5px 12px;font-size:12.5px;font-weight:700;color:#cfe0ff;white-space:nowrap}
+  body.desk .hbtn{background:rgba(255,255,255,.1)}
+
+  /* التبويبات العلوية (بدل السفلية) */
+  body.desk #nav{position:static;inset:auto;border-top:0;border-bottom:1px solid #27384f;background:#0c1a2b;display:flex;gap:6px;padding:8px 14px;overflow-x:auto}
+  body.desk #nav button{flex:none;min-width:120px;display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 16px;border-radius:10px;background:linear-gradient(180deg,#132a44,#0f2238);border:1px solid #244a6e;color:#bcd2ea;font-size:14px;font-weight:600}
+  body.desk #nav button span{display:inline;font-size:16px;line-height:1}
+  body.desk #nav button.on{background:linear-gradient(180deg,#2f74e6,#1c57c0);border-color:#2f74e6;color:#fff;box-shadow:0 4px 12px rgba(47,116,230,.4)}
+  body.desk[data-theme] #nav button.on{color:#fff}
+
+  /* عرض عريض للصفحات العادية */
+  body.desk .pad{max-width:1120px}
+  body.desk #trialbar{justify-content:center;gap:18px}
+
+  /* شبكة الأعمدة الثلاثة */
+  .deskwrap{max-width:1280px;margin:0 auto;padding:16px;display:grid;grid-template-columns:270px 1fr 310px;gap:14px;align-items:start}
+  .dpanel{background:linear-gradient(180deg,#13223679,#0e1b2c);border:1px solid #27384f;border-radius:14px;padding:14px;box-shadow:var(--shadow)}
+  .dpanel h4{margin:0 0 10px;color:#9fe3c0;font-size:15px}
+
+  /* عمود الزبائن */
+  .dctbl{display:flex;flex-direction:column;max-height:560px;overflow:auto}
+  .dcrow{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:9px 8px;border:0;border-bottom:1px solid #1e2e44;background:transparent;color:var(--ink);text-align:start;cursor:pointer;font-size:13px}
+  .dcrow .cp{color:#8ea3bb;font-size:12px;direction:ltr}
+  .dcrow .cd{font-weight:700;min-width:48px;text-align:end}
+  .dcrow.dhead{color:#7f95ad;font-size:11.5px;font-weight:700;cursor:default;position:sticky;top:0;background:#0f1d2e}
+  .dcrow.on{background:rgba(47,116,230,.18);border-radius:8px}
+  .dcrow:not(.dhead):hover{background:rgba(255,255,255,.04)}
+
+  /* العمود المركزي */
+  .dcenter .screen{background:#071019;border:1px solid #1d3047}
+  .dkeyrow{display:grid;grid-template-columns:1fr 150px;gap:12px;margin-top:14px}
+  .dcenter .keys{gap:10px}
+  .dcenter .keys button{padding:18px 0;font-size:22px;background:linear-gradient(180deg,#16263c,#101e30);border:1px solid #2a4a6e;color:var(--ink)}
+  .dsendcol{display:flex;flex-direction:column;gap:10px}
+  .dsendbtn{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:0;border-radius:14px;background:linear-gradient(180deg,#38a0ff,#1565d8);color:#fff;font-size:17px;font-weight:800;cursor:pointer;box-shadow:0 8px 20px rgba(21,101,216,.45);min-height:120px}
+  .dsendbtn span{font-size:16px}
+  .dsendbtn[disabled]{opacity:.45;pointer-events:none}
+  .dquick{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .dquick .q{padding:9px 0;border:1px solid #2a4a6e;background:#122236;border-radius:8px;color:var(--ink);font-weight:700;cursor:pointer;font-size:13px}
+  .dquick .q.on{background:#1c57c0;border-color:#2f74e6;color:#fff}
+  .drow2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}
+
+  /* عمود المودم/المتعامل */
+  .doptabs{display:flex;gap:6px;margin-bottom:10px}
+  .doptab{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;padding:9px 4px;border:1px solid #2a4a6e;background:#122236;border-radius:10px;color:var(--ink);font-size:13px;font-weight:700;cursor:pointer}
+  .doptab.on{border-color:var(--oc);background:color-mix(in srgb,var(--oc) 24%,#122236)}
+  .odot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
+  .dlab{display:block;font-size:12px;color:#8ea3bb;margin:10px 0 4px}
+  .dfld{width:100%;padding:10px;border:1px solid #2a4a6e;border-radius:9px;background:#0d1a2a;color:var(--ink)}
+  .dbalbox{display:flex;align-items:center;justify-content:space-between;background:#0d1a2a;border:1px solid #2a4a6e;border-radius:9px;padding:9px 12px;margin-top:8px;font-size:13px;color:#8ea3bb}
+  .dbalbox b{color:#7fe3b0;font-size:16px}
+  .dmodem .balstrip{flex-direction:column;gap:6px}
+  .dmodem .balchip{flex-direction:row;justify-content:space-between;align-items:center}
+
+  /* جدول السجل السفلي */
+  .dlog{max-width:1280px;margin:0 auto 20px}
+  .dltbl{display:flex;flex-direction:column;font-size:13px}
+  .dlrow{display:grid;grid-template-columns:90px 1fr 120px 110px 90px 90px;gap:8px;align-items:center;padding:9px 8px;border-bottom:1px solid #1e2e44}
+  .dlrow.dhead{color:#7f95ad;font-size:11.5px;font-weight:700}
+  .dlrow .odot{margin-inline-end:5px}
+  .st-done{color:#5fd39a;font-weight:700}.st-pending{color:#e3b55f;font-weight:700}.st-debt{color:#e37f7f;font-weight:700}
+  .empty.sm{padding:16px 0;font-size:13px}
+  .hint.sm{font-size:12.5px;margin:4px 0}
+}

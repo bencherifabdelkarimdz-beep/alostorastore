@@ -128,6 +128,11 @@ const DICT = {
     'lic.activated': 'تم التفعيل ✅ شكرًا لثقتك', 'lic.activatedLife': 'مفعّل مدى الحياة ✅',
     'lic.activeUntil': '✅ مفعّل حتى {d}', 'lic.activeLife': '✅ مفعّل مدى الحياة',
     'lic.statusLabel': 'حالة الترخيص', 'lic.manage': 'التفعيل والاشتراك',
+    'd.clients': 'دليل الزبائن', 'd.name': 'الاسم', 'd.phone': 'الهاتف', 'd.debt': 'الدين',
+    'd.phoneNum': 'رقم الهاتف', 'd.amount': 'المبلغ', 'd.service': 'الخدمة', 'd.credit': 'على الحساب (دَيْن)', 'd.send': 'إرسال',
+    'd.modem': 'المودم / المنفذ', 'd.detect': 'كشف المودم', 'd.reset': 'تصفير المنفذ', 'd.pin': 'رمز PIN',
+    'd.signal': 'جودة الإشارة', 'd.prevBal': 'الرصيد السابق', 'd.newBal': 'الرصيد الجديد', 'd.balance': 'الرصيد', 'd.setManual': 'إدخال يدوي', 'd.alert': 'تنبيه تحت ({cur})',
+    'd.time': 'الوقت', 'd.client': 'الزبون', 'd.op': 'المتعامل', 'd.charged': 'محصّل', 'd.status': 'الحالة', 'd.reply': 'ردّ الشبكة', 'd.recent': 'آخر العمليات', 'd.contactDev': 'تواصل مع المطوّر',
   },
 
   fr: {
@@ -234,6 +239,11 @@ const DICT = {
     'lic.activated': 'Activé ✅ Merci de votre confiance', 'lic.activatedLife': 'Activé à vie ✅',
     'lic.activeUntil': '✅ Activé jusqu’au {d}', 'lic.activeLife': '✅ Activé à vie',
     'lic.statusLabel': 'État de la licence', 'lic.manage': 'Activation et abonnement',
+    'd.clients': 'Répertoire clients', 'd.name': 'Nom', 'd.phone': 'Téléphone', 'd.debt': 'Dette',
+    'd.phoneNum': 'Numéro de téléphone', 'd.amount': 'Montant', 'd.service': 'Service', 'd.credit': 'À crédit (dette)', 'd.send': 'Envoyer',
+    'd.modem': 'Modem / Port', 'd.detect': 'Détecter les modems', 'd.reset': 'Réinit. port', 'd.pin': 'Code PIN',
+    'd.signal': 'Qualité du signal', 'd.prevBal': 'Solde précédent', 'd.newBal': 'Nouveau solde', 'd.balance': 'SOLDE', 'd.setManual': 'Saisie manuelle', 'd.alert': 'Alerte sous ({cur})',
+    'd.time': 'Heure', 'd.client': 'Client', 'd.op': 'Opérateur', 'd.charged': 'Débité', 'd.status': 'Statut', 'd.reply': 'Réponse réseau', 'd.recent': 'Opérations récentes', 'd.contactDev': 'Contacter le développeur',
   },
 
   en: {
@@ -340,6 +350,11 @@ const DICT = {
     'lic.activated': 'Activated ✅ Thank you', 'lic.activatedLife': 'Lifetime activated ✅',
     'lic.activeUntil': '✅ Active until {d}', 'lic.activeLife': '✅ Lifetime active',
     'lic.statusLabel': 'License status', 'lic.manage': 'Activation & subscription',
+    'd.clients': 'Client directory', 'd.name': 'Name', 'd.phone': 'Phone', 'd.debt': 'Debt',
+    'd.phoneNum': 'Phone number', 'd.amount': 'Amount', 'd.service': 'Service', 'd.credit': 'On credit (debt)', 'd.send': 'Send',
+    'd.modem': 'Modem / Port', 'd.detect': 'Detect modems', 'd.reset': 'Reset port', 'd.pin': 'PIN code',
+    'd.signal': 'Signal quality', 'd.prevBal': 'Previous balance', 'd.newBal': 'New balance', 'd.balance': 'BALANCE', 'd.setManual': 'Set manually', 'd.alert': 'Alert below ({cur})',
+    'd.time': 'Time', 'd.client': 'Client', 'd.op': 'Operator', 'd.charged': 'Charged', 'd.status': 'Status', 'd.reply': 'Network reply', 'd.recent': 'Recent operations', 'd.contactDev': 'Contact the developer',
   },
 };
 
