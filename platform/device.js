@@ -23,4 +23,6 @@ export async function thisDevice(id) {
 }
 // جهاز التسجيل، والجهاز المرتبط بالحساب بعد القبول
 const ids = (u) => [(u.dev || {}).id, u.deviceId].filter((d) => d && ID.test(d) && d !== 'nolocalstorage');
-export const sameDevice = (users, u) => { const D = ids(u); return D.length ? users.filter((x) => x.uid !== u.uid && ids(x).some((d) => D.includes(d))) : []; };
+// سمح الأستاذ بالحسابين معا
+export const allowed = (a, b) => (a.twinOk || []).includes(b.uid) || (b.twinOk || []).includes(a.uid);
+export const sameDevice = (users, u) => { const D = ids(u); return D.length ? users.filter((x) => x.uid !== u.uid && !allowed(x, u) && ids(x).some((d) => D.includes(d))) : []; };

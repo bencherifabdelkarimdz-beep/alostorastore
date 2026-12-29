@@ -223,6 +223,7 @@ async function boot(u) {
     } catch (e) { if (isNet(e)) await goOffline(); }
     if (!S.profile && !S.noNet) { try { if (await backend.isAdmin(u.uid)) S.profile = { uid: u.uid, name: 'معاينة المشرف', level: '3as', stream: 'sciences', status: 'approved', courses: [], vipTopics: [], preview: true }; } catch (e) { /* ليس مشرفًا */ } }
     if (S.profile && !S.offline && S.profile.status !== 'approved') clearOffline(u.uid);
+    if (S.profile && !S.profile.preview) { S.sib = false; S.tab = 'in'; accSet([...accs().filter((x) => x !== u.uid), u.uid]); }
   }
   S.ready = true; render();
   if (S.profile && !S.offline && !S.profile.preview) refreshPush(u.uid);
@@ -322,8 +323,11 @@ function acts(map) {
 const doLogout = () => { if (S.user) clearOffline(S.user.uid); S.topics = null; location.hash = '#/'; leavePush().finally(() => backend.signOut()); };
 
 /* ---------- الدخول والتسجيل ---------- */
+// الحسابات التي فُتحت في هذا المتصفح: جهاز واحد لحساب واحد، ومن شاركه أخوه الجهاز يسجل وينتظر إذن الأستاذ
+const accs = () => { try { const l = JSON.parse(localStorage.getItem('alo-acc') || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } };
+const accSet = (l) => { try { localStorage.setItem('alo-acc', JSON.stringify(l.slice(-20))); } catch (e) { /* وضع خفي */ } };
 function viewAuth() {
-  const up = S.tab === 'up';
+  const up = S.tab === 'up', one = up && !S.sib && accs().length > 0;
   const lvl = document.getElementById('lvl') ? document.getElementById('lvl').value : S.lvl;
   root.innerHTML = `${demoBar()}${header(PLAY ? '' : '<a class="btn sm" href="../">المتجر</a>')}
   ${inAppBar()}<main class="wrap auth">
@@ -344,7 +348,8 @@ function viewAuth() {
    <section class="panel">
      ${demo ? `<div class="note">وضع تجريبي. جرّب بحساب جاهز:<br><button class="btn sm" data-act="fill" data-e="tilmidh@demo.dz">تلميذ مقبول</button><button class="btn sm" data-act="fill" data-e="jadid@demo.dz">تلميذ قيد المراجعة</button><button class="btn sm" data-act="reset">إعادة التجربة</button><br><small>كلمة السر لكل الحسابات: demo123</small></div>` : ''}
      <div class="tabs"><button class="${up ? '' : 'on'}" data-act="tab" data-t="in">دخول</button><button class="${up ? 'on' : ''}" data-act="tab" data-t="up">تسجيل جديد</button></div>
-     <form id="f" autocomplete="on" novalidate>
+     ${one ? `<div class="onedev"><h2>على هذا الجهاز حساب مسجل</h2><p>لكل هاتف أو حاسوب حساب واحد. إن كان الحساب لك فادخل به، ولا تنشئ حسابا ثانيا.</p><button type="button" class="btn pri" data-act="tab" data-t="in">ادخل بحسابي</button><p>إن كنت شخصا آخر، كأخ أو أخت على الجهاز نفسه، فسجّل باسمك. لا يُقبل حسابك إلا بإذن الأستاذ.</p><button type="button" class="btn" data-act="sib">أنا شخص آخر</button></div>` : ''}
+     <form id="f" autocomplete="on" novalidate${one ? ' hidden' : ''}>
        ${up ? `<label for="f-n">الاسم واللقب</label><input id="f-n" name="name" required autocomplete="name">${joinSaved() ? '<small class="help">اكتبهما بالعربية كما في قائمة قسمك في الثانوية.</small>' + dobField() : ''}` : ''}
        <label for="f-e">البريد الإلكتروني ${up ? '<small style="opacity:.7;font-weight:400">(للدخول لاحقًا)</small>' : ''}</label><input id="f-e" name="email" type="email" required dir="ltr" autocomplete="email" style="text-align:right">
        <label for="f-p">كلمة السر</label><input id="f-p" name="password" type="password" required minlength="6" dir="ltr" autocomplete="${up ? 'new-password' : 'current-password'}" style="text-align:right">
@@ -357,7 +362,8 @@ function viewAuth() {
    </section>
   </main>${footer()}`;
   acts({
-    tab: (el) => { S.tab = el.dataset.t; S.err = ''; viewAuth(); },
+    tab: (el) => { S.tab = el.dataset.t; S.err = ''; S.sib = false; viewAuth(); },
+    sib: () => { S.sib = true; viewAuth(); root.querySelector('#f-n').focus(); },
     year: (el) => { const old = document.getElementById('lvl'); if (old) old.remove(); S.tab = 'up'; S.lvl = el.dataset.l; S.err = ''; viewAuth(); const n = root.querySelector('#f-n'); n.scrollIntoView({ block: 'center' }); n.focus({ preventScroll: true }); },
     fill: (el) => { const f = root.querySelector('#f'); f.email.value = el.dataset.e; f.password.value = 'demo123'; },
     reset: () => { backend.resetDemo(); toast('أُعيدت البيانات التجريبية'); }
@@ -396,6 +402,7 @@ function viewWelcome() {
   <main class="wrap"><section class="welcome"><img class="logo-badge" src="logo-h.png" alt="الأستاذ بن شريف عبد الكريم">
    <p class="w1">تهانينا</p><h1>${esc(S.profile.name)}</h1><p class="w2">مرحبًا بك مع أشبال الأسطورة</p>
    <div class="w3"><b>طلبك وصل، وهو الآن عند الأستاذ</b><span>عندما يقبله تفتح لك دروس وتمارين ${esc(STREAMS[S.profile.stream] || 'شعبتك')}، ${LEVELS[S.profile.level] || ''}. تُفتح المنصة هنا وحدها عند قبوله.</span></div>
+   ${accs().length > 1 ? '<div class="note">على هذا الجهاز أكثر من حساب، فلا يُقبل حسابك إلا بعد أن يتأكد الأستاذ من صاحبه.</div>' : ''}
    ${joinSaved() && !S.profile.dob ? `<form class="panel jdob">${dobField()}<button class="btn">أرسل تاريخ الميلاد</button></form>` : ''}
    ${pushCard()}
    <button class="btn pri" data-act="refresh">تحقّق من القبول</button></section></main>${footer()}`;
@@ -721,6 +728,7 @@ function viewMe() {
 /* ---------- حذف الحساب: من داخل المنصة، ومن صفحة delete-account.html ---------- */
 // ما يخص هذا الحساب على هذا الجهاز. معرّف الجهاز نفسه يبقى لأنه ليس خاصا بحساب
 function forgetLocal(uid) {
+  accSet(accs().filter((x) => x !== uid));
   try { Object.keys(localStorage).filter((k) => k.endsWith(uid) || /^alo-(draft-|push$)/.test(k)).forEach((k) => localStorage.removeItem(k)); } catch (e) { /* وضع خفي */ }
   return clearOffline(uid);
 }

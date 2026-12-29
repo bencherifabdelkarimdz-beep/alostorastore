@@ -1,5 +1,6 @@
 import { sameDevice } from './device.js';
-import { backend, COURSES, STREAMS, fitsStream, LEVELS, KINDS, TERMS, STATUS, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, REQ_LABEL, HW, ASK, isAskReq, UNIT_NAMES, announce } from './core.js?v=publish13';
+import { twinGroups } from './twins.js';
+import { backend, COURSES, STREAMS, fitsStream, LEVELS, KINDS, TERMS, STATUS, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, REQ_LABEL, HW, ASK, isAskReq, UNIT_NAMES, announce } from './core.js?v=publish14';
 import { TEMPLATES, PHRASES, holes } from './templates.js';
 import { pushPane, resumePush } from './push-send.js';
 import { isClsReq, isClsCourse, joinReqs } from './marks.js';
@@ -90,7 +91,7 @@ function viewMain() {
   <main class="wrap"><div class="atabs">${tabs.map(([k, v]) => `<button class="${A.tab === k ? 'on' : ''}" data-act="tab" data-t="${k}">${v}${k === 'req' && pend ? `<b>${pend}</b>` : ''}${k === 'hw' && nsol ? `<b>${nsol}</b>` : ''}${k === 'qism' && ncls ? `<b>${ncls}</b>` : ''}${k === 'svc' && nreq ? `<b>${nreq}</b>` : ''}</button>`).join('')}</div>
   <div id="pane"></div></main>`;
   bind({ out: () => backend.signOut(), tab: (el) => { A.tab = el.dataset.t; viewMain(); } });
-  ({ req: paneReq, cur: paneCur, top: paneTop, hw: paneHw, subs: paneSubs, svc: paneSvc, acc: paneAcc, qism: async (p) => (await import('./qism.js')).paneQism(p, { users: A.users, reqs: A.reqs, topics: A.topics, pack: () => { const x = A.pack; A.pack = ''; return x; }, pickBox, devLine, again: viewMain, reload: () => Promise.all([loadUsers(), loadReqs()]) }), ov: paneOv })[A.tab](root.querySelector('#pane'));
+  ({ req: paneReq, cur: paneCur, top: paneTop, hw: paneHw, subs: paneSubs, svc: paneSvc, acc: paneAcc, qism: async (p) => (await import('./qism.js')).paneQism(p, { users: A.users, reqs: A.reqs, topics: A.topics, pack: () => { const x = A.pack; A.pack = ''; return x; }, pickBox, devLine, twinAsk, again: viewMain, reload: () => Promise.all([loadUsers(), loadReqs()]) }), ov: paneOv })[A.tab](root.querySelector('#pane'));
 }
 
 function subRow(u) {
@@ -288,11 +289,26 @@ export function devLine(users, u) {
   const S = sameDevice(users, u);
   return `${u.dev ? `<small class="dvn">📱 سجّل من: <bdi>${esc(u.dev.name)}</bdi></small>` : ''}${S.length ? `<small class="dvs">⚠ الجهاز نفسه عليه ${S.length === 1 ? 'حساب آخر' : 'حسابات أخرى'}: ${S.slice(0, 4).map((x) => `<bdi>${esc(x.name)}</bdi>`).join('، ')}${S.length > 4 ? '…' : ''}</small>` : ''}`;
 }
+// قبول حساب ثان على جهاز واحد لا يتم إلا بإذن صريح من الأستاذ. يعيد false إن تراجع
+export async function twinAsk(u) {
+  const S = sameDevice(A.users, u).filter((x) => x.status !== 'blocked'); if (!S.length) return true;
+  if (!confirm(`على الجهاز الذي سجّل منه ${u.name} حساب آخر: ${S.map((x) => x.name).join('، ')}.\n\nإن كانا شخصين مختلفين، كأخوين على هاتف واحد، فاضغط «موافق» لتسمح بالحسابين معا. وإلا فاضغط «إلغاء».`)) return false;
+  for (const x of S) await backend.allowTwins([u.uid, x.uid]);
+  return true;
+}
+function twinPanel() {
+  const G = twinGroups(A.users); if (!G.length) return '';
+  return `<details class="twins"${A.twOpen ? ' open' : ''}><summary>⚠ حسابات قد تكون لشخص واحد (${G.length})</summary><p class="help">سُجلت من هاتف أو حاسوب واحد، أو بالاسم نفسه. الأقدم أولا.</p>
+   ${G.map((g, n) => `<section class="twg"><h4>${g.device && g.name ? 'الجهاز نفسه والاسم نفسه' : g.device ? 'سُجلت من الجهاز نفسه' : 'مسجلون بالاسم نفسه'}</h4>
+    ${g.users.map((u) => `<div class="twu"><div class="grow"><b>${esc(u.name)} <span class="st ${u.status}">${STATUS[u.status]}</span></b><small>${LEVELS[u.level] || ''} · <span dir="ltr">${esc(u.email)}</span> · ${fmtDate(u.createdAt)}</small>${u.dev ? `<small>📱 <bdi>${esc(u.dev.name)}</bdi></small>` : ''}</div><button class="btn sm red" data-act="st" data-u="${u.uid}" data-s="blocked">ارفض هذا الحساب</button></div>`).join('')}
+    <button class="btn sm grn" data-act="twok" data-n="${n}">أشخاص مختلفون، اسمح بهم</button></section>`).join('')}</details>`;
+}
 function paneReq(pane) {
   const q = A.fq.trim().toLowerCase();
   const rows = A.users.filter((u) => (A.fStatus === 'all' || u.status === A.fStatus) && (!q || (u.name + u.email).toLowerCase().includes(q)));
   pane.innerHTML = `<div class="bar"><select id="fs" style="max-width:200px"><option value="pending" ${A.fStatus === 'pending' ? 'selected' : ''}>قيد المراجعة</option><option value="approved" ${A.fStatus === 'approved' ? 'selected' : ''}>المقبولون</option><option value="blocked" ${A.fStatus === 'blocked' ? 'selected' : ''}>المرفوضون</option><option value="all" ${A.fStatus === 'all' ? 'selected' : ''}>الكل</option></select>
    <input id="fq" type="search" placeholder="بحث بالاسم أو البريد" value="${esc(A.fq)}"></div>
+   ${twinPanel()}
    ${relockable().length ? `<div class="item"><div class="grow"><b>لـ ${relockable().length} من تلاميذك المقبولين مواضيع أو دورات مفتوحة</b><small>لتغيير مواضيع تلميذ واحد اضغط «مواضيعه» أمام اسمه.</small></div><button class="btn sm red" data-act="relock">🔒 أعد القفل</button></div>` : ''}
    <div class="list">${rows.length ? rows.map((u) => `<div class="item"><div class="grow"><b>${esc(u.name)} <span class="st ${u.status}">${STATUS[u.status]}</span></b>
      <small><b class="gold">${LEVELS[u.level] || ''} · ${STREAMS[u.stream] || ''}</b> · <span dir="ltr">${esc(u.email)}</span>${u.phone ? ` · <span dir="ltr">${esc(u.phone)}</span>` : ''} · ${fmtDate(u.createdAt)}</small>${u.status === 'approved' ? openLine(u) : ''}${devLine(A.users, u)}</div>
@@ -304,6 +320,11 @@ function paneReq(pane) {
      ${u.deviceId ? `<button class="btn sm" data-act="dev" data-u="${u.uid}">📱 مرتبط بجهاز — تفريغ الجهاز</button>` : (u.status === 'approved' ? '<small>📱 لم يدخل بعد</small>' : '')}
      ${u.status === 'approved' ? `<button class="btn sm grn" data-act="mine" data-u="${u.uid}">🔑 مواضيعه</button>` : ''}
      ${u.status === 'approved' ? subRow(u) : ''}</div>`).join('') : '<div class="empty">لا يوجد تلاميذ في هذه القائمة.</div>'}</div>`;
+  const tw = pane.querySelector('.twins');
+  if (tw) {
+    const G = twinGroups(A.users); tw.addEventListener('toggle', () => { A.twOpen = tw.open; });
+    tw.querySelectorAll('[data-act=twok]').forEach((b) => b.addEventListener('click', async () => { b.disabled = true; try { await backend.allowTwins(G[+b.dataset.n].users.map((u) => u.uid)); await loadUsers(); toast('سُمح بهذه الحسابات، ولن تظهر هنا مرة أخرى', 'ok'); viewMain(); } catch (e) { toast(arErr(e), 'err'); b.disabled = false; } }));
+  }
   pane.querySelector('#fs').addEventListener('change', (e) => { A.fStatus = e.target.value; viewMain(); });
   const fq = pane.querySelector('#fq');
   fq.addEventListener('input', () => { A.fq = fq.value; const p = fq.selectionStart; paneReq(pane); const n = pane.querySelector('#fq'); n.focus(); n.setSelectionRange(p, p); });
@@ -315,7 +336,7 @@ function paneReq(pane) {
     } catch (e) { toast(arErr(e), 'err'); }
   }));
   const userOf = (b) => A.users.find((x) => x.uid === b.dataset.u);
-  pane.querySelectorAll('[data-act=accept]').forEach((b) => b.addEventListener('click', () => acceptBox(userOf(b))));
+  pane.querySelectorAll('[data-act=accept]').forEach((b) => b.addEventListener('click', async () => { const u = userOf(b); try { if (await twinAsk(u)) acceptBox(u); } catch (e) { toast(arErr(e), 'err'); } }));
   pane.querySelectorAll('[data-act=mine]').forEach((b) => b.addEventListener('click', () => accessBox(userOf(b))));
   const rl = pane.querySelector('[data-act=relock]');
   if (rl) rl.addEventListener('click', relockBox);
