@@ -1,5 +1,5 @@
 // لوحة المشرف: أقسام الأستاذ بالثانوية، ووضع العلامات. العلامة والإشعار يُكتبان معا في عملية واحدة
-import { backend, STREAMS, LEVELS, TERMS, streamsForLevel, esc, toast, arErr } from './core.js?v=publish13';
+import { backend, STREAMS, LEVELS, TERMS, streamsForLevel, esc, toast, arErr } from './core.js?v=publish14';
 import { termAt, TERM_KEYS } from './curriculum.js';
 import { matchName } from './xlsx.js';
 import { sameDevice } from './device.js';
@@ -108,6 +108,7 @@ export function paneQism(pane, X) {
   on('yes', (id, b) => tryDo(b, async () => {
     const r = reqs.find((x) => x.id === id), x = L.find((y) => CLS + y.cid === r.type), u = X.users.find((y) => y.uid === r.uid);
     if (!u) throw new Error('هذا الحساب لم يعد موجودًا');
+    if (!await X.twinAsk(u)) { b.disabled = false; return; }
     await join(u, x); await closeReqs(u.uid); Q.cid = x.cid; await X.reload(); await auto(x, [{ ...u, cls: x.cid }]); await X.reload(); toast(`أُضيف ${u.name} إلى ${x.name}`, 'ok'); X.again();
   }));
   on('no', (id, b) => tryDo(b, async () => { await backend.setRequestStatus(id, 'done'); await X.reload(); X.again(); }));
@@ -163,7 +164,7 @@ export function paneQism(pane, X) {
      ${P.length ? `<details class="qpanel"${inn.length ? ' open' : ''}><summary>أسماء تنتظر تأكيدك (${P.length})</summary>${sure.length > 1 ? `<button type="button" class="btn sm grn" data-q="sure">أكّد المطابقين كلهم (${sure.length})</button>` : ''}${P.map(([u, g], n) => `<div class="qm"><div><b>${esc(u.name)}</b><small>${u.cls ? 'في القسم' : u.status === 'pending' ? 'تسجيل جديد، والتأكيد يقبل حسابه أيضا' : 'مسجل في المنصة'} · <span dir="ltr">${esc(u.email || '')}</span></small>${badge(u, g && g.i)}${taken(c, u)}${g && out.some(([v, h]) => v !== u && h && h.i === g.i) ? '<small class="dvs">⚠ حساب آخر ينتظر بهذا الاسم أيضا. اسأل صاحب الاسم قبل التأكيد.</small>' : ''}${X.devLine(X.users, u)}</div><select aria-label="اسمه في القائمة" data-n="${n}"><option value="">من هو في القائمة؟</option>${F2.map((r) => `<option value="${r.i}"${g && g.i === r.i ? ' selected' : ''}>${r.i + 1}. ${esc(r.name)}</option>`).join('')}</select><button type="button" class="btn sm grn" data-q="lk" data-v="${n}">أكّد</button></div>`).join('')}</details>` : ''}`;
     const bind = async (pairs) => { let n = 0; for (const [u] of pairs) if (!u.cls) { if (u.status === 'pending') { await backend.setStatus(u.uid, 'approved'); try { await backend.startTrial(u.uid); } catch (e) { /* التجربة */ } } await join(u, c); await closeReqs(u.uid); n++; } await link(c, pairs); await X.reload(); toast(pairs.length > 1 ? `أُكّد ${pairs.length} من التلاميذ` : `رُبط ${pairs[0][0].name} باسمه في القائمة`, 'ok'); X.again(); return n; };
     lk.querySelectorAll('.qm select').forEach((s) => s.addEventListener('change', () => { s.closest('.qm').querySelector('.qv').outerHTML = badge(P[+s.dataset.n][0], s.value); }));
-    on('lk', (v, b) => { const s = lk.querySelector(`select[data-n="${v}"]`); if (!s.value) return s.focus(); tryDo(b, () => bind([[P[+v][0], +s.value]])); });
+    on('lk', (v, b) => { const s = lk.querySelector(`select[data-n="${v}"]`); if (!s.value) return s.focus(); tryDo(b, async () => { if (await X.twinAsk(P[+v][0])) await bind([[P[+v][0], +s.value]]); else b.disabled = false; }); });
     on('sure', (v, b) => { if (confirm(`إضافة ${sure.length} من التلاميذ إلى ${c.name}؟ ${dated ? 'أسماؤهم وتواريخ ميلادهم مطابقة' : 'أسماؤهم مطابقة'} لقائمتك.`)) tryDo(b, () => bind(sure.map(([u, g]) => [u, g.i]))); });
   }
 
