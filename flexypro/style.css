@@ -121,3 +121,23 @@ header b{font-size:18px}header small{opacity:.9;font-size:12px;display:block;mar
 #toast.show{opacity:1;transform:none}
 #toast.err{background:var(--debt)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* الترخيص: شريط التجربة + شاشة القفل */
+#trialbar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:linear-gradient(90deg,#b98622,#d7a43a);color:#1a1205;padding:8px 14px;font-weight:700;font-size:14px}
+#trialbar button{background:#14532f;color:#fff;border:0;border-radius:999px;padding:6px 16px;font-weight:800;font-size:13px;cursor:pointer}
+.lockwrap{display:flex;justify-content:center}
+.lockcard{max-width:460px;width:100%;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:24px 20px;text-align:center;box-shadow:var(--shadow)}
+.locklogo{font-size:48px;line-height:1}
+.lockcard h2{margin:8px 0 6px;font-size:22px;color:var(--green)}
+.lockmsg{color:var(--mute);font-size:14.5px;margin-bottom:14px}
+.prices{display:flex;flex-direction:column;gap:8px;margin:12px 0}
+.price{border:1px solid var(--line);border-radius:12px;padding:11px;font-weight:700;font-size:15px}
+.price.hot{background:#14532f;color:#fff;border-color:#14532f;font-size:16px}
+.pfeat{font-size:13px;color:var(--mute);margin:10px 2px 14px;line-height:1.6}
+.devbox{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;background:var(--soft,#eef6f0);border:1px dashed var(--green);border-radius:12px;padding:10px;margin-bottom:12px}
+.devbox .dlab{font-size:13px;color:var(--mute)}
+.devbox code{font-size:18px;font-weight:800;letter-spacing:1px;color:var(--green)}
+.actf input{text-align:center;font-size:15px;letter-spacing:.5px}
+.lockcard .btn{width:100%;margin-top:8px}
+.licbox{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.licbox .licstate{font-size:13px;color:var(--mute);margin-top:2px}
+.licbox .btn{width:auto;flex:none;margin:0;padding:8px 14px}

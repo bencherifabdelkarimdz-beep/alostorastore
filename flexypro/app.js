@@ -4,6 +4,7 @@ import * as S from './store.js';
 import * as B from './bridge.js';
 import * as R from './receipt.js';
 import * as I from './i18n.js';
+import * as Lic from './license.js';
 
 const t = I.t;
 let state = S.load();
@@ -75,11 +76,69 @@ const TAB_ICON = { charge: '⚡', log: '🧾', customers: '👥', debts: '💳',
 let tab = 'charge';
 const views = { charge: vCharge, log: vLog, customers: vCustomers, debts: vDebts, reports: vReports, settings: vSettings };
 
+let showAct = false; // فتح شاشة التفعيل يدويًّا أثناء التجربة
 function render() {
   applyChrome();
+  const g = Lic.getStatus().state;
+  const gated = g === 'locked' || g === 'expired';
   nav.innerHTML = TAB_KEYS.map((k) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}"><span>${TAB_ICON[k]}</span>${t('tab.' + k)}</button>`).join('');
+  nav.style.display = gated ? 'none' : '';
+  trialBar();
   app.innerHTML = '';
-  views[tab]();
+  if (gated || showAct) vLock(gated ? g : 'trial');
+  else views[tab]();
+}
+
+// شريط التجربة أعلى الشاشة
+function trialBar() {
+  const s = Lic.getStatus();
+  let el = document.getElementById('trialbar');
+  if (s.state === 'trial' && !showAct) {
+    if (!el) { el = document.createElement('div'); el.id = 'trialbar'; document.body.insertBefore(el, app); }
+    el.innerHTML = `<span>${t('lic.trialLeft', { h: Lic.trialHoursLeft() })}</span><button id="trialAct">${t('lic.activateNow')}</button>`;
+    const ta = document.getElementById('trialAct'); if (ta) ta.onclick = () => { showAct = true; render(); };
+  } else if (el) { el.remove(); }
+}
+
+function waLink() {
+  const msg = 'أريد تفعيل Alostora GSM FLEXY PRO — رمز جهازي: ' + Lic.getDeviceId();
+  return 'https://wa.me/' + Lic.ORDER_WA + '?text=' + encodeURIComponent(msg);
+}
+
+// شاشة القفل/التفعيل
+function vLock(mode) {
+  const hard = mode === 'locked' || mode === 'expired';
+  const isExp = mode === 'expired';
+  app.innerHTML = `
+  <section class="pad lockwrap">
+    <div class="lockcard">
+      <div class="locklogo">${hard ? '🔒' : '⭐'}</div>
+      <h2>${isExp ? t('lic.expiredTitle') : hard ? t('lic.lockTitle') : t('lic.manage')}</h2>
+      <p class="lockmsg">${t('lic.lockMsg')}</p>
+      <div class="prices">
+        <div class="price hot">${t('lic.price1')}</div>
+        <div class="price">${t('lic.price2')}</div>
+        <div class="price">${t('lic.price3')}</div>
+      </div>
+      <p class="pfeat">${t('lic.proFeatures')}</p>
+      <div class="devbox"><span class="dlab">${t('lic.device')}</span> <code id="devId" dir="ltr">${esc(Lic.getDeviceId())}</code> <button class="mini" id="copyDev">${t('lic.copyId')}</button></div>
+      <div class="field actf"><input id="actCode" placeholder="FLEXY-..." dir="ltr" autocapitalize="off" autocomplete="off" spellcheck="false"></div>
+      <button class="btn ok" id="doAct">${t('lic.activate')}</button>
+      ${Lic.ORDER_WA ? `<a class="btn main" href="${waLink()}" target="_blank" rel="noopener">${t('lic.order')}</a>` : ''}
+      <p class="hint">${t('lic.orderNote')}</p>
+      ${!hard ? `<button class="btn alt" id="backApp">←</button>` : ''}
+    </div>
+  </section>`;
+  const cd = document.getElementById('copyDev'); if (cd) cd.onclick = () => { navigator.clipboard?.writeText(Lic.getDeviceId()); toast(t('toast.codeCopied')); };
+  const ba = document.getElementById('backApp'); if (ba) ba.onclick = () => { showAct = false; render(); };
+  document.getElementById('doAct').onclick = async () => {
+    const code = document.getElementById('actCode').value;
+    const r = await Lic.activate(code);
+    if (!r.ok) return toast(t(r.reason === 'device' ? 'lic.deviceMismatch' : r.reason === 'expired' ? 'lic.codeExpired' : 'lic.badCode'), 'err');
+    showAct = false;
+    toast(r.payload.e ? t('lic.activated') : t('lic.activatedLife'));
+    render();
+  };
 }
 
 // ===================== شحن =====================
@@ -391,8 +450,11 @@ function vReports() {
 // ===================== الإعدادات =====================
 function vSettings() {
   const st = state.settings;
+  const ls = Lic.getStatus();
+  const lsText = ls.state === 'active' ? (ls.lifetime ? t('lic.activeLife') : t('lic.activeUntil', { d: Lic.fmtExp(ls.exp) })) : ls.state === 'trial' ? t('lic.trialLeft', { h: Lic.trialHoursLeft() }) : ls.state === 'expired' ? t('lic.expiredTitle') : t('lic.lockTitle');
   app.innerHTML = `
   <section class="pad">
+    <div class="licbox"><div><b>${t('lic.statusLabel')}</b><div class="licstate">${lsText}</div></div><button class="btn alt" id="manageLic">${t('lic.manage')}</button></div>
     <div class="field"><label>${t('set.shop')}</label><input id="shop" value="${esc(st.shop)}" placeholder="${esc(t('setup.ph'))}"></div>
     <div class="field"><label>${t('set.lang')}</label>
       <select id="lang">${I.LANGS.map(([k, n]) => `<option value="${k}" ${I.getLang() === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
@@ -444,6 +506,7 @@ function vSettings() {
     <button class="btn danger" id="reset">${t('set.reset')}</button>
     <p class="ver">${t('set.ver')}</p>
   </section>`;
+  const ml = document.getElementById('manageLic'); if (ml) ml.onclick = () => { showAct = true; render(); };
   $('#shop').onchange = (e) => { state.settings.shop = e.target.value; S.save(state); };
   $('#lang').onchange = (e) => { I.setLang(e.target.value); state.settings.lang = e.target.value; S.save(state); render(); };
   $('#mode').onchange = (e) => {
@@ -528,4 +591,8 @@ if (installBtn) installBtn.onclick = installApp;
 // تسجيل الـ Service Worker للعمل دون إنترنت
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
-render();
+// الإقلاع: تحقّق من الترخيص/التجربة ثم ارسم
+Lic.init().then((s) => {
+  render();
+  if (s && s.fresh) toast(t('lic.welcome'));
+}).catch(() => { render(); });
