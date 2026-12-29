@@ -1,4 +1,5 @@
 import { backend as server, STREAMS, LEVELS, KINDS, TERMS, LINKS, REQ_TYPES, REQ_LABEL, HW, isHwReq, ASK, COURSES, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, TRIAL_DAYS, UNIT_NAMES } from './core.js';
+import { titleHtml, numText } from './names.js';
 import { curriculum, unitsIn, findUnit, place, scopeOf, SCOPE_NAMES, TERM_KEYS, weekAt, termAt, weeksText, shelf, BOXES, BAC_BOXES, BAC_TERM, FUNC_BOXES, FUNC_TERM } from './curriculum.js';
 import { FIELDS, PAPERS as WITH_PAPER, fieldName, markOf, showMark, isDob, packDob, parseBareme, CLS, parseJoin } from './marks.js';
 import { packDev, thisDevice, trusted, devCode, DEV, NOID, isDevReq } from './device.js';
@@ -543,7 +544,7 @@ function vipBanner() {
   const L = lockedVip(), gen = L.some((t) => !t.ask), tot = (S.topics || []).filter(pubVip).length;
   if (!tot) return '';
   return `<div class="promo vipb"><div>${STAMP}<span>${tot - L.length ? `مفتوح لك ${tot - L.length} من ${tot}. ` : ''}${gen ? 'الباقي مقفل: يفتحه لك الأستاذ من لوحته بعد حضورك الحصة.' : L.length ? 'الباقي يُفعَّل بطلب منك: افتح الموضوع واضغط «اطلب التفعيل».' : 'كل الحصريات مفتوحة لحسابك.'}</span></div>
-    ${gen ? `<button class="btn pri" style="width:auto;margin:0" data-act="reqvip">${ic('lock', 16)} اطلب فتح الحصريات</button>` : ''}</div>`;
+    ${gen ? `<button class="btn pri" style="width:auto;margin:0" data-act="reqvip">${ic('lock', 16)} اختر موضوعًا واطلب فتحه</button>` : ''}</div>`;
 }
 function loadScript(src) {
   return new Promise((ok, no) => { if (document.querySelector(`script[src="${src}"]`)) return ok(); const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
@@ -589,13 +590,14 @@ function pdfDialog(t) {
 const askPending = (t) => S.reqs.some((r) => r.type === ASK + t.id && r.status !== 'done');
 async function reqAsk(t) {
   if (askPending(t)) return;
-  const r = { uid: S.user.uid, name: S.profile.name, email: S.user.email, phone: S.profile.phone || '', type: ASK + t.id, message: 'أرجو تفعيل: ' + t.title };
-  try { await sendReq(r); S.reqs = [{ ...r, id: 'l' + Date.now(), status: 'new', createdAt: Date.now() }, ...S.reqs]; toast('✅ وصل طلبك إلى الأستاذ. سيصلك إشعار عند تفعيل الموضوع.', 'ok'); viewTopic(t.id); }
+  const r = { uid: S.user.uid, name: S.profile.name, email: S.user.email, phone: S.profile.phone || '', type: ASK + t.id, message: 'أرجو فتح: ' + (t.no ? numText(t) + '، ' : '') + t.title };
+  try { await sendReq(r); S.reqs = [{ ...r, id: 'l' + Date.now(), status: 'new', createdAt: Date.now() }, ...S.reqs]; toast('✅ وصل طلبك إلى الأستاذ. سيصلك إشعار عند فتح الموضوع.', 'ok'); viewTopic(t.id); }
   catch (e) { toast(arErr(e), 'err'); }
 }
-async function reqVip() {
-  try { await sendReq({ uid: S.user.uid, name: S.profile.name, email: S.user.email, phone: S.profile.phone || '', type: 'vip', message: 'أرجو فتح المواضيع الحصرية لحسابي' }); toast('✅ تم إرسال طلبك بنجاح — بعد قبوله من الأستاذ سيصلك إشعار ويُفتح لك الموضوع', 'ok'); }
-  catch (e) { toast(arErr(e), 'err'); }
+// لا طلب عام: يختار التلميذ الموضوع المقفل ويطلبه من صفحته، فيصل اسمه إلى الأستاذ
+function reqVip() {
+  S.kind = 'locked'; S.q = '';
+  if (location.hash === '#/all') viewAll(); else location.hash = '#/all';
 }
 
 
@@ -625,10 +627,11 @@ const goldText = (t) => [STREAMS[t.stream], LEVELS[t.level], t.year].filter(Bool
 // غلاف البطاقة بأيقونات موسوعة الأسطورة
 const COVER = { lesson: '📘', serie: '📝', exclusive: '⭐', bac: '🏆', test: '✍️', devoir: '📄', summary: '🗒️', revision: '🔁', func: '📈' };
 const CK = { lesson: '--k:#00774c;--k2:#00a86b', serie: '--k:#1a56c4;--k2:#4a95ff', bac: '--k:#d9560a;--k2:#ff9a3c', exclusive: '--k:#5f1fd0;--k2:#a066ff', summary: '--k:#067484;--k2:#19b7cb', revision: '--k:#a3154f;--k2:#e9558f', func: '--k:#a34a00;--k2:#e07a1f' };
+const tname = (t) => titleHtml(t, S.topics || [], esc);
 const card = (t, done, fav) => `<a class="card" href="#/topic/${encodeURIComponent(t.id)}"><span class="cover" style="${CK[t.kind] || ''}" aria-hidden="true">${isRef(t) ? '📚' : COVER[t.kind] || '📄'}</span>
         ${done.has(t.id) ? '<span class="done">✓</span>' : ''}${fav.has(t.id) ? '<span class="favmark">⭐</span>' : ''}
-        <span class="tag ${t.kind}">${KINDS[t.kind] || ''}</span>${t.private ? ' <span class="tag exclusive">واجب خاص</span>' : ''}${pubVip(t) ? ' ' + STAMP : ''}${t.locked ? ' <span class="tag" style="background:#3a1216;color:#ffb4b4">' + ic('lock', 13) + ' مقفل</span>' : ''}
-        <h3>${esc(t.title)}</h3>
+        <span class="tag ${t.kind}">${KINDS[t.kind] || ''}</span>${t.private ? ' <span class="tag exclusive">واجب خاص</span>' : ''}${pubVip(t) ? ' ' + STAMP : ''}${t.locked ? ' <span class="tag" style="background:#3a1216;color:#ffb4b4">' + ic('lock', 13) + (askPending(t) ? ' طلبك عند الأستاذ' : ' مقفل') + '</span>' : ''}
+        <h3>${tname(t)}</h3>
         <div class="meta gold">${goldText(t)}</div><div class="meta">${whereText(t)}</div></a>`;
 
 /* ---------- أشبال الأسطورة + الانضباط + ذكّرني ---------- */
@@ -692,9 +695,8 @@ const unitRow = (term, k, i, here) => {
   return `<details class="ud" style="--c:${tcol(term)}" ${here ? 'open' : ''}>${row}<div class="rows">${L.map((t) => topicRow(t, done, KINDS[t.kind] || '')).join('')}<a class="row more" href="#/unit/${term}/${k}">${ic('fwd', 22)}<span><b>صفحة الوحدة ومحتواها</b></span></a></div></details>`;
 };
 // حالة الموضوع بكلمة واضحة
-const vipAsked = () => S.reqs.some((r) => r.type === 'vip' && r.status !== 'done');
-const state = (t, done) => (!t.locked ? (done.has(t.id) ? ['dn', '✓ أنجزته'] : ['op', 'مفتوح']) : (t.ask ? askPending(t) : vipAsked()) ? ['wt', 'طلبك عند الأستاذ'] : t.ask ? ['rq', 'اطلب التفعيل'] : ['lk', 'مقفل']);
-const topicRow = (t, done, small) => { const [c, x] = state(t, done); return `<a class="row" href="#/topic/${encodeURIComponent(t.id)}"><span><b>${esc(t.title)}</b><small>${small}</small></span><em class="stt ${c}">${x}</em></a>`; };
+const state = (t, done) => (!t.locked ? (done.has(t.id) ? ['dn', '✓ أنجزته'] : ['op', 'مفتوح']) : askPending(t) ? ['wt', 'طلبك عند الأستاذ'] : t.ask ? ['rq', 'اطلب التفعيل'] : ['lk', 'مقفل']);
+const topicRow = (t, done, small) => { const [c, x] = state(t, done); return `<a class="row" href="#/topic/${encodeURIComponent(t.id)}"><span><b>${tname(t)}</b><small>${small}</small></span><em class="stt ${c}">${x}</em></a>`; };
 
 /* ---------- فصول السنة، وداخل كل فصل: المواضيع حسب النوع ---------- */
 const inTerm = (term) => (S.topics || []).filter((t) => shelfOf(t).term === term);
@@ -904,7 +906,7 @@ function mineGroups() {
     { h: 'مفتوحة لكل تلميذ مقبول', L: open.filter((t) => t.access !== 'vip' && t.access !== 'course') }
   ].filter((g) => g.L.length);
 }
-const mineNone = () => `<div class="empty">حسابك مقبول، ولم يفتح لك الأستاذ أي موضوع حصري بعد. ستجد هنا كل موضوع يفتحه لك.${lockedVip().some((t) => !t.ask) ? '<br><button class="btn pri" style="width:auto" data-act="reqvip">اطلب فتح الحصريات</button>' : ''}</div>`;
+const mineNone = () => `<div class="empty">حسابك مقبول، ولم يفتح لك الأستاذ أي موضوع حصري بعد. ستجد هنا كل موضوع يفتحه لك.${lockedVip().some((t) => !t.ask) ? '<br><button class="btn pri" style="width:auto" data-act="reqvip">اختر موضوعًا واطلب فتحه</button>' : ''}</div>`;
 // آخر موضوع نُشر ويستطيع التلميذ فتحه
 const pubAt = (t) => t.stampAt || t.createdAt || 0;
 const latestTopic = () => (S.topics || []).filter((x) => !x.locked && !x.private && pubAt(x)).sort((a, b) => pubAt(b) - pubAt(a))[0];
@@ -922,19 +924,19 @@ function viewMine() {
 
 /* ---------- كل المواضيع: بحث وتصفية ---------- */
 function viewAll() {
-  const all = S.topics || [], kinds = ['all', 'fav', ...Object.keys(KINDS).filter((k) => all.some((t) => t.kind === k))];
+  const all = S.topics || [], kinds = ['all', 'fav', ...(all.some((t) => t.locked) ? ['locked'] : []), ...Object.keys(KINDS).filter((k) => all.some((t) => t.kind === k))];
   if (!kinds.includes(S.kind)) S.kind = 'all';
   root.innerHTML = `${top()}
   <main class="wrap"><div class="vh band has-bar"><h1>الكتب والمواضيع</h1><p>كتب وسلاسل ومواضيع الأستاذ بن شريف عبد الكريم لشعبتك، في مكان واحد.</p></div>
-   <div class="bar"><input id="q" type="search" aria-label="ابحث بالعنوان أو الوحدة أو السنة" placeholder="ابحث بالعنوان أو الوحدة أو السنة" value="${esc(S.q)}">
-    <div class="kinds">${kinds.map((k) => `<button class="${S.kind === k ? 'on' : ''}" aria-pressed="${S.kind === k}" data-k="${k}">${k === 'all' ? 'الكل' : k === 'fav' ? '⭐ المفضلة' : KINDS[k]}</button>`).join('')}</div></div>
+   <div class="bar"><input id="q" type="search" aria-label="ابحث بالعنوان أو الرقم أو الوحدة أو السنة" placeholder="ابحث بالعنوان أو الرقم أو الوحدة أو السنة" value="${esc(S.q)}">
+    <div class="kinds">${kinds.map((k) => `<button class="${S.kind === k ? 'on' : ''}" aria-pressed="${S.kind === k}" data-k="${k}">${k === 'all' ? 'الكل' : k === 'fav' ? '⭐ المفضلة' : k === 'locked' ? '🔒 المقفلة' : KINDS[k]}</button>`).join('')}</div></div>
    <p class="meta" id="qn" role="status"></p><div class="grid" id="grid"></div></main>${footer()}`;
   const flat = (s) => String(s).toLowerCase().replace(/[\u064B-\u0652]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه');
   const draw = () => {
     const done = getDone(), fav = getFav(), ws = flat(S.q).split(/\s+/).filter(Boolean);
-    const L = all.filter((t) => (S.kind === 'all' || (S.kind === 'fav' ? fav.has(t.id) : t.kind === S.kind)) && ws.every((w) => flat(t.title + ' ' + (t.year || '') + ' ' + whereText(t)).includes(w)));
+    const L = all.filter((t) => (S.kind === 'all' || (S.kind === 'fav' ? fav.has(t.id) : S.kind === 'locked' ? t.locked : t.kind === S.kind)) && ws.every((w) => flat(numText(t) + ' ' + t.title + ' ' + (t.year || '') + ' ' + whereText(t)).includes(w)));
     root.querySelector('#grid').innerHTML = L.map((t) => card(t, done, fav)).join('');
-    root.querySelector('#qn').textContent = L.length ? count(L.length, N.exam) : !all.length ? 'لم تُضف مواضيع لشعبتك بعد.' : S.kind === 'fav' && !fav.size ? 'لا مواضيع في المفضلة. افتح موضوعًا واضغط «أضف للمفضلة».' : 'لا نتائج. جرّب كلمة أخرى أو اختر «الكل».';
+    root.querySelector('#qn').textContent = L.length ? count(L.length, N.exam) + (S.kind === 'locked' ? '. افتح الموضوع الذي تريده واضغط زر الطلب.' : '') : !all.length ? 'لم تُضف مواضيع لشعبتك بعد.' : S.kind === 'fav' && !fav.size ? 'لا مواضيع في المفضلة. افتح موضوعًا واضغط «أضف للمفضلة».' : 'لا نتائج. جرّب كلمة أخرى أو اختر «الكل».';
   };
   draw();
   const q = root.querySelector('#q');
@@ -958,7 +960,7 @@ function viewKutub() {
     const t = topicOf(w, S.topics), [c, x] = t ? state(t, done) : [];
     if (t && (!t.locked || t.ask)) return `<em class="stt ${c}">${x}</em><a class="btn sm ${t.locked ? '' : 'pri'}" href="#/topic/${encodeURIComponent(t.id)}">${t.locked ? 'صفحة الكتاب' : 'اقرأ الكتاب'}</a>`;
     // الطلب من هنا يحمل اسم الكتاب، فيعرف الأستاذ ما يفتحه
-    return ordered(w, S.reqs) ? '<em class="stt wt">طلبك عند الأستاذ</em>' : `${t ? '<em class="stt lk">مقفل</em>' : ''}<button class="btn sm pri" data-act="korder" data-k="${w.k}">${t ? 'اطلب فتحه' : 'اطلبه من الأستاذ'}</button>`;
+    return ordered(w, S.reqs) || (t && askPending(t)) ? '<em class="stt wt">طلبك عند الأستاذ</em>' : `${t ? '<em class="stt lk">مقفل</em>' : ''}<button class="btn sm pri" data-act="korder" data-k="${w.k}">${t ? 'اطلب فتحه' : 'اطلبه من الأستاذ'}</button>`;
   };
   const item = (w, own) => `<article class="kb">${kcover(w)}<div><h3>${w.n}</h3><p>${w.d}.</p><p class="kmeta">${[FOR[w.s] + (w.also ? ' وتسيير واقتصاد' : ''), w.c ? count(w.c, ['صفحة واحدة', 'صفحتان', 'صفحات', 'صفحة']) : ''].filter(Boolean).join('، ')}</p>${own ? `<p class="kact">${act(w)}</p>` : ''}</div></article>`;
   const other = KUTUB.filter((w) => !forStream(w, st));
@@ -969,7 +971,8 @@ function viewKutub() {
   </main>${footer()}`;
   acts({ logout: doLogout, install: doInstall, korder: async (el) => {
     const w = KUTUB.find((x) => x.k === el.dataset.k); if (!w || el.disabled) return; el.disabled = true;
-    const r = { uid: S.user.uid, name: S.profile.name, email: S.user.email, phone: S.profile.phone || '', type: 'books', message: orderText(w) };
+    const t = topicOf(w, S.topics); // المنشور يُطلب بمعرّفه فيفتحه الأستاذ بضغطة
+    const r = { uid: S.user.uid, name: S.profile.name, email: S.user.email, phone: S.profile.phone || '', type: t ? ASK + t.id : 'books', message: orderText(w) };
     try { await sendReq(r); S.reqs = [{ ...r, id: 'l' + Date.now(), status: 'new', createdAt: Date.now() }, ...S.reqs]; toast('وصل طلبك إلى الأستاذ.', 'ok'); viewKutub(); }
     catch (e) { toast(arErr(e), 'err'); el.disabled = false; }
   } });
@@ -1183,15 +1186,15 @@ function viewTopic(id) {
   if (t.locked) {
     root.innerHTML = `${top()}
     <main class="wrap"><div class="vh">${backTo(t)}
-     <h1 style="margin-top:14px">${esc(t.title)}</h1>${STAMP}</div>
+     <h1 style="margin-top:14px">${tname(t)}</h1>${STAMP}</div>
      <div class="panel" style="max-width:520px;margin:24px auto;text-align:center">
       <div style="font-size:2.4em;line-height:1">${ic('lock', 44)}</div>
       <h3>هذا الموضوع مقفل</h3>
       ${t.ask ? `<p>${askPending(t) ? 'طلبك عند الأستاذ. سيصلك إشعار عند تفعيل الموضوع.' : 'يُفعَّل هذا الموضوع بطلب منك. اضغط الزر، ويصلك إشعار حين يفعّله الأستاذ لحسابك.'}</p>
-      <button class="btn pri" style="width:auto" data-act="reqask" ${askPending(t) ? 'disabled' : ''}>${ic('key', 16)} ${askPending(t) ? 'أُرسل الطلب' : 'اطلب التفعيل'}</button>` : `<p>يُفتح لك من الأستاذ بعد حضورك الحصة. يفتحه من لوحته مباشرةً.</p>
-      <button class="btn pri" style="width:auto" data-act="reqvip">${ic('key', 16)} اطلب الفتح من الأستاذ</button>`}
+      <button class="btn pri" style="width:auto" data-act="reqask" ${askPending(t) ? 'disabled' : ''}>${ic('key', 16)} ${askPending(t) ? 'أُرسل الطلب' : 'اطلب التفعيل'}</button>` : `<p>${askPending(t) ? 'طلبك عند الأستاذ. سيصلك إشعار عند فتح الموضوع.' : 'يُفتح لك من الأستاذ بعد حضورك الحصة. اضغط الزر، فيصله طلبك باسم هذا الموضوع.'}</p>
+      <button class="btn pri" style="width:auto" data-act="reqask" ${askPending(t) ? 'disabled' : ''}>${ic('key', 16)} ${askPending(t) ? 'أُرسل الطلب' : 'اطلب فتح هذا الموضوع'}</button>`}
      </div></main>${footer()}`;
-    acts({ reqvip: reqVip, reqask: () => reqAsk(t), logout: doLogout });
+    acts({ reqask: () => reqAsk(t), logout: doLogout });
     return;
   }
   const sb = sub(S.profile);
@@ -1215,7 +1218,7 @@ function viewTopic(id) {
   root.innerHTML = `${top()}
   <main class="wrap topic" style="--c:${tcol(w.term)}">
    <div class="vh">${backTo(t)}
-     <h1>${esc(t.title)}</h1><div class="titlestamp"><span class="tag ${t.kind}">${KINDS[t.kind] || ''}</span> <span class="chip gold">${goldText(t)}</span>${t.access === 'vip' ? STAMP : ''}${dateStamp(t)}</div></div>
+     <h1>${tname(t)}</h1><div class="titlestamp"><span class="tag ${t.kind}">${KINDS[t.kind] || ''}</span> <span class="chip gold">${goldText(t)}</span>${t.access === 'vip' ? STAMP : ''}${dateStamp(t)}</div></div>
    ${hasSol ? `<div class="seg noprint"><button class="${showSol ? '' : 'on'}" aria-pressed="${!showSol}" data-act="tab" data-t="st">${inBook ? 'الكتاب' : lesson ? 'الدرس' : 'نص الموضوع'}</button><button class="${showSol ? 'on' : ''}" aria-pressed="${showSol}" data-act="tab" data-t="sol">${unlocked && !todo ? '' : ic('lock', 15) + ' '}الحل المفصل</button></div>` : ''}
    ${hw ? `<a class="promo hwb noprint" href="#/hw/${encodeURIComponent(hw.id)}"><div><b>📬 واجب منزلي من الأستاذ</b><span>${esc(hw.message)}</span></div><span class="btn sm pri">${hwReqs(hw).length ? '✓ أرسلتَ حلك' : 'أرسل حلك'}</span></a>` : ''}
    ${t.hwOf && !hasSol ? '<p class="meta noprint">الحل غير مرفق بهذا الواجب. ينشره الأستاذ لاحقًا، ويصلك إشعار عند نشره.</p>' : ''}

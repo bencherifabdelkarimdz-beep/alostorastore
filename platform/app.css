@@ -485,3 +485,8 @@ main:focus{outline:none}
 body.fresh::before{content:"";position:fixed;top:0;inset-inline:0;height:3px;z-index:99;background:linear-gradient(90deg,transparent,#e3170a,transparent);background-size:40% 100%;background-repeat:no-repeat;animation:fresh 1.1s linear infinite}
 @keyframes fresh{from{background-position:-60% 0}to{background-position:160% 0}}
 @media(prefers-reduced-motion:reduce){body.fresh::before{animation:none;background-size:100% 100%;opacity:.6}}
+/* رقم الموضوع والجزء المميز من عنوانه (names.js) */
+.tno{display:inline-block;padding:0 9px;border-radius:6px;background:#126b52;color:#fff;font-weight:800;font-size:.85em;line-height:1.7;white-space:nowrap}.item .tno small,.row .tno small,.card .tno small,.tno small{display:inline;color:inherit;font-weight:600;font-size:.85em}
+.tcm{font-weight:400;opacity:.85}.tdf{font-weight:800}
+.askt{font-size:1.1rem;line-height:1.7}.item .askw{display:block;margin-bottom:4px}
+.item[hidden]{display:none}
