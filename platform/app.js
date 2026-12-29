@@ -14,7 +14,7 @@ import { doInstall, installCard, canPrompt, inAppBar, installHtml, wireInstall, 
 const root = document.getElementById('app');
 // رابط مباشر لتسجيل مستوى معين: ?level=2as
 const LVL0 = ((l) => (LEVELS[l] ? l : ''))(new URLSearchParams(location.search).get('level'));
-const S = { user: null, profile: null, topics: null, kind: 'all', q: '', utab: {}, route: '', homeY: 0, tab: LVL0 ? 'up' : 'in', lvl: LVL0 || '3as', ready: false, vtab: 'st', shown: {}, busy: false, err: '', loadingTopics: false, zoom: 1, notes: [], reqs: [], offline: false, offNow: 0, fast: false };
+const S = { openU: {}, user: null, profile: null, topics: null, kind: 'all', q: '', utab: {}, route: '', homeY: 0, tab: LVL0 ? 'up' : 'in', lvl: LVL0 || '3as', ready: false, vtab: 'st', shown: {}, busy: false, err: '', loadingTopics: false, zoom: 1, notes: [], reqs: [], offline: false, offNow: 0, fast: false };
 // الفتح الفوري (openFast) يعرض النسخة المحفوظة قبل أن يؤكد الخادم الحساب. كل طلب إلى الخادم في هذه الثواني ينتظر التأكيد بدل أن يُرفض
 let signedIn; const signed = new Promise((ok) => { signedIn = ok; });
 const NOW = ['onAuth', 'signOut', 'watchNotifications', 'resetDemo'];
@@ -347,7 +347,7 @@ async function draw() {
     return early && !S.offline && location.hash === h ? undefined : render();
   }
   // صفحة جديدة تبدأ من أعلاها، والعودة إلى البرنامج ترجع إلى حيث كان التلميذ
-  if (S.route !== h) { S.route = h; setTimeout(() => window.scrollTo(0, h === '#/' ? S.homeY : 0), 0); }
+  if (S.route !== h) { S.route = h; if (h.startsWith('#/units/')) S.tview = 'unit'; setTimeout(() => window.scrollTo(0, h === '#/' ? S.homeY : 0), 0); }
   const pl = h.match(/^#\/plan(?:\/(\w+))?(?:\/(\w+))?$/);
   if (pl) {
     // المشرف في وضع المعاينة ينتقل فعلا إلى القسم الذي يختاره، فيرى مواضيعه
@@ -360,6 +360,8 @@ async function draw() {
   if (h === '#/all') return viewAll();
   const tm = h.match(/^#\/term\/(t[123]|bac|func|other)$/);
   if (tm) return viewTerm(tm[1]);
+  const us = h.match(/^#\/units\/(t[123])$/);
+  if (us) return viewTerm(us[1]);
   if (h === '#/mine') return viewMine();
   const um = h.match(/^#\/unit\/(\w+)\/(\w+)$/);
   if (um) return viewUnit(um[1], um[2]);
@@ -588,12 +590,20 @@ function pdfDialog(t) {
 }
 // الفتح لا يتم على جهاز التلميذ. التلميذ يرسل طلبًا، والأستاذ يفتح من لوحته بحسابه.
 const askPending = (t) => S.reqs.some((r) => r.type === ASK + t.id && r.status !== 'done');
-async function reqAsk(t) {
+async function reqAsk(t, after = () => viewTopic(t.id)) {
   if (askPending(t)) return;
   const r = { uid: S.user.uid, name: S.profile.name, email: S.user.email, phone: S.profile.phone || '', type: ASK + t.id, message: 'أرجو فتح: ' + (t.no ? numText(t) + '، ' : '') + t.title };
-  try { await sendReq(r); S.reqs = [{ ...r, id: 'l' + Date.now(), status: 'new', createdAt: Date.now() }, ...S.reqs]; toast('✅ وصل طلبك إلى الأستاذ. سيصلك إشعار عند فتح الموضوع.', 'ok'); viewTopic(t.id); }
+  try { await sendReq(r); S.reqs = [{ ...r, id: 'l' + Date.now(), status: 'new', createdAt: Date.now() }, ...S.reqs]; toast('✅ وصل طلبك إلى الأستاذ. سيصلك إشعار عند فتح الموضوع.', 'ok'); after(); }
   catch (e) { toast(arErr(e), 'err'); }
 }
+// زر «أرسل طلبًا» أمام الموضوع في القوائم: يتحول إلى «طلبك عند الأستاذ» دون مغادرة الصفحة
+const rowReq = { rowreq: (el) => {
+  const t = (S.topics || []).find((x) => x.id === el.dataset.id); if (!t || el.disabled) return;
+  el.disabled = true; el.textContent = 'جارٍ الإرسال…';
+  return reqAsk(t, () => root.querySelectorAll('[data-act=rowreq]').forEach((b) => { if (b.dataset.id === t.id) b.outerHTML = '<em class="stt wt" tabindex="-1">طلبك عند الأستاذ</em>'; }))
+    .finally(() => { el.disabled = false; el.textContent = REQ; });
+} };
+const REQ = 'أرسل طلبًا';
 // لا طلب عام: يختار التلميذ الموضوع المقفل ويطلبه من صفحته، فيصل اسمه إلى الأستاذ
 function reqVip() {
   S.kind = 'locked'; S.q = '';
@@ -692,11 +702,11 @@ const unitRow = (term, k, i, here) => {
     <span class="ub"><b>${esc(unitTitle(k, term))}</b><small>${[here ? 'أنت هنا،' : '', u ? weeksText(u) : '', sc === 'mt' || sc === 'maths' ? `(${SCOPE_NAMES[sc]})` : ''].filter(Boolean).join(' ')}</small></span>
     <span class="uc">${L.length ? `${countText(L)}<small>أنجزت ${d} من ${L.length}</small>` : '<small>لا مواضيع بعد</small>'}</span></${tag.split(' ')[0]}>`;
   if (!L.length) return `<div class="ud">${row}</div>`;
-  return `<details class="ud" style="--c:${tcol(term)}" ${here ? 'open' : ''}>${row}<div class="rows">${L.map((t) => topicRow(t, done, KINDS[t.kind] || '')).join('')}<a class="row more" href="#/unit/${term}/${k}">${ic('fwd', 22)}<span><b>صفحة الوحدة ومحتواها</b></span></a></div></details>`;
+  return `<details class="ud" data-u="${term}/${k}" style="--c:${tcol(term)}" ${S.openU[term + '/' + k] ?? here ? 'open' : ''}>${row}<div class="rows">${L.map((t) => topicRow(t, done, KINDS[t.kind] || '')).join('')}<a class="row more" href="#/unit/${term}/${k}">${ic('fwd', 22)}<span><b>صفحة الوحدة ومحتواها</b></span></a></div></details>`;
 };
 // حالة الموضوع بكلمة واضحة
 const state = (t, done) => (!t.locked ? (done.has(t.id) ? ['dn', '✓ أنجزته'] : ['op', 'مفتوح']) : askPending(t) ? ['wt', 'طلبك عند الأستاذ'] : t.ask ? ['rq', 'اطلب التفعيل'] : ['lk', 'مقفل']);
-const topicRow = (t, done, small) => { const [c, x] = state(t, done); return `<a class="row" href="#/topic/${encodeURIComponent(t.id)}"><span><b>${tname(t)}</b><small>${small}</small></span><em class="stt ${c}">${x}</em></a>`; };
+const topicRow = (t, done, small) => { const [c, x] = state(t, done); if (t.locked && c !== 'wt') return `<div class="row rq"><a href="#/topic/${encodeURIComponent(t.id)}"><b>${tname(t)}</b><small>${small}</small></a><button class="stt rq" data-act="rowreq" data-id="${esc(t.id)}" aria-label="${REQ} لفتح: ${esc(t.title)}">${REQ}</button></div>`; return `<a class="row" href="#/topic/${encodeURIComponent(t.id)}"><span><b>${tname(t)}</b><small>${small}</small></span><em class="stt ${c}">${x}</em></a>`; };
 
 /* ---------- فصول السنة، وداخل كل فصل: المواضيع حسب النوع ---------- */
 const inTerm = (term) => (S.topics || []).filter((t) => shelfOf(t).term === term);
@@ -705,6 +715,12 @@ function termCards() {
   const now = (todayUnit() || {}).term, done = getDone();
   return `<div class="tms">${termKeys().map((k) => { const L = inTerm(k), d = L.filter((t) => done.has(t.id)).length; return `<a class="tm ${k === now ? 'now' : ''}" style="--c:${tcol(k)}" href="#/term/${k}"><span><b>${termTitle(k)}</b><small>${L.length ? count(L.length, N.exam) + (d ? `، أنجزت ${d}` : '') : 'لا مواضيع بعد'}</small></span>${k === now ? '<em>أنت هنا</em>' : ic('fwd', 20)}</a>`; }).join('')}</div>`;
 }
+// الخانة الحمراء في الرئيسية: الفصل، ثم وحداته، ثم الموضوع أو طلبه
+function browseBox() {
+  return `<nav class="brw" aria-labelledby="brwh"><h2 id="brwh">تصفّح من هنا المواضيع حسب الفصول والوحدات</h2><p>وأرسل طلبًا للموضوع الذي تريد معاينته</p>
+   <div>${termKeys().map((k) => { const n = inTerm(k).length; return `<a class="${TERM_KEYS.includes(k) ? '' : 'wide'}" href="#/${TERM_KEYS.includes(k) ? 'units' : 'term'}/${k}"><b>${termTitle(k)}</b><small>${n ? count(n, N.exam) : 'لا مواضيع بعد'}</small></a>`; }).join('')}</div></nav>`;
+}
+const steps = () => `<ol class="stp"><li>اضغط الوحدة لترى مواضيعها.</li><li>الموضوع المفتوح: اضغط عنوانه واقرأه.</li><li>الموضوع المقفل: اضغط «${REQ}»، ويصلك إشعار حين يفتحه لك الأستاذ.</li></ol>`;
 function viewTerm(term) {
   if (!S.topics) return viewDash();
   const L = inTerm(term), done = getDone(), now = todayUnit() || {}, units = TERM_KEYS.includes(term), by = units && S.tview === 'unit' ? 'unit' : 'type';
@@ -716,12 +732,13 @@ function viewTerm(term) {
   root.innerHTML = `${top()}
   <main class="wrap term" style="--c:${tcol(term)}"><div class="vh band"><a class="btn sm" href="#/plan">${ic('back', 16)} الأقسام</a><h1>${termTitle(term)}</h1><p class="crumb">${LEVELS[S.profile.level] || ''} <i aria-hidden="true">◂</i> ${STREAMS[S.profile.stream] || ''}</p>${term === 'func' ? '<p>دوال مقترحة لبكالوريا 2027، مع المتتاليات والتكاملات.</p>' : ''}</div>
    ${units ? `<div class="picks" role="group" aria-label="طريقة العرض">${[['type', 'حسب النوع'], ['unit', 'حسب الوحدة']].map(([k, t]) => `<button class="${by === k ? 'on' : ''}" aria-pressed="${by === k}" data-act="tview" data-k="${k}">${t}</button>`).join('')}</div>` : ''}
-   ${by === 'unit' ? unitKeys(term).map((k, i) => unitRow(term, k, i, now.term === term && now.k === k)).join('')
+   ${by === 'unit' ? (unitKeys(term).length ? steps() : '') + (unitKeys(term).map((k, i) => unitRow(term, k, i, now.term === term && now.k === k)).join('') || `<div class="empty">لا مواضيع في ${termTitle(term)} بعد.</div>`)
     : F.map(([k, name, X], i) => `<details class="fd" ${i === 0 || X.length <= 3 ? 'open' : ''}><summary><b>${name}</b><small>${count(X.length, N.exam)}</small></summary><div class="rows">${X.map((t) => topicRow(t, done, sub2(t, k))).join('')}</div></details>`).join('') || `<div class="empty">لا مواضيع في ${termTitle(term)} بعد.${units ? ' اضغط «حسب الوحدة» لترى برنامجه.' : ''}</div>`}
    <h2 class="pickh" style="margin-top:20px">فصول السنة</h2>
-   <nav class="picks" aria-label="فصول السنة">${termKeys().map((k) => `<a class="${k === term ? 'on' : ''}" ${k === term ? 'aria-current="true"' : ''} href="#/term/${k}">${termTitle(k)}</a>`).join('')}</nav>
+   <nav class="picks" aria-label="فصول السنة">${termKeys().map((k) => `<a class="${k === term ? 'on' : ''}" ${k === term ? 'aria-current="true"' : ''} href="#/${by === 'unit' && TERM_KEYS.includes(k) ? 'units' : 'term'}/${k}">${termTitle(k)}</a>`).join('')}</nav>
   </main>${footer()}`;
-  acts({ install: doInstall, tview: (el) => { S.tview = el.dataset.k; viewTerm(term); root.querySelector('.picks button.on').focus(); } });
+  root.querySelectorAll('details[data-u]').forEach((d) => d.addEventListener('toggle', () => { S.openU[d.dataset.u] = d.open; }));
+  acts({ ...rowReq, install: doInstall, tview: (el) => { S.tview = el.dataset.k; viewTerm(term); root.querySelector('.picks button.on').focus(); } });
 }
 /* ---------- الأقسام: السنة ثم الشعبة ثم الفصل ---------- */
 // التلميذ يفتح مواضيع سنته وشعبته فقط (قواعد Firestore)، ويرى في بقية السنوات والشعب البرنامج دون مواضيع.
@@ -773,22 +790,22 @@ function viewDash() {
    <div class="wrap">
    ${sub(p).active ? '' : subBanner(p)}
    ${newMarks().length ? marksBox() : ''}
+   ${S.topics ? browseBox() : ''}
    <section class="gift"><h2>${!S.topics ? 'جارٍ التحميل…' : now ? `📖 درس اليوم: <a href="#/unit/${now.term}/${now.k}">${esc(unitTitle(now.k, now.term))}</a>` : '📖 مواضيعك'}</h2>
      <p>${now && u ? [week ? 'وصلنا إلى الأسبوع ' + week : '', termTitle(now.term)].filter(Boolean).join('، ') : `${LEVELS[p.level] || ''}، ${STREAMS[p.stream] || ''}`}</p>
      ${go ? `<a class="go" href="#/topic/${encodeURIComponent(go.id)}"><span><small>${lastT ? 'تابع من حيث توقفت' : 'آخر موضوع منشور'}</small><b>${esc(go.title)}</b></span>${ic('fwd', 24)}</a>` : ''}</section>
    <nav class="tiles" aria-label="أقسام المنصة">
-     ${tile('#/plan', 'plan', '#ff7a18', 'أقسام الأسطورة')}
-     ${tile('#/mine', 'mine', '#7b2ff7', 'حصرياتي', own ? 'المفتوح لك: ' + own : '')}
-     ${tile('#/all', 'books', '#00a86b', 'الكتب والمواضيع')}
-     ${tile('#/homework', 'hw', '#1f6feb', 'واجباتي', todo ? count(todo, ['واجب ينتظرك', 'واجبان ينتظرانك', 'واجبات تنتظرك', 'واجبًا ينتظرك']) : '')}
+     ${tile('#/plan', 'plan', '#ff7a18', 'أقسام الأسطورة', 'السنة والشعبة والفصل')}
+     ${tile('#/mine', 'mine', '#7b2ff7', 'حصرياتي', own ? 'المفتوح لك: ' + own : 'ما يفتحه لك الأستاذ')}
+     ${tile('#/all', 'books', '#00a86b', 'الكتب والمواضيع', 'ابحث بالعنوان أو الرقم')}
+     ${tile('#/homework', 'hw', '#1f6feb', 'واجباتي', todo ? count(todo, ['واجب ينتظرك', 'واجبان ينتظرانك', 'واجبات تنتظرك', 'واجبًا ينتظرك']) : 'حُلّها وأرسلها')}
      ${tile(fresh ? '#/topic/' + encodeURIComponent(fresh.id) : '#/all', 'news', '#e91e63', 'جديد الأسطورة', fresh ? fmtDate(pubAt(fresh)) : '')}
-     ${tile('#/services', 'zoom', '#0aa7b8', 'حصة على زوم')}</nav>
+     ${tile('#/services', 'zoom', '#0aa7b8', 'حصة على زوم', 'اطلب حصتك من هنا')}</nav>
    ${newMarks().length ? '' : marksBox()}
    ${isBac() ? kutubBox() : ''}
    ${hwBanner()}
    ${block('مواضيعك المفتوحة لك', mineL.slice(0, 3), own > 3 ? `<a class="row more" href="#/mine"><span><b>كل مواضيعك المفتوحة: ${own}</b></span>${ic('fwd', 20)}</a>` : '')}
    ${block('جديد هذا الأسبوع', news)}
-   ${S.topics ? `<section class="blk"><h2>فصول السنة</h2>${termCards()}</section>` : ''}
    ${levelsBox()}
    ${S.topics ? '' : '<div class="skel"></div>'}
    ${notesBox()}
@@ -796,7 +813,7 @@ function viewDash() {
    ${honorBoard()}
    </div></main>${footer()}`;
   armReminders();
-  acts({ reqvip: reqVip, install: doInstall });
+  acts({ ...rowReq, reqvip: reqVip, install: doInstall });
   wirePush(root, S.user.uid, render);
 }
 
