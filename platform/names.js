@@ -16,8 +16,8 @@ export function missingNumbers(topics) {
 
 // أجزاء العنوان كما هو مكتوب، مع الفواصل: «سلسلة كذا» « - » «الجزء 3» …
 const BOOK = /^(كتاب الأستاذ بن شريف عبد الكريم في )/;
-export const parts = (title) => String(title || '').trim().replace(BOOK, '$1\u0000').split(/(\u0000|\s+[-–—]\s+|:\s+)/).filter(Boolean);
-const isSep = (s) => /^(\u0000|\s+[-–—]\s+|:\s+)$/.test(s);
+export const parts = (title) => String(title || '').trim().replace(BOOK, '$1\uE000').split(/(\uE000|\s+[-–—]\s+|:\s+)/).filter(Boolean);
+const isSep = (s) => /^(\uE000|\s+[-–—]\s+|:\s+)$/.test(s);
 const counts = new WeakMap();
 // كم عنوانا مختلفا يرد فيه كل جزء
 function countOf(topics) {
@@ -31,7 +31,7 @@ function countOf(topics) {
 }
 // [{ s, on }]: on للجزء المميز. إن اشتركت كل الأجزاء مع عناوين أخرى يبقى العنوان كله بارزا
 export function marked(title, topics) {
-  const m = countOf(topics || []), P = parts(title).map((s) => ({ s: s.replace('\u0000', ''), sep: isSep(s), on: !isSep(s) && (/^الجزء|^الجزآن/.test(s) || (m.get(s) || 0) < 2) }));
+  const m = countOf(topics || []), P = parts(title).map((s) => ({ s: s.replace('\uE000', ''), sep: isSep(s), on: !isSep(s) && (/^الجزء|^الجزآن/.test(s) || (m.get(s) || 0) < 2) }));
   const any = P.some((p) => p.on);
   return P.filter((p) => p.s).map(({ s, sep, on }) => ({ s, on: any ? on : !sep }));
 }
