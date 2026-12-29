@@ -1,7 +1,7 @@
 // نشر موضوع جاهز بفتح رابط واحد: publish.html?t=<المعرّف>#<المفتاح>
 // الموضوع مشفّر في inbox/<المعرّف>.enc (المستودع عام)، والمفتاح في الرابط فقط بعد # فلا يصل إلى الخادم.
 // الكتابة في Firestore تتم بحساب المشرف المسجَّل في هذا المتصفح، كما في لوحة المشرف.
-import { backend, STREAMS, LEVELS, esc, arErr, announce, fitsStream } from './core.js?v=publish15';
+import { backend, STREAMS, LEVELS, esc, arErr, announce, fitsStream } from './core.js?v=publish16';
 import './push-send.js';
 
 const root = document.getElementById('app');
