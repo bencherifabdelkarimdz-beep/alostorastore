@@ -1,5 +1,6 @@
-import { sameDevice } from './device.js';
-import { backend, COURSES, STREAMS, fitsStream, LEVELS, KINDS, TERMS, STATUS, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, REQ_LABEL, HW, ASK, isAskReq, UNIT_NAMES, announce } from './core.js?v=publish14';
+import { sameDevice, devCode, devReqs, isDevReq, DEV } from './device.js';
+import { twinGroups } from './twins.js';
+import { backend, COURSES, STREAMS, fitsStream, LEVELS, KINDS, TERMS, STATUS, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, REQ_LABEL, HW, ASK, isAskReq, UNIT_NAMES, announce } from './core.js?v=publish15';
 import { TEMPLATES, PHRASES, holes } from './templates.js';
 import { pushPane, resumePush } from './push-send.js';
 import { isClsReq, isClsCourse, joinReqs } from './marks.js';
@@ -83,14 +84,15 @@ function viewDenied() {
 /* ---------- الواجهة الرئيسية ---------- */
 function viewMain() {
   const pend = A.users.filter((u) => u.status === 'pending').length;
+  const ndev = devReqs(A.reqs).length;
   const nsol = A.sols.filter((r) => r.status === 'new').length;
-  const nreq = (A.reqs || []).filter((r) => r.status === 'new' && !isClsReq(r)).length, ncls = joinReqs(A.reqs).length;
+  const nreq = (A.reqs || []).filter((r) => r.status === 'new' && !isClsReq(r) && !isDevReq(r)).length, ncls = joinReqs(A.reqs).length;
   const tabs = [['req', 'طلبات التسجيل'], ['cur', 'المنهج'], ['top', 'المواضيع'], ['hw', 'الواجبات المنزلية'], ['qism', 'أقسامي في الثانوية'], ['subs', 'الاشتراكات والأكواد'], ['svc', 'طلبات الخدمات'], ['acc', 'الطلبات المقبولة ✅'], ['ov', 'نظرة عامة']];
   root.innerHTML = `${demoBar()}${header('<a class="btn sm" href="./" target="_blank">صفحة التلاميذ</a><button class="btn sm" data-act="out">خروج</button>')}
-  <main class="wrap"><div class="atabs">${tabs.map(([k, v]) => `<button class="${A.tab === k ? 'on' : ''}" data-act="tab" data-t="${k}">${v}${k === 'req' && pend ? `<b>${pend}</b>` : ''}${k === 'hw' && nsol ? `<b>${nsol}</b>` : ''}${k === 'qism' && ncls ? `<b>${ncls}</b>` : ''}${k === 'svc' && nreq ? `<b>${nreq}</b>` : ''}</button>`).join('')}</div>
+  <main class="wrap"><div class="atabs">${tabs.map(([k, v]) => `<button class="${A.tab === k ? 'on' : ''}" data-act="tab" data-t="${k}">${v}${k === 'req' && pend + ndev ? `<b>${pend + ndev}</b>` : ''}${k === 'hw' && nsol ? `<b>${nsol}</b>` : ''}${k === 'qism' && ncls ? `<b>${ncls}</b>` : ''}${k === 'svc' && nreq ? `<b>${nreq}</b>` : ''}</button>`).join('')}</div>
   <div id="pane"></div></main>`;
   bind({ out: () => backend.signOut(), tab: (el) => { A.tab = el.dataset.t; viewMain(); } });
-  ({ req: paneReq, cur: paneCur, top: paneTop, hw: paneHw, subs: paneSubs, svc: paneSvc, acc: paneAcc, qism: async (p) => (await import('./qism.js')).paneQism(p, { users: A.users, reqs: A.reqs, topics: A.topics, pack: () => { const x = A.pack; A.pack = ''; return x; }, pickBox, devLine, again: viewMain, reload: () => Promise.all([loadUsers(), loadReqs()]) }), ov: paneOv })[A.tab](root.querySelector('#pane'));
+  ({ req: paneReq, cur: paneCur, top: paneTop, hw: paneHw, subs: paneSubs, svc: paneSvc, acc: paneAcc, qism: async (p) => (await import('./qism.js')).paneQism(p, { users: A.users, reqs: A.reqs, topics: A.topics, pack: () => { const x = A.pack; A.pack = ''; return x; }, pickBox, devLine, twinAsk, again: viewMain, reload: () => Promise.all([loadUsers(), loadReqs()]) }), ov: paneOv })[A.tab](root.querySelector('#pane'));
 }
 
 function subRow(u) {
@@ -286,13 +288,34 @@ const tell = (uid, text) => backend.notify(uid, text).catch(() => {}); // الف
 // جهاز التسجيل، ومن سجّل من الجهاز نفسه. يستعملها تبويب الأقسام أيضا
 export function devLine(users, u) {
   const S = sameDevice(users, u);
-  return `${u.dev ? `<small class="dvn">📱 سجّل من: <bdi>${esc(u.dev.name)}</bdi></small>` : ''}${S.length ? `<small class="dvs">⚠ الجهاز نفسه عليه ${S.length === 1 ? 'حساب آخر' : 'حسابات أخرى'}: ${S.slice(0, 4).map((x) => `<bdi>${esc(x.name)}</bdi>`).join('، ')}${S.length > 4 ? '…' : ''}</small>` : ''}`;
+  return `${u.dev ? `<small class="dvn">📱 جهازه: <bdi>${esc(u.dev.name)}</bdi>، رقمه <b dir="ltr">${devCode(u.dev.id)}</b></small>` : ''}${S.length ? `<small class="dvs">⚠ الجهاز نفسه عليه ${S.length === 1 ? 'حساب آخر' : 'حسابات أخرى'}: ${S.slice(0, 4).map((x) => `<bdi>${esc(x.name)}</bdi>`).join('، ')}${S.length > 4 ? '…' : ''}</small>` : ''}`;
+}
+// قبول حساب ثان على جهاز واحد لا يتم إلا بإذن صريح من الأستاذ. يعيد false إن تراجع
+export async function twinAsk(u) {
+  const S = sameDevice(A.users, u).filter((x) => x.status !== 'blocked'); if (!S.length) return true;
+  if (!confirm(`على جهاز ${u.name} حساب آخر: ${S.map((x) => x.name).join('، ')}.\n\nإن كانا شخصين مختلفين، كأخوين على هاتف واحد، فاضغط «موافق» لتسمح بالحسابين معا. وإلا فاضغط «إلغاء».`)) return false;
+  for (const x of S) await backend.allowTwins([u.uid, x.uid]);
+  return true;
+}
+// من يريد فتح حسابه من جهاز غير جهازه
+function devPanel() {
+  const L = devReqs(A.reqs).map((r) => [r, A.users.find((u) => u.uid === r.uid)]).filter(([, u]) => u); if (!L.length) return '';
+  return `<section class="devask"><h3>يطلبون الدخول من جهاز جديد (${L.length})</h3>${L.map(([r, u]) => { const id = r.type.slice(DEV.length), S = sameDevice(A.users, { uid: u.uid, twinOk: u.twinOk, deviceId: id }); return `<div class="twu"><div class="grow"><b>${esc(u.name)}</b><small>${LEVELS[u.level] || ''} · <span dir="ltr">${esc(u.email)}</span> · ${fmtDate(r.createdAt)}</small><small>الجديد: <bdi>${esc(r.message)}</bdi>، رقمه <b dir="ltr">${devCode(id)}</b></small><small>المعتمد: ${u.dev && u.dev.name ? `<bdi>${esc(u.dev.name)}</bdi>، ` : ''}رقمه <b dir="ltr">${devCode(u.deviceId || (u.dev || {}).id)}</b></small>${S.length ? `<small class="dvs">⚠ الجهاز الجديد عليه حساب آخر: ${S.slice(0, 4).map((x) => `<bdi>${esc(x.name)}</bdi>`).join('، ')}</small>` : ''}</div><button class="btn sm grn" data-act="devyes" data-r="${r.id}">اقبل الجهاز</button><button class="btn sm red" data-act="devno" data-r="${r.id}">ارفض</button></div>`; }).join('')}<p class="help">بعد القبول يعمل الحساب على الجهاز الجديد وحده، ويتوقف على القديم.</p></section>`;
+}
+const allOpen = (u) => [realC(u), (u.vipTopics || []).filter((id) => !A.topics.some((t) => t.id === id && (t.private || t.hwOf)))];
+function twinPanel() {
+  const G = twinGroups(A.users); if (!G.length) return '';
+  return `<details class="twins"${A.twOpen ? ' open' : ''}><summary>⚠ حسابات قد تكون لشخص واحد (${G.length})</summary><p class="help">سُجلت من هاتف أو حاسوب واحد، أو بالاسم نفسه. الأقدم أولا.</p>
+   ${G.map((g, n) => `<section class="twg"><h4>${g.device && g.name ? 'الجهاز نفسه والاسم نفسه' : g.device ? 'سُجلت من الجهاز نفسه' : 'مسجلون بالاسم نفسه'}</h4>
+    ${g.users.map((u) => `<div class="twu"><div class="grow"><b>${esc(u.name)} <span class="st ${u.status}">${STATUS[u.status]}</span></b><small>${LEVELS[u.level] || ''} · <span dir="ltr">${esc(u.email)}</span> · ${fmtDate(u.createdAt)}</small>${u.dev ? `<small>📱 <bdi>${esc(u.dev.name)}</bdi></small>` : ''}</div><button class="btn sm red" data-act="st" data-u="${u.uid}" data-s="blocked">ارفض هذا الحساب</button></div>`).join('')}
+    <button class="btn sm grn" data-act="twok" data-n="${n}">أشخاص مختلفون، اسمح بهم</button></section>`).join('')}</details>`;
 }
 function paneReq(pane) {
   const q = A.fq.trim().toLowerCase();
   const rows = A.users.filter((u) => (A.fStatus === 'all' || u.status === A.fStatus) && (!q || (u.name + u.email).toLowerCase().includes(q)));
   pane.innerHTML = `<div class="bar"><select id="fs" style="max-width:200px"><option value="pending" ${A.fStatus === 'pending' ? 'selected' : ''}>قيد المراجعة</option><option value="approved" ${A.fStatus === 'approved' ? 'selected' : ''}>المقبولون</option><option value="blocked" ${A.fStatus === 'blocked' ? 'selected' : ''}>المرفوضون</option><option value="all" ${A.fStatus === 'all' ? 'selected' : ''}>الكل</option></select>
    <input id="fq" type="search" placeholder="بحث بالاسم أو البريد" value="${esc(A.fq)}"></div>
+   ${devPanel()}${twinPanel()}
    ${relockable().length ? `<div class="item"><div class="grow"><b>لـ ${relockable().length} من تلاميذك المقبولين مواضيع أو دورات مفتوحة</b><small>لتغيير مواضيع تلميذ واحد اضغط «مواضيعه» أمام اسمه.</small></div><button class="btn sm red" data-act="relock">🔒 أعد القفل</button></div>` : ''}
    <div class="list">${rows.length ? rows.map((u) => `<div class="item"><div class="grow"><b>${esc(u.name)} <span class="st ${u.status}">${STATUS[u.status]}</span></b>
      <small><b class="gold">${LEVELS[u.level] || ''} · ${STREAMS[u.stream] || ''}</b> · <span dir="ltr">${esc(u.email)}</span>${u.phone ? ` · <span dir="ltr">${esc(u.phone)}</span>` : ''} · ${fmtDate(u.createdAt)}</small>${u.status === 'approved' ? openLine(u) : ''}${devLine(A.users, u)}</div>
@@ -302,8 +325,25 @@ function paneReq(pane) {
      ${u.status === 'approved' ? `<div class="crsrow">${Object.entries(COURSES).map(([k, v]) => { const on = (u.courses || []).includes(k); return `<button class="cchip ${on ? 'on' : ''}" data-act="crs" data-u="${u.uid}" data-c="${k}" data-on="${on ? 0 : 1}" title="${on ? 'اضغط لسحب' : 'اضغط لفتح'} ${esc(v)}">${on ? '✓' : '🔒'} ${esc(v.replace('دورة ', '').replace(' الحصرية', ''))} (${inCourse(u, k)})</button>`; }).join('')}${Object.keys(COURSES).every((k) => (u.courses || []).includes(k)) ? '' : `<button class="btn sm grn" data-act="all" data-u="${u.uid}">🔑 فتح كل الدورات</button>`}</div>` : ''}
      ${u.status === 'approved' && askFor(u).length ? `<div class="crsrow">${askFor(u).map((t) => `<button class="cchip ${hasTopic(u, t.id) ? 'on' : ''}" data-act="askon" data-u="${u.uid}" data-i="${t.id}" title="${esc(t.title)}" ${hasTopic(u, t.id) ? 'disabled' : ''}>${hasTopic(u, t.id) ? '✓ مفعّل: ' : '🔑 فعّل له: '}${esc(t.title.length > 44 ? t.title.slice(0, 44) + '…' : t.title)}</button>`).join('')}</div>` : ''}
      ${u.deviceId ? `<button class="btn sm" data-act="dev" data-u="${u.uid}">📱 مرتبط بجهاز — تفريغ الجهاز</button>` : (u.status === 'approved' ? '<small>📱 لم يدخل بعد</small>' : '')}
+     ${u.status === 'approved' && allOpen(u).flat().length ? `<button class="btn sm red" data-act="lockall" data-u="${u.uid}">🔒 اقفل كل الدورات</button>` : ''}${u.status === 'approved' && u.lockWas ? `<button class="btn sm" data-act="unlockall" data-u="${u.uid}">🔓 أعد ما كان مفتوحا</button>` : ''}
      ${u.status === 'approved' ? `<button class="btn sm grn" data-act="mine" data-u="${u.uid}">🔑 مواضيعه</button>` : ''}
      ${u.status === 'approved' ? subRow(u) : ''}</div>`).join('') : '<div class="empty">لا يوجد تلاميذ في هذه القائمة.</div>'}</div>`;
+  const doing = (sel, fn) => pane.querySelectorAll(`[data-act=${sel}]`).forEach((b) => b.addEventListener('click', async () => { b.disabled = true; try { const m = await fn(b); if (!m) { b.disabled = false; return; } await Promise.all([loadUsers(), loadReqs()]); toast(m, 'ok'); viewMain(); } catch (e) { toast(arErr(e), 'err'); b.disabled = false; } }));
+  const reqOf = (b) => { const r = A.reqs.find((x) => x.id === b.dataset.r); return [r, A.users.find((x) => x.uid === r.uid), r.type.slice(DEV.length)]; };
+  doing('devyes', async (b) => {
+    const [r, u, id] = reqOf(b); if (!await twinAsk({ uid: u.uid, name: u.name, twinOk: u.twinOk, deviceId: id })) return '';
+    await backend.acceptDevice(u, { id, name: String(r.message || '').slice(0, 60) });
+    for (const x of devReqs(A.reqs).filter((y) => y.uid === u.uid)) await backend.setRequestStatus(x.id, 'done');
+    await tell(u.uid, 'قبل الأستاذ جهازك الجديد ✅ حسابك مفتوح عليه الآن.'); return `قُبل جهاز ${u.name} الجديد`;
+  });
+  doing('devno', async (b) => { const [r, u] = reqOf(b); await backend.setRequestStatus(r.id, 'no'); await tell(u.uid, 'لم يقبل الأستاذ الدخول إلى حسابك من جهاز آخر.'); return `رُفض الجهاز، ويبقى ${u.name} على جهازه الأول`; });
+  doing('lockall', async (b) => { const u = A.users.find((x) => x.uid === b.dataset.u), [C, V] = allOpen(u); if (!confirm(`قفل كل الدورات والمواضيع الحصرية على ${u.name}؟\n\nالدورات: ${C.length}، الحصريات: ${V.length}. يبقى حسابه مقبولا، وتستطيع إعادتها كما كانت بضغطة واحدة. لا يصله إشعار.`)) return ''; const w = u.lockWas || { courses: [], vip: [] }; await backend.lockAll(u, C, V, { courses: [...new Set([...w.courses, ...C])], vip: [...new Set([...w.vip, ...V])] }); return `قُفلت كل الدورات على ${u.name}`; });
+  doing('unlockall', async (b) => { const u = A.users.find((x) => x.uid === b.dataset.u); await backend.unlockAll(u); return `أُعيد إلى ${u.name} ما كان مفتوحا له`; });
+  const tw = pane.querySelector('.twins');
+  if (tw) {
+    const G = twinGroups(A.users); tw.addEventListener('toggle', () => { A.twOpen = tw.open; });
+    tw.querySelectorAll('[data-act=twok]').forEach((b) => b.addEventListener('click', async () => { b.disabled = true; try { await backend.allowTwins(G[+b.dataset.n].users.map((u) => u.uid)); await loadUsers(); toast('سُمح بهذه الحسابات، ولن تظهر هنا مرة أخرى', 'ok'); viewMain(); } catch (e) { toast(arErr(e), 'err'); b.disabled = false; } }));
+  }
   pane.querySelector('#fs').addEventListener('change', (e) => { A.fStatus = e.target.value; viewMain(); });
   const fq = pane.querySelector('#fq');
   fq.addEventListener('input', () => { A.fq = fq.value; const p = fq.selectionStart; paneReq(pane); const n = pane.querySelector('#fq'); n.focus(); n.setSelectionRange(p, p); });
@@ -315,7 +355,7 @@ function paneReq(pane) {
     } catch (e) { toast(arErr(e), 'err'); }
   }));
   const userOf = (b) => A.users.find((x) => x.uid === b.dataset.u);
-  pane.querySelectorAll('[data-act=accept]').forEach((b) => b.addEventListener('click', () => acceptBox(userOf(b))));
+  pane.querySelectorAll('[data-act=accept]').forEach((b) => b.addEventListener('click', async () => { const u = userOf(b); try { if (await twinAsk(u)) acceptBox(u); } catch (e) { toast(arErr(e), 'err'); } }));
   pane.querySelectorAll('[data-act=mine]').forEach((b) => b.addEventListener('click', () => accessBox(userOf(b))));
   const rl = pane.querySelector('[data-act=relock]');
   if (rl) rl.addEventListener('click', relockBox);
@@ -334,7 +374,7 @@ function paneReq(pane) {
   }));
   pane.querySelectorAll('[data-act=dev]').forEach((b) => b.addEventListener('click', async () => {
     if (!confirm('تفريغ الجهاز؟ سيُربط حساب التلميذ بأول جهاز يدخل منه بعد ذلك.')) return;
-    try { await backend.resetDevice(b.dataset.u); await loadUsers(); toast('تم التفريغ'); viewMain(); } catch (e) { toast(arErr(e), 'err'); }
+    try { await backend.resetDevice(userOf(b)); await loadUsers(); toast('تم التفريغ'); viewMain(); } catch (e) { toast(arErr(e), 'err'); }
   }));
   pane.querySelectorAll('[data-act=gsub]').forEach((b) => b.addEventListener('click', async () => {
     const days = +b.dataset.d;
@@ -452,7 +492,7 @@ async function closeAsks(u, t) {
 }
 
 function paneSvc(pane) {
-  const rs = (A.reqs || []).filter((r) => r.status !== 'done' && !isClsReq(r));
+  const rs = (A.reqs || []).filter((r) => r.status !== 'done' && !isClsReq(r) && !isDevReq(r));
   pane.innerHTML = `<p class="help">الطلبات الجديدة التي تنتظر معالجتك. عند الضغط «تمّت المعالجة» يصل إشعار للتلميذ وينتقل الطلب إلى «الطلبات المقبولة». في طلبات الفتح تختار أنت ما تفتحه للتلميذ، ويصله إشعار.</p>
    <div class="list">${rs.length ? rs.map((r) => `<div class="item"><div class="grow"><b>${esc(r.name)} · ${esc(REQ_LABEL(r.type))}</b><small>${esc(r.message)}</small><small dir="ltr" style="text-align:right">${esc(r.phone || '')} · ${esc(r.email || '')}</small></div>
     <span class="st pending">جديد</span>
@@ -473,7 +513,7 @@ function wireOpen(pane) {
 
 /* ---------- الطلبات المقبولة: خدمات عولجت + تلاميذ قُبِلوا ---------- */
 function paneAcc(pane) {
-  const done = (A.reqs || []).filter((r) => r.status === 'done' && !isClsReq(r)).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  const done = (A.reqs || []).filter((r) => r.status === 'done' && !isClsReq(r) && !isDevReq(r)).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   const appr = (A.users || []).filter((u) => u.status === 'approved').sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   pane.innerHTML = `<div class="accwrap">
    <h3 class="acch">✅ طلبات خدمات عولجت (${done.length})</h3>

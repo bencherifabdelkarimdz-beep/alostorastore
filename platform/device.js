@@ -21,6 +21,17 @@ export async function thisDevice(id) {
   try { if (navigator.userAgentData) H = await Promise.race([navigator.userAgentData.getHighEntropyValues(['model']), new Promise((r) => setTimeout(r, 800, {}))]); } catch (e) { /* يكفي النوع */ }
   return { id, name: devName(navigator.userAgent, H, navigator.maxTouchPoints) };
 }
+// رقم قصير يظهر للتلميذ وللأستاذ. ليس رقم الهاتف التسلسلي (IMEI): لا يعطيه أي متصفح لأي موقع
+export const devCode = (id) => { const x = String(id || '').replace(/[^\w]/g, '').slice(0, 8).toUpperCase(); return x.length > 4 ? x.slice(0, 4) + '-' + x.slice(4) : x; };
+// الجهاز المعتمد: المرتبط بالحساب، وقبل أول دخول جهاز التسجيل. غيره ينتظر قبول الأستاذ
+export const trusted = (p) => p.deviceId || (p.dev || {}).id || '';
+export const NOID = 'nolocalstorage';
+// طلب فتح الحساب من جهاز جديد: النوع في الرسالة
+export const DEV = 'dev:';
+export const isDevReq = (r) => String(r.type || '').startsWith(DEV);
+export const devReqs = (reqs) => (reqs || []).filter((r) => isDevReq(r) && r.status === 'new' && ID.test(r.type.slice(DEV.length)));
 // جهاز التسجيل، والجهاز المرتبط بالحساب بعد القبول
-const ids = (u) => [(u.dev || {}).id, u.deviceId].filter((d) => d && ID.test(d) && d !== 'nolocalstorage');
-export const sameDevice = (users, u) => { const D = ids(u); return D.length ? users.filter((x) => x.uid !== u.uid && ids(x).some((d) => D.includes(d))) : []; };
+const ids = (u) => [(u.dev || {}).id, u.deviceId].filter((d) => d && ID.test(d) && d !== NOID);
+// سمح الأستاذ بالحسابين معا
+export const allowed = (a, b) => (a.twinOk || []).includes(b.uid) || (b.twinOk || []).includes(a.uid);
+export const sameDevice = (users, u) => { const D = ids(u); return D.length ? users.filter((x) => x.uid !== u.uid && !allowed(x, u) && ids(x).some((d) => D.includes(d))) : []; };

@@ -1,7 +1,7 @@
 import { backend as server, STREAMS, LEVELS, KINDS, TERMS, LINKS, REQ_TYPES, REQ_LABEL, HW, isHwReq, ASK, COURSES, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, TRIAL_DAYS, UNIT_NAMES } from './core.js';
 import { curriculum, unitsIn, findUnit, place, scopeOf, SCOPE_NAMES, TERM_KEYS, weekAt, termAt, weeksText, shelf, BOXES, BAC_BOXES, BAC_TERM, FUNC_BOXES, FUNC_TERM } from './curriculum.js';
 import { FIELDS, PAPERS as WITH_PAPER, fieldName, markOf, showMark, isDob, packDob, parseBareme, CLS, parseJoin } from './marks.js';
-import { packDev, thisDevice } from './device.js';
+import { packDev, thisDevice, trusted, devCode, DEV, NOID, isDevReq } from './device.js';
 import { saveOffline, loadOffline, clearOffline } from './offline.js';
 import { syncProgress, touchProgress, stopProgress } from './progress.js';
 import { report, watchErrors, repair } from './errors.js';
@@ -282,6 +282,7 @@ async function boot(u) {
     if (!S.profile && !S.noNet) { try { if (await backend.isAdmin(u.uid)) S.profile = { uid: u.uid, name: 'معاينة المشرف', level: '3as', stream: 'sciences', status: 'approved', courses: [], vipTopics: [], preview: true }; } catch (e) { /* ليس مشرفًا */ } }
     if (S.profile && !S.offline && S.profile.status !== 'approved') clearOffline(u.uid);
     if (S.profile && !S.offline) keepLast(S.profile.status === 'approved' && !S.profile.preview ? u : null);
+    if (S.profile && !S.profile.preview) { S.sib = false; S.tab = 'in'; accSet([...accs().filter((x) => x !== u.uid), u.uid]); }
   }
   S.ready = true; render();
   if (S.profile && !S.offline && !S.profile.preview) settled(u);
@@ -324,9 +325,10 @@ async function draw() {
   if (S.profile.status === 'blocked') return viewState('🚫', 'لم يُقبل طلبك', 'تواصل مع الأستاذ إن كنتَ ترى أنّ في الأمر خطأ.');
   // قفل الحساب على جهاز واحد: يُربط بأول جهاز يدخل منه بعد القبول
   if (!S.profile.preview) {
-    const did = deviceId();
-    if (!S.profile.deviceId) { try { await backend.bindDevice(S.user.uid, did); S.profile.deviceId = did; } catch (e) { /* يُعاد عند الدخول التالي */ } }
-    else if (S.profile.deviceId !== did) return viewState('📱', 'هذا الحساب مرتبط بجهاز آخر', 'حسابك مفتوح على جهاز واحد فقط. إن غيّرتَ هاتفك أو حاسوبك فتواصل مع الأستاذ ليفرّغ الجهاز القديم.');
+    const did = deviceId(), P = S.profile, at = trusted(P);
+    if (at && at !== did) return viewDevice(did);
+    if (!P.deviceId) { try { await backend.bindDevice(S.user.uid, did); P.deviceId = did; } catch (e) { /* يُعاد عند الدخول التالي */ } }
+    if (!S.offline && !P.sdev && !(P.dev && P.dev.id === did) && P.deviceId === did) { P.dev = { id: did, name: '' }; thisDevice(did).then((dev) => { P.dev = dev; return backend.saveDev(P, dev); }).catch(() => {}); }
     if (!S.offline && !stopNotes) watchNotes();
   }
   if (!PLAY && !followDone()) return viewFollow();
@@ -397,8 +399,11 @@ function acts(map) {
 const doLogout = () => { keepLast(null); stopProgress(); if (S.user) clearOffline(S.user.uid); S.topics = null; location.hash = '#/'; leavePush().finally(() => backend.signOut()); };
 
 /* ---------- الدخول والتسجيل ---------- */
+// الحسابات التي فُتحت في هذا المتصفح: جهاز واحد لحساب واحد، ومن شاركه أخوه الجهاز يسجل وينتظر إذن الأستاذ
+const accs = () => { try { const l = JSON.parse(localStorage.getItem('alo-acc') || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } };
+const accSet = (l) => { try { localStorage.setItem('alo-acc', JSON.stringify(l.slice(-20))); } catch (e) { /* وضع خفي */ } };
 function viewAuth() {
-  const up = S.tab === 'up';
+  const up = S.tab === 'up', one = up && !S.sib && accs().length > 0;
   const lvl = document.getElementById('lvl') ? document.getElementById('lvl').value : S.lvl;
   root.innerHTML = `${demoBar()}${header(PLAY ? '' : '<a class="btn sm" href="../">المتجر</a>')}
   ${inAppBar()}<main class="wrap auth">
@@ -419,7 +424,8 @@ function viewAuth() {
    <section class="panel">
      ${demo ? `<div class="note">وضع تجريبي. جرّب بحساب جاهز:<br><button class="btn sm" data-act="fill" data-e="tilmidh@demo.dz">تلميذ مقبول</button><button class="btn sm" data-act="fill" data-e="jadid@demo.dz">تلميذ قيد المراجعة</button><button class="btn sm" data-act="reset">إعادة التجربة</button><br><small>كلمة السر لكل الحسابات: demo123</small></div>` : ''}
      <div class="tabs"><button class="${up ? '' : 'on'}" data-act="tab" data-t="in">دخول</button><button class="${up ? 'on' : ''}" data-act="tab" data-t="up">تسجيل جديد</button></div>
-     <form id="f" autocomplete="on" novalidate>
+     ${one ? `<div class="onedev"><h2>على هذا الجهاز حساب مسجل</h2><p>لكل هاتف أو حاسوب حساب واحد. إن كان الحساب لك فادخل به، ولا تنشئ حسابا ثانيا.</p><button type="button" class="btn pri" data-act="tab" data-t="in">ادخل بحسابي</button><p>إن كنت شخصا آخر، كأخ أو أخت على الجهاز نفسه، فسجّل باسمك. لا يُقبل حسابك إلا بإذن الأستاذ.</p><button type="button" class="btn" data-act="sib">أنا شخص آخر</button></div>` : ''}
+     <form id="f" autocomplete="on" novalidate${one ? ' hidden' : ''}>
        ${up ? `<label for="f-n">الاسم واللقب</label><input id="f-n" name="name" required autocomplete="name">${joinSaved() ? '<small class="help">اكتبهما بالعربية كما في قائمة قسمك في الثانوية.</small>' + dobField() : ''}` : ''}
        <label for="f-e">البريد الإلكتروني ${up ? '<small style="opacity:.7;font-weight:400">(للدخول لاحقًا)</small>' : ''}</label><input id="f-e" name="email" type="email" required dir="ltr" autocomplete="email" style="text-align:right">
        <label for="f-p">كلمة السر</label><input id="f-p" name="password" type="password" required minlength="6" dir="ltr" autocomplete="${up ? 'new-password' : 'current-password'}" style="text-align:right">
@@ -427,12 +433,13 @@ function viewAuth() {
        <div><label>الشعبة</label><select name="stream" id="str">${streamsForLevel(lvl).map((k) => `<option value="${k}">${STREAMS[k]}</option>`).join('')}</select></div></div>` : ''}
        ${S.err ? `<div class="err">${esc(S.err)}</div>` : ''}
        <button class="btn pri" ${S.busy ? 'disabled' : ''}>${up ? 'أنشئ حسابي' : 'ادخل'}</button>
-       ${up ? '<p class="help">يُسجَّل نوع جهازك مع حسابك، ويراه الأستاذ لمنع التسجيل بأسماء الآخرين.</p><p class="help">بإنشاء الحساب توافق على <a href="privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>. إن كان عمرك أقل من 13 سنة فاطلب من وليّك أن يسجّلك.</p>' : ''}
+       ${up ? '<p class="help">يُسجَّل نوع جهازك ورقم له مع حسابك، ويراهما الأستاذ. الدخول من جهاز آخر يحتاج إلى قبوله.</p><p class="help">بإنشاء الحساب توافق على <a href="privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>. إن كان عمرك أقل من 13 سنة فاطلب من وليّك أن يسجّلك.</p>' : ''}
      </form>
    </section>
   </main>${footer()}`;
   acts({
-    tab: (el) => { S.tab = el.dataset.t; S.err = ''; viewAuth(); },
+    tab: (el) => { S.tab = el.dataset.t; S.err = ''; S.sib = false; viewAuth(); },
+    sib: () => { S.sib = true; viewAuth(); root.querySelector('#f-n').focus(); },
     year: (el) => { const old = document.getElementById('lvl'); if (old) old.remove(); S.tab = 'up'; S.lvl = el.dataset.l; S.err = ''; viewAuth(); const n = root.querySelector('#f-n'); n.scrollIntoView({ block: 'center' }); n.focus({ preventScroll: true }); },
     fill: (el) => { const f = root.querySelector('#f'); f.email.value = el.dataset.e; f.password.value = 'demo123'; },
     reset: () => { backend.resetDemo(); toast('أُعيدت البيانات التجريبية'); }
@@ -471,6 +478,7 @@ function viewWelcome() {
   <main class="wrap"><section class="welcome"><img class="logo-badge" src="logo-h.png" alt="الأستاذ بن شريف عبد الكريم">
    <p class="w1">تهانينا</p><h1>${esc(S.profile.name)}</h1><p class="w2">مرحبًا بك مع أشبال الأسطورة</p>
    <div class="w3"><b>طلبك وصل، وهو الآن عند الأستاذ</b><span>عندما يقبله تفتح لك دروس وتمارين ${esc(STREAMS[S.profile.stream] || 'شعبتك')}، ${LEVELS[S.profile.level] || ''}. تُفتح المنصة هنا وحدها عند قبوله.</span></div>
+   ${accs().length > 1 ? '<div class="note">على هذا الجهاز أكثر من حساب، فلا يُقبل حسابك إلا بعد أن يتأكد الأستاذ من صاحبه.</div>' : ''}
    ${joinSaved() && !S.profile.dob ? `<form class="panel jdob">${dobField()}<button class="btn">أرسل تاريخ الميلاد</button></form>` : ''}
    ${pushCard()}
    <button class="btn pri" data-act="refresh">تحقّق من القبول</button></section></main>${footer()}`;
@@ -481,6 +489,26 @@ function viewWelcome() {
   waitAccept();
 }
 
+// حساب فُتح من جهاز غير جهازه: لا يُفتح إلا بعد أن يقبله الأستاذ
+async function viewDevice(did) {
+  const uid = S.user.uid, dev = await thisDevice(did);
+  let r = null; try { r = (await backend.myRequests(uid)).find((x) => x.type === DEV + did) || null; } catch (e) { /* دون إنترنت */ }
+  if (!S.user || S.user.uid !== uid) return;
+  const st = did === NOID ? 'noid' : !r ? 'ask' : r.status === 'new' ? 'wait' : 'no';
+  root.innerHTML = `${demoBar()}${header(`<span class="chip">${esc(S.profile.name)}</span>${logoutBtn}`)}
+  <main class="wrap"><div class="state"><div class="big">📱</div><h2>${st === 'wait' ? 'طلبك عند الأستاذ' : st === 'no' ? 'لم يقبل الأستاذ هذا الجهاز' : 'هذا جهاز جديد على حسابك'}</h2>
+  <p>${{ ask: 'حسابك مرتبط بجهاز آخر. إن غيّرت هاتفك أو حاسوبك فاطلب من الأستاذ قبول هذا الجهاز. بعد القبول يتوقف حسابك على الجهاز القديم.', wait: 'يُفتح حسابك هنا وحده عندما يقبل هذا الجهاز.', no: 'ادخل من جهازك الأول، أو تواصل مع الأستاذ.', noid: 'متصفحك يمنع حفظ البيانات، فلا يمكن التعرف على جهازك. اخرج من التصفح الخفي أو افتح المنصة في Chrome أو Safari.' }[st]}</p>
+  ${st === 'noid' ? '' : `<p class="help">هذا الجهاز: <bdi>${esc(dev.name)}</bdi><br>رقمه: <b dir="ltr">${devCode(did)}</b></p>`}
+  ${st === 'ask' ? '<button class="btn pri" data-act="askdev">اطلب قبول هذا الجهاز</button>' : '<button class="btn" data-act="refresh">تحديث الحالة</button>'}</div></main>${footer()}`;
+  acts({ logout: doLogout, refresh: window.__on, askdev: async (el) => {
+    el.disabled = true;
+    try { await sendReq({ uid, name: S.profile.name, email: S.user.email, phone: S.profile.phone || '', type: DEV + did, message: dev.name }); viewDevice(did); } catch (e) { toast(arErr(e), 'err'); el.disabled = false; }
+  } });
+  if (stopWait || S.offline || st !== 'wait') return;
+  stopWait = backend.watchNotifications(uid, async () => {
+    try { const p = await backend.getProfile(uid); if (!S.user || S.user.uid !== uid || !p) return; if (trusted(p) === did) return boot(S.user); const q = (await backend.myRequests(uid)).find((x) => x.type === DEV + did); if (q && q.status !== 'new' && stopWait) { stopWait(); stopWait = null; viewDevice(did); } } catch (e) { /* زر «تحديث الحالة» */ }
+  });
+}
 function viewState(icon, title, text) {
   root.innerHTML = `${demoBar()}${header(`<span class="chip">${esc(S.profile ? S.profile.name : '')}</span>${logoutBtn}`)}
   <main class="wrap"><div class="state"><div class="big">${icon}</div><h2>${title}</h2><p>${text}</p>
@@ -788,7 +816,7 @@ function viewMe() {
    ${lockedVip().length ? vipBanner() : ''}
    ${installCard()}
    <p style="text-align:center;margin:26px 0">${logoutBtn}</p>
-   ${p.preview ? '' : '<p class="meta" style="text-align:center"><a href="privacy.html">سياسة الخصوصية</a> · <a href="#/delete">حذف حسابي</a></p>'}</main>${footer()}`;
+   ${p.preview ? '' : '<p class="meta" style="text-align:center"><a href="privacy.html">سياسة الخصوصية</a> · <a href="#/delete">حذف حسابي</a></p>' + `<p class="meta" style="text-align:center">رقم هذا الجهاز: <b dir="ltr">${devCode(deviceId())}</b></p>`}</main>${footer()}`;
   acts({ remind: toggleRemind, reqvip: reqVip, logout: doLogout, install: doInstall });
   wirePush(root, S.user.uid, render);
 }
@@ -796,6 +824,7 @@ function viewMe() {
 /* ---------- حذف الحساب: من داخل المنصة، ومن صفحة delete-account.html ---------- */
 // ما يخص هذا الحساب على هذا الجهاز. معرّف الجهاز نفسه يبقى لأنه ليس خاصا بحساب
 function forgetLocal(uid) {
+  accSet(accs().filter((x) => x !== uid));
   try { Object.keys(localStorage).filter((k) => k.endsWith(uid) || /^alo-(draft-|push$)/.test(k)).forEach((k) => localStorage.removeItem(k)); } catch (e) { /* وضع خفي */ }
   keepLast(null); stopProgress();
   return clearOffline(uid);
@@ -1289,7 +1318,7 @@ async function viewServices() {
     catch (er) { toast(arErr(er), 'err'); btn.disabled = false; }
   }));
   try {
-    const rs = (S.offline ? S.reqs : await backend.myRequests(S.user.uid)).filter((r) => !isHwReq(r));
+    const rs = (S.offline ? S.reqs : await backend.myRequests(S.user.uid)).filter((r) => !isHwReq(r) && !isDevReq(r));
     const box = root.querySelector('#myreq');
     if (box) box.innerHTML = rs.length ? rs.map((r) => `<div class="item"><div class="grow"><b>${esc(REQ_LABEL(r.type))}</b><small>${esc(r.message)}</small></div><span class="st ${r.status === 'done' ? 'approved' : 'pending'}">${r.status === 'done' ? 'تمت المعالجة' : 'قيد الانتظار'}</span><small>${fmtDate(r.createdAt)}</small></div>`).join('') : '<div class="empty">لا طلبات بعد.</div>';
   } catch (e) { const box = root.querySelector('#myreq'); if (box) box.innerHTML = ''; }

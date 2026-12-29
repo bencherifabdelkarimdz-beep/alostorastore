@@ -1,7 +1,7 @@
 // الطبقة المشتركة بين صفحة التلميذ وصفحة المشرف: الثوابت، عرض النصوص والرياضيات، وخلفية البيانات.
 import { CONFIG } from './firebase-config.js';
 import { CLS, clsCourse, isClsCourse, packDob, unpackDob } from './marks.js';
-import { packDev, unpackDev } from './device.js';
+import { packDev, unpackDev, isDevReq } from './device.js';
 export { UNIT_NAMES, UNIT_ORDER } from './curriculum.js';
 
 export const DEMO = !CONFIG || !CONFIG.apiKey;
@@ -53,7 +53,7 @@ export const VIP_EMAIL = 'vip@alostora.dz';
 // موضوع بطلب (ask): لا يفتحه القبول ولا «فتح كل المواضيع»، بل يطلبه التلميذ من صفحته ويفعّله الأستاذ له وحده. النوع ask:<معرّف الموضوع>
 export const ASK = 'ask:';
 export const isAskReq = (r) => String(r.type || '').startsWith(ASK);
-export const REQ_LABEL = (t) => (isAskReq({ type: t }) ? 'تفعيل موضوع' : String(t || '').startsWith(CLS) ? 'الانضمام إلى قسم الأستاذ بالثانوية' : '') || REQ_TYPES[t] || { vip: 'فتح المواضيع الحصرية' }[t] || t;
+export const REQ_LABEL = (t) => (isAskReq({ type: t }) ? 'تفعيل موضوع' : String(t || '').startsWith(CLS) ? 'الانضمام إلى قسم الأستاذ بالثانوية' : isDevReq({ type: t }) ? 'الدخول من جهاز جديد' : '') || REQ_TYPES[t] || { vip: 'فتح المواضيع الحصرية' }[t] || t;
 // حل واجب منزلي: يُحفظ في requests بنوع hw:<معرّف الواجب>، فلا يحتاج إلى تغيير قواعد Firestore
 export const HW = 'hw:';
 export const isHwReq = (r) => String(r.type || '').startsWith(HW);
@@ -271,7 +271,15 @@ async function firebaseBackend() {
     setCourse: (uid, course, on) => S.updateDoc(S.doc(db, 'users', uid), { courses: on ? S.arrayUnion(course) : S.arrayRemove(course) }),
     // قفل الحساب على جهاز واحد: يُربط عند أول دخول بعد القبول، ويفرّغه المشرف
     bindDevice: (uid, deviceId) => S.updateDoc(S.doc(db, 'users', uid), { deviceId }),
-    resetDevice: (uid) => S.updateDoc(S.doc(db, 'users', uid), { deviceId: '' }),
+    resetDevice: (u) => S.updateDoc(S.doc(db, 'users', u.uid), { deviceId: '', sdev: S.deleteField(), phone: packDob(u.dob, u.jc, u.phone) }),
+    // التلميذ يسجل نوع جهازه المرتبط إن سجّل قبل هذه الميزة
+    saveDev: (u, dev) => S.updateDoc(S.doc(db, 'users', u.uid), { phone: packDev(dev, packDob(u.dob, u.jc, u.phone)) }),
+    acceptDevice: (u, dev) => S.updateDoc(S.doc(db, 'users', u.uid), { deviceId: dev.id, sdev: dev, phone: packDob(u.dob, u.jc, u.phone) }),
+    // قفل كل ما فُتح لحساب واحد دفعة واحدة، مع حفظه في lockWas ليعاد كما كان
+    lockAll: (u, courses, vip, was) => S.updateDoc(S.doc(db, 'users', u.uid), { ...(courses.length ? { courses: S.arrayRemove(...courses) } : {}), ...(vip.length ? { vipTopics: S.arrayRemove(...vip) } : {}), lockWas: was }),
+    unlockAll: (u) => S.updateDoc(S.doc(db, 'users', u.uid), { ...(u.lockWas.courses.length ? { courses: S.arrayUnion(...u.lockWas.courses) } : {}), ...(u.lockWas.vip.length ? { vipTopics: S.arrayUnion(...u.lockWas.vip) } : {}), lockWas: S.deleteField() }),
+    // الأستاذ يسمح بحسابات تشترك في جهاز أو اسم، فلا يُنبَّه إليها بعد ذلك
+    async allowTwins(uids) { const b = S.writeBatch(db); for (const u of uids) b.update(S.doc(db, 'users', u), { twinOk: S.arrayUnion(...uids.filter((x) => x !== u)) }); await b.commit(); },
     // إشعارات داخل المنصة
     async notify(uid, text, topicId) {
       await S.addDoc(S.collection(db, 'notifications'), { uid, text, ...(topicId ? { topicId } : {}), read: false, createdAt: S.serverTimestamp() });
@@ -601,7 +609,12 @@ function demoBackend() {
     },
     async setCourse(uid, course, on) { const pr = data.users[uid].profile; const st = new Set(pr.courses || []); on ? st.add(course) : st.delete(course); pr.courses = [...st]; save(); },
     async bindDevice(uid, deviceId) { data.users[uid].profile.deviceId = deviceId; save(); },
-    async resetDevice(uid) { data.users[uid].profile.deviceId = ''; save(); },
+    async resetDevice(u) { const p = data.users[u.uid].profile; Object.assign(p, { deviceId: '', phone: packDob(u.dob, u.jc, u.phone) }); delete p.sdev; save(); },
+    async saveDev(u, dev) { data.users[u.uid].profile.phone = packDev(dev, packDob(u.dob, u.jc, u.phone)); save(); },
+    async acceptDevice(u, dev) { Object.assign(data.users[u.uid].profile, { deviceId: dev.id, sdev: dev, phone: packDob(u.dob, u.jc, u.phone) }); save(); },
+    async lockAll(u, courses, vip, was) { const p = data.users[u.uid].profile; p.courses = (p.courses || []).filter((x) => !courses.includes(x)); p.vipTopics = (p.vipTopics || []).filter((x) => !vip.includes(x)); p.lockWas = was; save(); },
+    async unlockAll(u) { const p = data.users[u.uid].profile; p.courses = [...new Set([...(p.courses || []), ...p.lockWas.courses])]; p.vipTopics = [...new Set([...(p.vipTopics || []), ...p.lockWas.vip])]; delete p.lockWas; save(); },
+    async allowTwins(uids) { for (const u of uids) { const p = data.users[u].profile; p.twinOk = [...new Set([...(p.twinOk || []), ...uids.filter((x) => x !== u)])]; } save(); },
     async notify(uid, text, topicId) { const a = JSON.parse(localStorage.getItem('alo_nt') || '[]'); a.push({ id: 'n' + rid(), uid, text, topicId, read: false, createdAt: Date.now() }); localStorage.setItem('alo_nt', JSON.stringify(a)); },
     async myNotifications(uid) { return JSON.parse(localStorage.getItem('alo_nt') || '[]').filter((n) => n.uid === uid).sort((a, b) => b.createdAt - a.createdAt); },
     async markRead(id) { const a = JSON.parse(localStorage.getItem('alo_nt') || '[]'); a.forEach((n) => { if (n.id === id) n.read = true; }); localStorage.setItem('alo_nt', JSON.stringify(a)); },

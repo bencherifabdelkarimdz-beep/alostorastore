@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { packDev, unpackDev, devName, sameDevice } from '../platform/device.js';
+import { packDev, unpackDev, devName, sameDevice, devCode, trusted, devReqs } from '../platform/device.js';
 import { packDob, unpackDob } from '../platform/marks.js';
 
 const id = '3f2b8c1a-1111-4222-8333-444455556666';
@@ -27,4 +27,9 @@ test('حسابان من جهاز واحد: من التسجيل أو من الج�
   const a = { uid: 'a', dev: { id } }, b = { uid: 'b', deviceId: id }, c = { uid: 'c', deviceId: 'nolocalstorage' }, d = { uid: 'd', deviceId: 'nolocalstorage' }, e = { uid: 'e' };
   const U = [a, b, c, d, e];
   assert.deepEqual(sameDevice(U, a), [b]); assert.deepEqual(sameDevice(U, b), [a]); assert.deepEqual(sameDevice(U, c), []); assert.deepEqual(sameDevice(U, e), []);
+});
+test('رقم الجهاز، والجهاز المعتمد، وطلبات الأجهزة', () => {
+  assert.equal(devCode(id), '3F2B-8C1A'); assert.equal(devCode(''), '');
+  assert.equal(trusted({ deviceId: 'a', dev: { id: 'b' } }), 'a'); assert.equal(trusted({ dev: { id: 'b' } }), 'b'); assert.equal(trusted({}), '');
+  assert.equal(devReqs([{ type: 'dev:' + id, status: 'new' }, { type: 'dev:' + id, status: 'no' }, { type: 'vip', status: 'new' }]).length, 1);
 });
