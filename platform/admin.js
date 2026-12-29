@@ -1,6 +1,7 @@
 import { sameDevice, devCode, devReqs, isDevReq, DEV } from './device.js';
 import { twinGroups } from './twins.js';
-import { backend, COURSES, STREAMS, fitsStream, LEVELS, KINDS, TERMS, STATUS, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, REQ_LABEL, HW, ASK, isAskReq, UNIT_NAMES, announce } from './core.js?v=publish16';
+import { backend, COURSES, STREAMS, fitsStream, LEVELS, KINDS, TERMS, STATUS, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, REQ_LABEL, HW, ASK, isAskReq, UNIT_NAMES, announce } from './core.js?v=publish17';
+import { missingNumbers, titleHtml, numText } from './names.js';
 import { TEMPLATES, PHRASES, holes } from './templates.js';
 import { pushPane, resumePush } from './push-send.js';
 import { isClsReq, isClsCourse, joinReqs } from './marks.js';
@@ -39,7 +40,12 @@ async function loadTopics() {
   A.topics = await backend.listAllTopics();
   // ترحيل تلقائي: مواضيع الدورات القديمة بلا حقل course تُنسب إلى دورة الدوال
   for (const t of A.topics) if (t.access === 'course' && !t.course) { try { await backend.saveTopic({ ...t, course: 'functions' }); t.course = 'functions'; } catch (e) { /* يبقى كما هو */ } }
+  const L = missingNumbers(A.topics); // رقم ثابت لكل موضوع جديد
+  if (L.length) { try { await backend.setNumbers(L); const m = new Map(L.map((x) => [x.id, x.no])); A.topics.forEach((t) => { if (m.has(t.id)) t.no = m.get(t.id); }); } catch (e) { /* يعاد عند الفتح القادم */ } }
 }
+const tname = (t) => titleHtml(t, A.topics, esc);
+// ما يعرّف الموضوع بعد اسمه: نوعه وشعبته ومكانه وتاريخ نشره
+const about = (t) => [KINDS[t.kind], STREAMS[t.stream], spot(t), t.createdAt ? fmtDate(t.createdAt) : ''].filter(Boolean).join(' · ');
 
 async function render() {
   if (!A.ready) return;
@@ -158,25 +164,25 @@ const askFor = (u) => forUser(u).filter((t) => t.access === 'vip' && t.ask);
 const hasTopic = (u, id) => (u.vipTopics || []).includes(id);
 async function activate(u, t) {
   await backend.setVipTopics(u.uid, [t.id]);
-  await backend.notify(u.uid, 'فعّل لك الأستاذ موضوعًا 🎉 ' + t.title, t.id).catch(() => {});
+  await backend.notify(u.uid, 'فتح لك الأستاذ 🎉 ' + t.title, t.id).catch(() => {});
 }
 /* ---------- ما يُفتح لكل تلميذ: لا شيء يُفتح وحده، بل ما يختاره الأستاذ ---------- */
 // نافذة اختيار واحدة: rows = [{ id, name, sub, on, group }]. ok(on) تصله المعرّفات المختارة، ونص الزر يتبع الاختيار
-function pickBox({ title, help, rows, none, label, ok, warn, search }) {
+function pickBox({ title, help, rows, none, label, ok, warn, search, all }) {
   const d = document.createElement('dialog');
   d.className = 'pickbox';
   const groups = [...new Set(rows.map((r) => r.group || ''))];
   d.innerHTML = `<form method="dialog"><h3>${esc(title)}</h3><p class="${warn ? 'note' : 'help'}">${esc(help)}</p>
    ${search && rows.length > 8 ? '<input type="search" data-find aria-label="ابحث بالاسم" placeholder="ابحث بالاسم">' : ''}
-   ${rows.length > 1 && !search ? '<div class="pickall"><button type="button" class="btn sm" data-all="1">حدّد الكل</button><button type="button" class="btn sm" data-all="">ألغِ التحديد</button></div>' : ''}
-   <div class="picklist">${rows.length ? groups.map((g) => `${g ? `<h4>${esc(g)}</h4>` : ''}${rows.filter((r) => (r.group || '') === g).map((r) => `<label class="chk"><input type="checkbox" value="${esc(r.id)}" ${r.on ? 'checked' : ''}><span>${esc(r.name)}${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</span></label>`).join('')}`).join('') : `<div class="empty">${esc(none)}</div>`}</div>
+   ${rows.length > 1 && (!search || all) ? '<div class="pickall"><button type="button" class="btn sm" data-all="1">حدّد الكل</button><button type="button" class="btn sm" data-all="">ألغِ التحديد</button></div>' : ''}
+   <div class="picklist">${rows.length ? groups.map((g) => `${g ? `<h4>${esc(g)}</h4>` : ''}${rows.filter((r) => (r.group || '') === g).map((r) => `<label class="chk"><input type="checkbox" value="${esc(r.id)}" ${r.on ? 'checked' : ''}><span>${r.html || esc(r.name)}${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</span></label>`).join('')}`).join('') : `<div class="empty">${esc(none)}</div>`}</div>
    <div class="err" role="alert" hidden></div><div class="pickgo"><button type="button" class="btn ${warn ? 'red' : 'pri'}" data-go></button><button class="btn" value="x">إلغاء</button></div></form>`;
   document.body.append(d);
   const boxes = [...d.querySelectorAll('.picklist input')], go = d.querySelector('[data-go]');
   const chosen = () => boxes.filter((b) => b.checked).map((b) => b.value);
   const paint = () => { const t = label(chosen()); go.textContent = t; };
   d.addEventListener('change', paint);
-  d.querySelectorAll('[data-all]').forEach((b) => b.addEventListener('click', () => { boxes.forEach((x) => { x.checked = !!b.dataset.all; }); paint(); }));
+  d.querySelectorAll('[data-all]').forEach((b) => b.addEventListener('click', () => { boxes.forEach((x) => { if (!x.closest('label').hidden) x.checked = !!b.dataset.all; }); paint(); }));
   const find = d.querySelector('[data-find]');
   if (find) find.addEventListener('input', () => { const q = find.value.trim().toLowerCase(); boxes.forEach((b) => { const l = b.closest('label'); l.hidden = !!q && !l.textContent.toLowerCase().includes(q); }); });
   d.addEventListener('close', () => d.remove());
@@ -191,7 +197,7 @@ const newest = (a, b) => (b.createdAt || 0) - (a.createdAt || 0);
 const vipOf = (u) => forUser(u).filter((t) => t.access === 'vip').sort(newest);
 // صفوف مواضيع التلميذ: الحصريات الأحدث أولا، ثم الدورات التي فيها مواضيع لشعبته أو هي مفتوحة له
 const accessRows = (u) => [
-  ...vipOf(u).map((t) => ({ id: t.id, name: t.title, sub: KINDS[t.kind] || '', on: hasTopic(u, t.id), group: 'المواضيع الحصرية، الأحدث أولًا' })),
+  ...vipOf(u).map((t) => ({ id: t.id, name: t.title, html: tname(t), sub: about(t), on: hasTopic(u, t.id), group: 'المواضيع الحصرية، الأحدث أولًا' })),
   ...Object.entries(COURSES).filter(([k]) => inCourse(u, k) || (u.courses || []).includes(k)).map(([k, v]) => ({ id: 'course:' + k, name: v, sub: inCourse(u, k) + ' من المواضيع', on: (u.courses || []).includes(k), group: 'الدورات' }))
 ];
 // يطبّق الاختيار: يفتح ما أُضيف ويقفل ما أُزيل، ولا يمس الواجبات الخاصة ولا ما لا يظهر في القائمة. يعيد عناوين ما فُتح
@@ -214,7 +220,7 @@ const tellOpened = (u, head, add) => {
 function acceptBox(u) {
   const rows = accessRows(u);
   pickBox({
-    title: 'قبول ' + u.name, rows, none: 'لا مواضيع حصرية منشورة لشعبته بعد.',
+    title: 'قبول ' + u.name, rows, search: true, all: true, none: 'لا مواضيع حصرية منشورة لشعبته بعد.',
     help: 'اختر ما تفتحه له الآن. ما لا تختاره يبقى مقفلًا، وتفتحه له متى شئت من زر «مواضيعه».',
     label: (on) => (on.length ? 'اقبله وافتح له ' + on.length : 'اقبله دون فتح أي موضوع'),
     async ok(on) {
@@ -231,7 +237,7 @@ function acceptBox(u) {
 function accessBox(u, req) {
   const rows = accessRows(u), diff = (on) => [rows.filter((r) => !r.on && on.includes(r.id)).length, rows.filter((r) => r.on && !on.includes(r.id)).length];
   pickBox({
-    title: 'مواضيع ' + u.name, rows, none: 'لا مواضيع حصرية منشورة لشعبته بعد.',
+    title: 'مواضيع ' + u.name, rows, search: true, all: true, none: 'لا مواضيع حصرية منشورة لشعبته بعد.',
     help: 'المحدَّد مفتوح له، وغير المحدَّد مقفل. يصله إشعار بما تفتحه، ولا يصله إشعار بما تقفله.',
     label: (on) => { const [a, b] = diff(on); return a || b ? 'احفظ: ' + [a ? 'فتح ' + a : '', b ? 'قفل ' + b : ''].filter(Boolean).join('، ') : 'لا تغيير'; },
     async ok(on) {
@@ -250,7 +256,7 @@ function topicBox(t) {
   const us = A.users.filter((u) => u.status === 'approved' && mine(u));
   const diff = (on) => [us.filter((u) => !hasTopic(u, mine(u).id) && on.includes(u.uid)), us.filter((u) => hasTopic(u, mine(u).id) && !on.includes(u.uid))];
   pickBox({
-    title: 'لمن تفتح: ' + t.title, none: 'لا تلميذ مقبولًا في هذه الشعبة بعد.',
+    title: 'لمن تفتح: ' + (t.no ? numText(t) + '، ' : '') + t.title, none: 'لا تلميذ مقبولًا في هذه الشعبة بعد.',
     rows: us.map((u) => ({ id: u.uid, name: u.name, sub: STREAMS[u.stream] || '', on: hasTopic(u, mine(u).id) })),
     help: 'المحدَّد مفتوح له، وغير المحدَّد مقفل عليه. يصل إشعار إلى من تفتحه لهم.',
     label: (on) => { const [a, b] = diff(on); return a.length || b.length ? 'احفظ: ' + [a.length ? 'فتح لـ ' + a.length : '', b.length ? 'قفل على ' + b.length : ''].filter(Boolean).join('، ') : 'لا تغيير'; },
@@ -323,7 +329,7 @@ function paneReq(pane) {
      ${u.status !== 'blocked' ? `<button class="btn sm red" data-act="st" data-u="${u.uid}" data-s="blocked">رفض</button>` : ''}
      ${u.status !== 'pending' ? `<button class="btn sm" data-act="st" data-u="${u.uid}" data-s="pending">إعادة للمراجعة</button>` : ''}
      ${u.status === 'approved' ? `<div class="crsrow">${Object.entries(COURSES).map(([k, v]) => { const on = (u.courses || []).includes(k); return `<button class="cchip ${on ? 'on' : ''}" data-act="crs" data-u="${u.uid}" data-c="${k}" data-on="${on ? 0 : 1}" title="${on ? 'اضغط لسحب' : 'اضغط لفتح'} ${esc(v)}">${on ? '✓' : '🔒'} ${esc(v.replace('دورة ', '').replace(' الحصرية', ''))} (${inCourse(u, k)})</button>`; }).join('')}${Object.keys(COURSES).every((k) => (u.courses || []).includes(k)) ? '' : `<button class="btn sm grn" data-act="all" data-u="${u.uid}">🔑 فتح كل الدورات</button>`}</div>` : ''}
-     ${u.status === 'approved' && askFor(u).length ? `<div class="crsrow">${askFor(u).map((t) => `<button class="cchip ${hasTopic(u, t.id) ? 'on' : ''}" data-act="askon" data-u="${u.uid}" data-i="${t.id}" title="${esc(t.title)}" ${hasTopic(u, t.id) ? 'disabled' : ''}>${hasTopic(u, t.id) ? '✓ مفعّل: ' : '🔑 فعّل له: '}${esc(t.title.length > 44 ? t.title.slice(0, 44) + '…' : t.title)}</button>`).join('')}</div>` : ''}
+     ${u.status === 'approved' && askFor(u).length ? `<div class="crsrow">${askFor(u).map((t) => `<button class="cchip ${hasTopic(u, t.id) ? 'on' : ''}" data-act="askon" data-u="${u.uid}" data-i="${t.id}" title="${esc(t.title)}" ${hasTopic(u, t.id) ? 'disabled' : ''}>${hasTopic(u, t.id) ? '✓ مفعّل: ' : '🔑 فعّل له: '}${tname(t)}</button>`).join('')}</div>` : ''}
      ${u.deviceId ? `<button class="btn sm" data-act="dev" data-u="${u.uid}">📱 مرتبط بجهاز — تفريغ الجهاز</button>` : (u.status === 'approved' ? '<small>📱 لم يدخل بعد</small>' : '')}
      ${u.status === 'approved' && allOpen(u).flat().length ? `<button class="btn sm red" data-act="lockall" data-u="${u.uid}">🔒 اقفل كل الدورات</button>` : ''}${u.status === 'approved' && u.lockWas ? `<button class="btn sm" data-act="unlockall" data-u="${u.uid}">🔓 أعد ما كان مفتوحا</button>` : ''}
      ${u.status === 'approved' ? `<button class="btn sm grn" data-act="mine" data-u="${u.uid}">🔑 مواضيعه</button>` : ''}
@@ -370,7 +376,7 @@ function paneReq(pane) {
   }));
   pane.querySelectorAll('[data-act=askon]').forEach((b) => b.addEventListener('click', async () => {
     const u = A.users.find((x) => x.uid === b.dataset.u), t = A.topics.find((x) => x.id === b.dataset.i); b.disabled = true;
-    try { await activate(u, t); await closeAsks(u, t); await loadUsers(); toast('فُعّل الموضوع لـ ' + u.name + '، ووصله إشعار', 'ok'); viewMain(); } catch (e) { toast(arErr(e), 'err'); b.disabled = false; }
+    try { await activate(u, t); await closeAsks(u, t); await loadUsers(); toast('فُتح لـ ' + u.name + ': ' + (t.no ? numText(t) + '، ' : '') + t.title, 'ok'); viewMain(); } catch (e) { toast(arErr(e), 'err'); b.disabled = false; }
   }));
   pane.querySelectorAll('[data-act=dev]').forEach((b) => b.addEventListener('click', async () => {
     if (!confirm('تفريغ الجهاز؟ سيُربط حساب التلميذ بأول جهاز يدخل منه بعد ذلك.')) return;
@@ -419,7 +425,7 @@ function paneCur(pane) {
     return `<div class="crow ${a.length ? '' : 'none'}"><button class="chead" aria-expanded="${open}" data-open="${T + k}"><b>${esc(unitLabel(cu, { term: T, unit: k }))}</b><small>${[u ? weeksText(u) : '', sc === 'mt' || sc === 'maths' ? SCOPE_NAMES[sc] : ''].filter(Boolean).join('، ')}</small></button>
       <span class="cnum"><span>دروس <b>${num(a, 'lesson')}</b></span><span>تمارين <b>${num(a, 'ex') + num(a, 'exam')}</b></span><span>بكالوريا <b>${num(a, 'bac')}</b></span></span>
       ${u ? `<span class="cadd"><button class="btn sm" data-add="lesson" data-t="${T}" data-k="${k}">+ درس</button><button class="btn sm" data-add="serie" data-t="${T}" data-k="${k}">+ تمارين</button></span>` : ''}
-      ${open ? `<ul class="clist">${a.length ? a.map(({ t }) => `<li><button data-edit="${t.id}">${esc(t.title)}</button> <small>${KINDS[t.kind] || ''}، ${STREAMS[t.stream] || ''}${t.published ? '' : '، مسودة'}</small></li>`).join('') : '<li><small>لا مواضيع في هذه الوحدة بعد.</small></li>'}</ul>` : ''}</div>`; };
+      ${open ? `<ul class="clist">${a.length ? a.map(({ t }) => `<li><button data-edit="${t.id}">${tname(t)}</button> <small>${KINDS[t.kind] || ''}، ${STREAMS[t.stream] || ''}${t.published ? '' : '، مسودة'}</small></li>`).join('') : '<li><small>لا مواضيع في هذه الوحدة بعد.</small></li>'}</ul>` : ''}</div>`; };
   pane.innerHTML = `<div class="bar"><select id="cl" aria-label="المستوى" style="max-width:220px">${levels.map((k) => `<option value="${k}" ${A.cl === k ? 'selected' : ''}>${LEVELS[k]}</option>`).join('')}</select>
     <select id="cs" aria-label="الشعبة" style="max-width:260px">${streams.map((k) => `<option value="${k}" ${A.cs === k ? 'selected' : ''}>${STREAMS[k]}</option>`).join('')}</select></div>
     <p class="help" style="margin:0 0 16px">هكذا يرى تلميذ هذه الشعبة منهجه، حسب التوزيع السنوي 2026-2027. اضغط على الوحدة لترى مواضيعها، ولنقل موضوع إلى وحدة أخرى غيّر وحدته من تبويب «المواضيع».</p>
@@ -435,14 +441,17 @@ function paneCur(pane) {
 function paneTop(pane) {
   const rows = A.topics.filter((t) => !t.hwOf && (A.fl === 'all' || t.level === A.fl) && (A.fs === 'all' || t.stream === A.fs));
   pane.innerHTML = `<div class="bar"><button class="btn pri" style="width:auto;margin:0" data-act="new">+ موضوع جديد</button><button class="btn" data-act="imp">استيراد ملف JSON</button><button class="btn" data-act="syncv">مزامنة قفل الحصريات</button><button class="btn" data-act="tosci">تحويل المواضيع الحالية إلى كل الشعب العلمية</button><input type="file" id="impf" accept=".json" hidden>
+   <input type="search" id="tq" aria-label="ابحث بالاسم أو الرقم" placeholder="ابحث بالاسم أو الرقم" value="${esc(A.tq || '')}" style="max-width:240px">
    <select id="fl" style="max-width:180px"><option value="all">كل المستويات</option>${Object.entries(LEVELS).map(([k, v]) => `<option value="${k}" ${A.fl === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
    <select id="fs2" style="max-width:200px"><option value="all">كل الشعب</option>${Object.entries(STREAMS).filter(([k]) => k !== 'all').map(([k, v]) => `<option value="${k}" ${A.fs === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
-   <div class="list">${rows.length ? rows.map((t) => `<div class="item"><div class="grow"><b>${esc(t.title)}</b>
+   <div class="list">${rows.length ? rows.map((t) => `<div class="item" data-top><div class="grow"><b>${tname(t)}</b>
     <small><b class="gold">${LEVELS[t.level] || ''} · ${STREAMS[t.stream] || ''}${t.year ? ' · ' + esc(t.year) : ''}</b> · ${KINDS[t.kind] || ''}</small>
     <label class="uset">الوحدة <select data-unit="${t.id}">${unitOptions(t.level, t.stream, t.unit || '', 'تلقائي: ' + spot({ ...t, unit: '' }))}</select></label></div>
     <span class="st ${t.published ? 'approved' : 'pending'}">${t.published ? 'منشور' : 'مسودة'}</span>
     ${t.private ? '<span class="st pending">واجب خاص</span>' : ''}<button class="btn sm grn" data-act="hw" data-id="${t.id}">📬 أرسله كواجب</button>${t.published && t.access === 'vip' && !t.private && !t.hwOf ? `<button class="btn sm" data-act="who" data-id="${t.id}">🔑 لمن أفتحه</button>` : ''}
     <button class="btn sm" data-act="edit" data-id="${t.id}">تعديل</button></div>`).join('') : '<div class="empty">لا مواضيع بعد. اضغط «موضوع جديد».</div>'}</div>`;
+  const tq = pane.querySelector('#tq'), sift = () => { A.tq = tq.value; const q = tq.value.trim().toLowerCase(); pane.querySelectorAll('[data-top]').forEach((el, i) => { el.hidden = !!q && !(numText(rows[i]) + ' ' + rows[i].title).toLowerCase().includes(q); }); };
+  tq.addEventListener('input', sift); sift();
   pane.querySelector('#fl').addEventListener('change', (e) => { A.fl = e.target.value; viewMain(); });
   pane.querySelector('#fs2').addEventListener('change', (e) => { A.fs = e.target.value; viewMain(); });
   pane.querySelectorAll('[data-unit]').forEach((x) => x.addEventListener('change', async () => {
@@ -479,10 +488,19 @@ function paneTop(pane) {
   pane.querySelectorAll('[data-act=edit]').forEach((b) => b.addEventListener('click', () => { A.edit = { ...A.topics.find((t) => t.id === b.dataset.id) }; render(); }));
 }
 
+// الموضوع الذي يطلبه التلميذ. الاسم المعروض من المنصة نفسها لا من نص الطلب
+const askedTopic = (r) => isAskReq(r) && A.topics.find((t) => t.id === r.type.slice(ASK.length));
+function reqText(r) {
+  const t = askedTopic(r), who = `<small dir="ltr" style="display:block;text-align:right">${esc(r.phone || '')} · ${esc(r.email || '')}</small>`;
+  if (t) return `<small class="askw">${esc(r.name)} يطلب فتح:</small><b class="askt">${tname(t)}</b><small>${esc(about(t))}</small>${who}`;
+  const note = isAskReq(r) ? 'هذا الموضوع لم يعد موجودًا في المنصة.' : r.type === 'vip' ? 'طلب عام: لم يحدد التلميذ الموضوع.' : '';
+  return `<b>${esc(r.name)} · ${esc(REQ_LABEL(r.type))}</b><small>${esc(r.message)}</small>${note ? `<small class="askw">${note}</small>` : ''}${who}`;
+}
 // طلب فتح: يختار الأستاذ ما يفتحه من نافذة مواضيع التلميذ، والموضوع الذي بطلب يُفعَّل بضغطة
 function openPick(r) {
   if (!(A.users || []).some((x) => x.uid === r.uid)) return '';
-  return isAskReq(r) ? `<button class="btn sm grn" data-askreq="${r.id}">✓ فعّله له</button>` : `<button class="btn sm grn" data-openreq="${r.id}">🔑 اختر ما تفتحه له</button>`;
+  if (isAskReq(r)) return askedTopic(r) ? `<button class="btn grn" data-askreq="${r.id}">🔓 افتحه له</button><button class="btn sm" data-seet="${esc(r.type.slice(ASK.length))}">عرض الموضوع</button>` : '';
+  return `<button class="btn sm grn" data-openreq="${r.id}">🔑 اختر ما تفتحه له</button>${r.type === 'vip' ? `<button class="btn sm" data-which="${r.id}">اسأله أي موضوع يريد</button>` : ''}`;
 }
 const isOpenReq = (r) => r.type === 'vip' || r.type === 'course' || isAskReq(r);
 // طلبات هذا الموضوع من هذا التلميذ تُغلق بعد تفعيله
@@ -493,12 +511,12 @@ async function closeAsks(u, t) {
 
 function paneSvc(pane) {
   const rs = (A.reqs || []).filter((r) => r.status !== 'done' && !isClsReq(r) && !isDevReq(r));
-  pane.innerHTML = `<p class="help">الطلبات الجديدة التي تنتظر معالجتك. عند الضغط «تمّت المعالجة» يصل إشعار للتلميذ وينتقل الطلب إلى «الطلبات المقبولة». في طلبات الفتح تختار أنت ما تفتحه للتلميذ، ويصله إشعار.</p>
-   <div class="list">${rs.length ? rs.map((r) => `<div class="item"><div class="grow"><b>${esc(r.name)} · ${esc(REQ_LABEL(r.type))}</b><small>${esc(r.message)}</small><small dir="ltr" style="text-align:right">${esc(r.phone || '')} · ${esc(r.email || '')}</small></div>
+  pane.innerHTML = `<p class="help">الطلبات الجديدة التي تنتظر معالجتك. عند الضغط «تمّت المعالجة» يصل إشعار للتلميذ وينتقل الطلب إلى «الطلبات المقبولة». في طلب فتح موضوع اضغط «افتحه له»، فيُفتح ذلك الموضوع وحده ويصل إشعار إلى التلميذ.</p>
+   <div class="list">${rs.length ? rs.map((r) => `<div class="item"><div class="grow">${reqText(r)}</div>
     <span class="st pending">جديد</span>
     ${isOpenReq(r) ? openPick(r) : ''}<button class="btn sm ${isOpenReq(r) ? '' : 'grn'}" data-id="${r.id}" data-u="${esc(r.uid || '')}" data-t="${esc(r.type)}">${isOpenReq(r) ? 'رفض' : 'تمّت المعالجة'}</button></div>`).join('') : '<div class="empty">لا طلبات جديدة. 🎉</div>'}</div>`;
   wireOpen(pane);
-  pane.querySelectorAll('button[data-id]').forEach((b) => b.addEventListener('click', async () => { await backend.setRequestStatus(b.dataset.id, 'done'); if (b.dataset.u) { try { await backend.notify(b.dataset.u, isOpenReq({ type: b.dataset.t }) ? 'لم يُقبل طلبك: ' + REQ_LABEL(b.dataset.t) + '. تواصل مع الأستاذ.' : 'تمّت معالجة طلبك: ' + REQ_LABEL(b.dataset.t) + ' ✅ سيتواصل معك الأستاذ قريبًا.'); } catch (e) { /* قواعد الإشعارات غير منشورة بعد */ } } await loadReqs(); toast('تمّت المعالجة'); viewMain(); }));
+  pane.querySelectorAll('button[data-id]').forEach((b) => b.addEventListener('click', async () => { await backend.setRequestStatus(b.dataset.id, 'done'); if (b.dataset.u) { try { await backend.notify(b.dataset.u, isOpenReq({ type: b.dataset.t }) ? 'لم يُقبل طلبك: ' + ((askedTopic({ type: b.dataset.t }) || {}).title || REQ_LABEL(b.dataset.t)) + '. تواصل مع الأستاذ.' : 'تمّت معالجة طلبك: ' + REQ_LABEL(b.dataset.t) + ' ✅ سيتواصل معك الأستاذ قريبًا.'); } catch (e) { /* قواعد الإشعارات غير منشورة بعد */ } } await loadReqs(); toast('تمّت المعالجة'); viewMain(); }));
 }
 
 function wireOpen(pane) {
@@ -506,7 +524,12 @@ function wireOpen(pane) {
     const r = A.reqs.find((x) => x.id === b.dataset.askreq), u = A.users.find((x) => x.uid === r.uid), t = A.topics.find((x) => x.id === r.type.slice(ASK.length));
     if (!t) return toast('هذا الموضوع لم يعد موجودًا في المنصة', 'err');
     b.disabled = true;
-    try { await activate(u, t); await closeAsks(u, t); await loadUsers(); toast('فُعّل الموضوع لـ ' + u.name + '، ووصله إشعار', 'ok'); viewMain(); } catch (e) { toast(arErr(e), 'err'); b.disabled = false; }
+    try { await activate(u, t); await closeAsks(u, t); await loadUsers(); toast('فُتح لـ ' + u.name + ': ' + (t.no ? numText(t) + '، ' : '') + t.title, 'ok'); viewMain(); } catch (e) { toast(arErr(e), 'err'); b.disabled = false; }
+  }));
+  pane.querySelectorAll('[data-seet]').forEach((b) => b.addEventListener('click', () => { A.edit = { ...A.topics.find((t) => t.id === b.dataset.seet) }; render(); }));
+  pane.querySelectorAll('[data-which]').forEach((b) => b.addEventListener('click', async () => {
+    const r = A.reqs.find((x) => x.id === b.dataset.which); b.disabled = true;
+    try { await backend.notify(r.uid, 'أي موضوع تريد؟ من «الكتب والمواضيع» اختر «المقفلة»، وافتح الموضوع الذي تريده واضغط زر الطلب، فيصل اسمه إلى الأستاذ.'); await backend.setRequestStatus(r.id, 'done'); await loadReqs(); toast('وصل السؤال إلى ' + r.name + '، وأُغلق الطلب العام', 'ok'); viewMain(); } catch (e) { toast(arErr(e), 'err'); b.disabled = false; }
   }));
   pane.querySelectorAll('[data-openreq]').forEach((b) => b.addEventListener('click', () => { const r = A.reqs.find((x) => x.id === b.dataset.openreq); accessBox(A.users.find((x) => x.uid === r.uid), r); }));
 }

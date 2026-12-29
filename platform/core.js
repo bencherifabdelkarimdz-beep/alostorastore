@@ -191,7 +191,7 @@ async function firebaseBackend() {
   // فهرس خفيف (عنوان فقط) للمواضيع الحصرية ليرى التلميذ أنّها موجودة ومقفلة دون محتواها
   const mirror = async (id, t) => {
     const ref = S.doc(db, 'vipIndex', id);
-    if (t.access === 'vip' && !t.private) await S.setDoc(ref, { title: t.title || '', stream: t.stream, level: t.level, kind: t.kind || 'serie', year: t.year || '', term: t.term || '', unit: t.unit || '', section: t.section || '', order: t.order || 0, published: t.published === true, access: 'vip', ask: t.ask === true });
+    if (t.access === 'vip' && !t.private) await S.setDoc(ref, { title: t.title || '', stream: t.stream, level: t.level, kind: t.kind || 'serie', year: t.year || '', term: t.term || '', unit: t.unit || '', section: t.section || '', order: t.order || 0, published: t.published === true, access: 'vip', ask: t.ask === true, ...(t.no ? { no: t.no } : {}) });
     else { try { await S.deleteDoc(ref); } catch (e) { /* لا شيء */ } }
   };
   // قوائم لوحة المشرف (التلاميذ والطلبات): تُقرأ كاملة مرة واحدة، ثم لا يصل إلا ما تغيّر.
@@ -482,6 +482,14 @@ async function firebaseBackend() {
       await mirror(nid, data);
       return nid;
     },
+    // أرقام المواضيع: تُكتب وحدها، فلا يتغير تاريخ التعديل ولا المحتوى
+    async setNumbers(L) {
+      for (let i = 0; i < L.length; i += 200) {
+        const b = S.writeBatch(db);
+        for (const { id, no, vip } of L.slice(i, i + 200)) { b.update(S.doc(db, 'topics', id), { no }); if (vip) b.set(S.doc(db, 'vipIndex', id), { no }, { merge: true }); }
+        await b.commit();
+      }
+    },
     async deleteTopic(id) { await S.deleteDoc(S.doc(db, 'topics', id)); try { await S.deleteDoc(S.doc(db, 'vipIndex', id)); } catch (e) { /* لا شيء */ } },
     async createRequest(r) { return (await S.addDoc(S.collection(db, 'requests'), { ...r, status: 'new', createdAt: S.serverTimestamp() })).id; },
     async myRequests(uid) { const s = await S.getDocs(S.query(S.collection(db, 'requests'), S.where('uid', '==', uid))); return s.docs.map((d) => ({ id: d.id, ...d.data(), createdAt: ms(d.data().createdAt) })).sort((a, b) => b.createdAt - a.createdAt); },
@@ -680,6 +688,7 @@ function demoBackend() {
       const nid = 't_' + Math.random().toString(36).slice(2, 9);
       data.topics.push({ id: nid, ...rest, createdAt: Date.now(), updatedAt: Date.now() }); save(); return nid;
     },
+    async setNumbers(L) { for (const { id, no } of L) data.topics.find((t) => t.id === id).no = no; save(); },
     async deleteTopic(id) { data.topics = data.topics.filter((x) => x.id !== id); save(); },
     async createRequest(r) { const a = JSON.parse(localStorage.getItem('alo_req') || '[]'); a.push({ id: 'r' + rid(), ...r, status: 'new', createdAt: Date.now() }); localStorage.setItem('alo_req', JSON.stringify(a)); },
     async myRequests(uid) { return JSON.parse(localStorage.getItem('alo_req') || '[]').filter((x) => x.uid === uid); },
