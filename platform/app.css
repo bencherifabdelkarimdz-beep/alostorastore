@@ -479,3 +479,9 @@ body:has(.pushbar) #toasts{bottom:calc(110px + env(safe-area-inset-bottom))}
 .bkf{display:flex;justify-content:space-between;gap:10px;font-size:.75rem;color:#7a7566;border-top:1px solid #e3ddcc;padding:5px 14px}
 /* كتاب الوحدة أولا */
 .uref{margin:6px 0 20px}.uref h2{display:flex;align-items:center;gap:8px;font-size:1.15rem;margin:0 0 10px}.uref .grid{grid-template-columns:1fr}.uref .card{border:2px solid #dba13f!important}
+/* انتقال خفيف بين الصفحات، وشريط رفيع أثناء تحديث المواضيع في الخلفية */
+main:focus{outline:none}
+@media(prefers-reduced-motion:no-preference){.enter main{animation:enter .22s ease-out}@keyframes enter{from{opacity:0}}}
+body.fresh::before{content:"";position:fixed;top:0;inset-inline:0;height:3px;z-index:99;background:linear-gradient(90deg,transparent,#e3170a,transparent);background-size:40% 100%;background-repeat:no-repeat;animation:fresh 1.1s linear infinite}
+@keyframes fresh{from{background-position:-60% 0}to{background-position:160% 0}}
+@media(prefers-reduced-motion:reduce){body.fresh::before{animation:none;background-size:100% 100%;opacity:.6}}

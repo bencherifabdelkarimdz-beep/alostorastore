@@ -1,5 +1,5 @@
 import { sameDevice } from './device.js';
-import { backend, COURSES, STREAMS, fitsStream, LEVELS, KINDS, TERMS, STATUS, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, REQ_LABEL, HW, ASK, isAskReq, UNIT_NAMES, announce } from './core.js?v=publish13';
+import { backend, COURSES, STREAMS, fitsStream, LEVELS, KINDS, TERMS, STATUS, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, REQ_LABEL, HW, ASK, isAskReq, UNIT_NAMES, announce } from './core.js?v=publish14';
 import { TEMPLATES, PHRASES, holes } from './templates.js';
 import { pushPane, resumePush } from './push-send.js';
 import { isClsReq, isClsCourse, joinReqs } from './marks.js';
@@ -487,8 +487,18 @@ function paneOv(pane) {
   const c = (s) => A.users.filter((u) => u.status === s).length;
   const byStream = Object.keys(STREAMS).filter((k) => !['all', 'sci', 'mt'].includes(k)).map((k) => [k, A.users.filter((u) => u.stream === k && u.status === 'approved').length, A.topics.filter((t) => t.published && !t.hwOf && fitsStream(t.stream, k)).length]).filter((r) => r[1] || r[2]);
   pane.innerHTML = `<div class="stats"><div class="stat"><b>${A.users.length}</b><span>كل المسجَّلين</span></div><div class="stat"><b style="color:var(--gold)">${c('pending')}</b><span>قيد المراجعة</span></div><div class="stat"><b style="color:var(--green)">${c('approved')}</b><span>مقبولون</span></div><div class="stat"><b>${A.topics.filter((t) => t.published && !t.hwOf).length}</b><span>موضوعًا منشورًا</span></div></div>
-  <div class="list">${byStream.map(([k, u, t]) => `<div class="item"><div class="grow"><b>${STREAMS[k]}</b></div><span class="chip">${u} تلميذ مقبول</span><span class="chip">${t} موضوع متاح</span></div>`).join('') || '<div class="empty">لا بيانات بعد.</div>'}</div><div id="pushp"></div>`;
+  <div class="list">${byStream.map(([k, u, t]) => `<div class="item"><div class="grow"><b>${STREAMS[k]}</b></div><span class="chip">${u} تلميذ مقبول</span><span class="chip">${t} موضوع متاح</span></div>`).join('') || '<div class="empty">لا بيانات بعد.</div>'}</div><div id="pushp"></div><div id="errp"></div>`;
   pushPane(pane.querySelector('#pushp'), A.user.uid);
+  errPane(pane.querySelector('#errp'));
+}
+// الأعطال التي وقعت عند التلاميذ (errors.js)، والعطل نفسه عند عدة تلاميذ سطر واحد
+async function errPane(box) {
+  let L;
+  try { L = await backend.listErrors(); } catch (e) { box.innerHTML = `<h3>أعطال المنصة عند التلاميذ</h3><p class="help">${e && e.code === 'permission-denied' ? 'يعمل هذا السجل بعد نشر قواعد Firestore الجديدة.' : esc(arErr(e))}</p>`; return; }
+  const G = new Map(); L.forEach((x) => { const g = G.get(x.msg) || { ...x, who: new Set() }; g.who.add(x.uid); G.set(x.msg, g); });
+  box.innerHTML = `<h3>أعطال المنصة عند التلاميذ</h3>${G.size ? `<div class="list">${[...G.values()].map((g) => `<div class="item"><div class="grow"><b dir="ltr" style="overflow-wrap:anywhere;font-weight:600">${esc(g.msg)}</b><small>${fmtDate(g.at)}، ${esc(g.dev)}، صفحة <bdi>${esc(g.page)}</bdi>، <bdi>${esc(g.v)}</bdi></small></div><span class="chip">تلاميذ: ${g.who.size}</span></div>`).join('')}</div><button class="btn sm" id="errc">امسح السجل</button>` : '<div class="empty">لا أعطال مسجلة.</div>'}`;
+  const b = box.querySelector('#errc');
+  if (b) b.addEventListener('click', async () => { b.disabled = true; try { await backend.clearErrors(L.map((x) => x.id)); } catch (e) { toast(arErr(e), 'err'); } errPane(box); });
 }
 
 /* ---------- الواجبات المنزلية ---------- */

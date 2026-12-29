@@ -112,6 +112,31 @@ service cloud.firestore {
       allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
     }
 
+    // تقدم التلميذ: المنجز والمفضلة والنقاط. لا يقرؤه ولا يكتبه إلا صاحبه
+    match /progress/{uid} {
+      allow read, delete: if signedIn() && request.auth.uid == uid;
+      allow create, update: if isApproved() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['d', 'f', 'u', 'xp', 'last', 'streak', 'at'])
+        && request.resource.data.d is map && request.resource.data.d.size() <= 1500
+        && request.resource.data.f is map && request.resource.data.f.size() <= 1500
+        && request.resource.data.u is map && request.resource.data.u.size() <= 1500
+        && request.resource.data.xp is number && request.resource.data.last is number && request.resource.data.streak is number
+        && request.resource.data.at == request.time;
+    }
+
+    // أعطال المنصة عند التلاميذ: يرسلها التلميذ مرة لكل عطل ولا يعدّلها، ويقرؤها المشرف
+    match /errors/{id} {
+      allow create: if isApproved() && request.resource.data.uid == request.auth.uid
+        && id.matches(request.auth.uid + '_[a-z0-9]{1,10}')
+        && request.resource.data.keys().hasOnly(['uid', 'msg', 'v', 'page', 'dev', 'at'])
+        && request.resource.data.msg is string && request.resource.data.msg.size() <= 600
+        && request.resource.data.v is string && request.resource.data.v.size() <= 40
+        && request.resource.data.page is string && request.resource.data.page.size() <= 30
+        && request.resource.data.dev is string && request.resource.data.dev.size() <= 60
+        && request.resource.data.at == request.time;
+      allow read, delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+    }
+
     // طلبات الخدمات (حصة زوم، مؤلفات، خطة عمل)
     match /requests/{id} {
       allow create: if isApproved() && request.resource.data.uid == request.auth.uid

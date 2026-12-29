@@ -92,6 +92,33 @@ const sw = read('platform/sw.js');
 if (/const V\s*=\s*['"][\w-]+['"]/.test(sw)) ok('نسخة الـ Service Worker محدّدة: ' + (sw.match(/const V\s*=\s*['"]([\w-]+)['"]/) || [])[1]);
 else bad('رقم نسخة الـ Service Worker مفقود في platform/sw.js');
 
+// كل ملف تحتاجه صفحة التلميذ موجود في قائمة الحفظ SHELL، وإلا فتحت المنصة ناقصة دون إنترنت
+const shell = new Set([...(sw.match(/const SHELL=\[([^\]]*)\]/) || ['', ''])[1].matchAll(/'([^']+)'/g)].map((m) => m[1]));
+const need = new Set([...idx.matchAll(/<(?:script|link|img)[^>]*(?:src|href)="([\w.-]+\.(?:js|css|png|webp))"/g)].map((m) => m[1]));
+const visit = (f) => {
+  need.add(f);
+  for (const m of read('platform/' + f).matchAll(/(?:^|\n)\s*(?:import|export)[^'"\n]*from\s*'\.\/([\w.-]+\.js)'/g)) if (!need.has(m[1]) || !seen.has(m[1])) (seen.add(m[1]), visit(m[1]));
+};
+const seen = new Set(['app.js']);
+visit('app.js');
+const lost = [...need].filter((f) => !shell.has(f));
+const ghost = [...shell].filter((f) => f !== './' && !files.includes('platform/' + f));
+if (lost.length) bad('ملفات تحتاجها صفحة التلميذ وليست في SHELL داخل sw.js: ' + lost.join('، '));
+if (ghost.length) bad('ملفات في SHELL غير موجودة: ' + ghost.join('، '));
+if (!lost.length && !ghost.length) ok(`${need.size} ملفا تحتاجها صفحة التلميذ، وكلها محفوظة للعمل دون إنترنت`);
+
+// تغيّر ملف من ملفات التلميذ دون رفع رقم النسخة = التحديث لا يصل كاملا. يُقارن بما هو منشور (origin/main)
+try {
+  const git = (...a) => execFileSync('git', a, { cwd: ROOT, stdio: 'pipe' }).toString();
+  const base = git('show', 'origin/main:platform/sw.js').match(/const V\s*=\s*['"]([\w-]+)['"]/)[1];
+  const cur = sw.match(/const V\s*=\s*['"]([\w-]+)['"]/)[1];
+  const diff = git('diff', '--name-only', 'origin/main', '--', 'platform').split('\n').map((f) => f.replace('platform/', '')).filter((f) => shell.has(f));
+  if (diff.length && base === cur) bad(`تغيّرت ملفات منشورة (${diff.join('، ')}) ولم يُرفع رقم النسخة V في platform/sw.js`);
+  else ok(diff.length ? `رقم النسخة رُفع: ${base} ← ${cur}` : 'لا تغيير في ملفات صفحة التلميذ');
+} catch {
+  ok('لا توجد نسخة منشورة للمقارنة (origin/main)، تُرك فحص رقم النسخة');
+}
+
 // 6) صفحات HTML الجذرية سليمة الهيكل (عربية، RTL، لها عنوان)
 console.log('\n• هيكل صفحات HTML');
 let hbad = 0;
