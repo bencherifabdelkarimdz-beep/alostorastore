@@ -35,6 +35,19 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: iphone, path: tests/out }
+  # محرك Safari نفسه على لينكس: يبقى دليلا حين لا يتوفر في GitHub جهاز ماك للمحاكي.
+  webkit:
+    name: محرك Safari (WebKit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --no-save --ignore-scripts playwright@1.63.0
+      - run: npx playwright install --with-deps webkit
+      - run: node tests/devices.js webkit
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: webkit, path: tests/out }
   android:
     name: أندرويد (Chrome في محاكي أندرويد)
     runs-on: ubuntu-latest
