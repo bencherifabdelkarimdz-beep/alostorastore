@@ -122,8 +122,8 @@ const DICT = {
     'lic.enterCode': 'أدخل كود التفعيل', 'lic.activate': 'تفعيل',
     'lic.order': '📲 اطلب كود التفعيل (واتساب)',
     'lic.orderNote': 'تواصل مع المطوّر مباشرة عبر واتساب الرسمي لتأكيد شروط التفعيل. يمكنك إرسال رمز جهازك من زر الطلب.',
-    'lic.price1': '🚀 عرض الإطلاق: 2,900 دج أول سنة', 'lic.price2': '⭐ اشتراك سنوي: 3,000 دج',
-    'lic.price3': '💎 مدى الحياة: 9,900 دج',
+    'lic.price1': 'عرض الإطلاق: 25,000 دج لأول 10 عملاء', 'lic.price2': 'السعر بعد العرض: 30,000 دج',
+    'lic.price3': 'مدة الترخيص حسب شروط التفعيل',
     'lic.badCode': 'كود غير صحيح', 'lic.deviceMismatch': 'هذا الكود لجهاز آخر', 'lic.codeExpired': 'انتهت صلاحية هذا الكود',
     'lic.activated': 'تم التفعيل ✅ شكرًا لثقتك', 'lic.activatedLife': 'مفعّل مدى الحياة ✅',
     'lic.activeUntil': '✅ مفعّل حتى {d}', 'lic.activeLife': '✅ مفعّل مدى الحياة',
@@ -233,8 +233,8 @@ const DICT = {
     'lic.enterCode': 'Saisissez le code d’activation', 'lic.activate': 'Activer',
     'lic.order': '📲 Demander le code (WhatsApp)',
     'lic.orderNote': 'Contactez le développeur via le WhatsApp officiel pour confirmer les conditions d’activation. Le bouton de commande préremplit le code de votre appareil.',
-    'lic.price1': '🚀 Offre de lancement : 2 900 DA la 1ʳᵉ année', 'lic.price2': '⭐ Abonnement annuel : 3 000 DA',
-    'lic.price3': '💎 À vie : 9 900 DA',
+    'lic.price1': 'Offre : 25 000 DA pour les 10 premiers clients payants', 'lic.price2': 'Prix après l’offre : 30 000 DA',
+    'lic.price3': 'Durée selon les conditions d’activation',
     'lic.badCode': 'Code invalide', 'lic.deviceMismatch': 'Ce code est pour un autre appareil', 'lic.codeExpired': 'Ce code a expiré',
     'lic.activated': 'Activé ✅ Merci de votre confiance', 'lic.activatedLife': 'Activé à vie ✅',
     'lic.activeUntil': '✅ Activé jusqu’au {d}', 'lic.activeLife': '✅ Activé à vie',
@@ -344,8 +344,8 @@ const DICT = {
     'lic.enterCode': 'Enter activation code', 'lic.activate': 'Activate',
     'lic.order': '📲 Request the code (WhatsApp)',
     'lic.orderNote': 'Contact the developer via official WhatsApp to confirm activation terms. The request button pre-fills your device code.',
-    'lic.price1': '🚀 Launch offer: 2,900 DA first year', 'lic.price2': '⭐ Yearly: 3,000 DA',
-    'lic.price3': '💎 Lifetime: 9,900 DA',
+    'lic.price1': 'Launch offer: 25,000 DA for the first 10 paying customers', 'lic.price2': 'Price after the offer: 30,000 DA',
+    'lic.price3': 'License term confirmed at activation',
     'lic.badCode': 'Invalid code', 'lic.deviceMismatch': 'This code is for another device', 'lic.codeExpired': 'This code has expired',
     'lic.activated': 'Activated ✅ Thank you', 'lic.activatedLife': 'Lifetime activated ✅',
     'lic.activeUntil': '✅ Active until {d}', 'lic.activeLife': '✅ Lifetime active',
@@ -383,3 +383,4 @@ export function opLabel(key, storedName) {
 export function money(n) {
   return Number(n || 0).toLocaleString('en-US') + ' ' + currency();
 }
+

@@ -1,0 +1,37 @@
+name: Build ALOSTORA Native Pilot
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'flexy/native-pilot/**'
+      - '.github/workflows/native-pilot.yml'
+permissions:
+  contents: read
+jobs:
+  windows-build:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile native Windows application and self-test
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $src = Join-Path $PWD 'flexy/native-pilot'
+          $out = Join-Path $PWD 'native-output'
+          New-Item -ItemType Directory -Path $out -Force | Out-Null
+          $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          if (!(Test-Path $csc)) { $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe' }
+          if (!(Test-Path $csc)) { throw '.NET Framework csc.exe not found' }
+          $exe = Join-Path $out 'AlostoraGSMFlexyPro-NativePilot.exe'
+          & $csc /nologo /utf8output /codepage:65001 /optimize+ /target:winexe /platform:anycpu "/out:$exe" /reference:System.dll /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Xml.dll /reference:System.Management.dll "$src/Core.cs" "$src/Program.cs"
+          if ($LASTEXITCODE -ne 0) { throw 'C# compilation failed' }
+          $test = Start-Process -FilePath $exe -ArgumentList '--self-test' -Wait -PassThru
+          if ($test.ExitCode -ne 0) { throw 'Self-test failed' }
+          Copy-Item "$src/README_AR.txt" $out
+          Get-FileHash -Algorithm SHA256 $exe | Format-List | Out-File "$out/SHA256.txt"
+      - name: Upload compiled native pilot (not hardware-tested)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Alostora-GSM-Flexy-Pro-NativePilot
+          path: native-output/
