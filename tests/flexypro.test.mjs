@@ -46,8 +46,8 @@ test('isValidPhone يقبل الأرقام الجزائرية فقط', () => {
 });
 
 test('buildUssd و telUri', () => {
-  assert.equal(buildUssd('djezzy', '0712345678', 200), '*770*0712345678*200*00000#');
-  assert.equal(buildUssd('mobilis', '0612345678', 100), '*630*0612345678*04*100*11111#');
+  assert.throws(() => buildUssd('djezzy', '0712345678', 200), /PIN_REQUIRED/);
+  assert.throws(() => buildUssd('mobilis', '0612345678', 100), /PIN_REQUIRED/);
   assert.equal(telUri('*770*07*200*0#'), 'tel:*770*07*200*0%23');
 });
 
