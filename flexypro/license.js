@@ -5,7 +5,8 @@
 const PUBKEY_JWK = { "kty": "EC", "crv": "P-384", "x": "aLxS3LaPtFfD8heFLIrSHHHtbiDOIUM3McOBLAj7ObMNCbSnTZ8kNpeeg9ZppRDY", "y": "fSkVVZoVeI_TcCsSaC6rE-oTnH-2nFVgZYxOnSZnHqyZWsAndUmIJ5uuv-tZIuhb" };
 
 // رقم واتساب الطلب (بصيغة دولية بلا +، مثل 213xxxxxxxxx). اتركه فارغًا لإخفاء زرّ الطلب.
-export const ORDER_WA = '';
+export const ORDER_WA = '213655248301';
+export const SUPPORT_PHONE = '0655 24 83 01';
 
 const LKEY = 'flexypro.lic';
 const TRIAL_MS = 2 * 24 * 60 * 60 * 1000; // يومان

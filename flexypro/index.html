@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl" data-theme="light">
+<html lang="ar" dir="rtl" data-theme="neon">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>الأسطورة GSM Flexy Pro</title>
 <meta name="description" content="برنامج إدارة محل الفليكسي: شحن، زبائن، ديون، تقارير أرباح — يعمل على الهاتف والكمبيوتر دون إنترنت.">
-<meta name="theme-color" content="#1f6f4a">
+<meta name="theme-color" content="#071824">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -17,19 +17,20 @@
     var lg = s.lang || 'ar';
     var el = document.documentElement;
     el.lang = lg; el.dir = (lg === 'ar' ? 'rtl' : 'ltr');
-    el.dataset.theme = s.theme || 'light';
+    el.dataset.theme = s.theme || 'neon';
   } catch (e) { /* */ }
 </script>
 </head>
 <body>
 <header>
-  <span class="logo">F</span>
-  <div class="htitle"><b>GSM Flexy Pro</b><small id="subtitle">الأسطورة · إدارة محل الفليكسي</small></div>
-  <div class="hcredit" dir="ltr">Developed by<b>Bencherif Abdelkarim</b></div>
+  <span class="logo" aria-hidden="true">A</span>
+  <div class="htitle"><b dir="ltr">ALOSTORA <em>GSM FLEXY PRO</em></b><small id="subtitle">الأسطورة · إدارة محل الفليكسي</small></div>
+  <div class="hcredit" dir="rtl">برمجة وتطوير<b>الأستاذ بن شريف عبد الكريم</b><span>أبسط مما ترى وأعمق مما تظن</span></div>
   <div class="hactions">
     <span id="actStatus" class="actstatus" hidden></span>
     <button id="langBtn" class="hbtn" title="تغيير اللغة">ع</button>
-    <button id="themeBtn" class="hbtn" title="تبديل المظهر">🌙</button>
+    <button id="themeBtn" class="hbtn" title="تبديل المظهر" aria-label="تبديل المظهر">◐</button>
+    <a id="waHelp" class="hbtn wa-help" href="https://wa.me/213655248301" target="_blank" rel="noopener noreferrer" title="واتساب المطوّر"><span>واتساب</span><span class="wa-number" dir="ltr">0655 24 83 01</span></a>
     <button id="installBtn" hidden>📲 تثبيت</button>
   </div>
 </header>

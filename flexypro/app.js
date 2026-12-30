@@ -54,18 +54,30 @@ function toast(msg, kind = 'ok') {
 }
 
 // ---- واجهة الرأس: اللغة + الثيم + التثبيت ----
+const THEMES = ['neon','cobalt','violet','gold','carbon','dark','light'];
+const THEME_COLOR = {neon:'#071824',cobalt:'#101c36',violet:'#211630',gold:'#292015',carbon:'#171a20',dark:'#0f1713',light:'#e9f2f7'};
+const THEME_SWATCH = {neon:'#10d9b5',cobalt:'#73a9ff',violet:'#c4a1ff',gold:'#f2be64',carbon:'#d3d8e2',dark:'#75d7a1',light:'#176681'};
+const selectedTheme = () => THEMES.includes(state.settings.theme) ? state.settings.theme : 'neon';
+function supportLink() { return 'https://wa.me/' + Lic.ORDER_WA + '?text=' + encodeURIComponent('مرحباً أستاذ بن شريف، أريد الاستفسار عن ALOSTORA GSM FLEXY PRO.'); }
+function themeOptions() { return THEMES.map(k => `<option value="${k}" ${selectedTheme() === k ? 'selected' : ''}>${t('theme.' + k)}</option>`).join(''); }
+function themeCards() { return THEMES.map(k => `<button type="button" class="theme-card ${selectedTheme() === k ? 'chosen' : ''}" data-theme-choice="${k}" aria-pressed="${selectedTheme() === k}"><span class="theme-swatch" style="--swatch:${THEME_SWATCH[k]};--sample:${THEME_COLOR[k]}"></span><span>${t('theme.' + k)}</span></button>`).join(''); }
+function syncThemeFields() { const sel = $('#theme'); if (sel) sel.value = selectedTheme(); document.querySelectorAll('[data-theme-choice]').forEach(b => { const on = b.dataset.themeChoice === selectedTheme(); b.classList.toggle('chosen',on); b.setAttribute('aria-pressed', String(on)); }); }
+function summaryCards() { const today = L.report(state.txns.filter(t => t.status === 'done'), 'day'); return `<div class="dashboardStrip"><article class="dashstat"><span class="stat-icon" aria-hidden="true">◈</span><div><small>${t('f.day')} · ${t('rep.sales')}</small><b>${dz(today.sales)}</b></div></article><article class="dashstat"><span class="stat-icon" aria-hidden="true">▤</span><div><small>${t('f.day')} · ${t('b.done')}</small><b>${today.count}</b></div></article><article class="dashstat"><span class="stat-icon" aria-hidden="true">◎</span><div><small>${t('tab.customers')}</small><b>${state.customers.length}</b></div></article></div>`; }
+
 function applyChrome() {
   const html = document.documentElement;
   html.lang = I.getLang();
   html.dir = I.dirOf();
-  html.dataset.theme = state.settings.theme || 'light';
+  html.dataset.theme = selectedTheme();
   document.body.classList.toggle('desk', isWide());
   const sub = $('#subtitle'); if (sub) sub.textContent = t('subtitle');
   const lb = $('#langBtn'); if (lb) { lb.textContent = ({ ar: 'ع', fr: 'FR', en: 'EN' })[I.getLang()]; lb.title = t('lang.toggle'); }
-  const tb = $('#themeBtn'); if (tb) { tb.textContent = (state.settings.theme === 'dark' ? '☀️' : '🌙'); tb.title = t('theme.toggle'); }
+  const tb = $('#themeBtn'); if (tb) { tb.textContent = '◐'; tb.title = t('theme.toggle') + ' · ' + t('theme.' + selectedTheme()); tb.setAttribute('aria-label', tb.title); }
+  const wa = $('#waHelp'); if (wa) { wa.href = supportLink(); wa.title = t('d.contactDev') + ' · ' + Lic.SUPPORT_PHONE; wa.setAttribute('aria-label', wa.title); }
+  syncThemeFields();
   const ib = $('#installBtn'); if (ib) ib.textContent = t('install');
   const as = $('#actStatus'); if (as) { const txt = actStatusText(); as.textContent = txt; as.hidden = !txt; }
-  const mc = document.querySelector('meta[name="theme-color"]'); if (mc) mc.content = state.settings.theme === 'dark' ? '#0f1713' : '#1f6f4a';
+  const mc = document.querySelector('meta[name="theme-color"]'); if (mc) mc.content = THEME_COLOR[selectedTheme()];
 }
 // نصّ حالة التفعيل في الرأس (لعرض سطح المكتب)
 function actStatusText() {
@@ -75,7 +87,7 @@ function actStatusText() {
   if (s.state === 'expired') return t('lic.expiredTitle');
   return t('lic.lockTitle');
 }
-function setTheme(th) { state.settings.theme = th; S.save(state); applyChrome(); }
+function setTheme(th) { if (!THEMES.includes(th)) return; state.settings.theme = th; S.save(state); applyChrome(); }
 function cycleLang() {
   const order = ['ar', 'fr', 'en'];
   const next = order[(order.indexOf(I.getLang()) + 1) % order.length];
@@ -84,7 +96,7 @@ function cycleLang() {
 
 // ---- التوجيه ----
 const TAB_KEYS = ['charge', 'log', 'customers', 'debts', 'reports', 'settings'];
-const TAB_ICON = { charge: '⚡', log: '🧾', customers: '👥', debts: '💳', reports: '📊', settings: '⚙️' };
+const TAB_ICON = { charge: '⌂', log: '▤', customers: '◎', debts: '◈', reports: '▥', settings: '⚙' };
 let tab = 'charge';
 const views = { charge: vCharge, log: vLog, customers: vCustomers, debts: vDebts, reports: vReports, settings: vSettings };
 
@@ -137,7 +149,7 @@ function vLock(mode) {
       <div class="devbox"><span class="dlab">${t('lic.device')}</span> <code id="devId" dir="ltr">${esc(Lic.getDeviceId())}</code> <button class="mini" id="copyDev">${t('lic.copyId')}</button></div>
       <div class="field actf"><input id="actCode" placeholder="FLEXY-..." dir="ltr" autocapitalize="off" autocomplete="off" spellcheck="false"></div>
       <button class="btn ok" id="doAct">${t('lic.activate')}</button>
-      ${Lic.ORDER_WA ? `<a class="btn main" href="${waLink()}" target="_blank" rel="noopener">${t('lic.order')}</a>` : ''}
+      ${Lic.ORDER_WA ? `<a class="btn main wa-action" href="${waLink()}" target="_blank" rel="noopener noreferrer">${t('lic.order')} · <span dir="ltr">${Lic.SUPPORT_PHONE}</span></a><a class="btn alt" href="${supportLink()}" target="_blank" rel="noopener noreferrer">${t('d.contactDev')}</a>` : ''}
       <p class="hint">${t('lic.orderNote')}</p>
       ${!hard ? `<button class="btn alt" id="backApp">←</button>` : ''}
     </div>
@@ -173,6 +185,7 @@ function vCharge() {
   <section class="pad">
     ${!state.settings.shop ? `<div class="setupbar">${t('setup.ask')}
       <input id="shopQuick" placeholder="${esc(t('setup.ph'))}" value=""><button class="mini save" id="shopQuickSave">${t('setup.save')}</button></div>` : ''}
+    ${summaryCards()}
     ${mode === 'modem' ? balanceStrip() : ''}
     <div class="screen">
       <div class="num">${charge.phone ? esc(charge.phone) : `<span class="ph">${t('charge.phonePH')}</span>`}
@@ -261,6 +274,7 @@ function vChargeDesktop() {
   app.innerHTML = `
   ${!state.settings.shop ? `<div class="setupbar">${t('setup.ask')}
     <input id="shopQuick" placeholder="${esc(t('setup.ph'))}" value=""><button class="mini save" id="shopQuickSave">${t('setup.save')}</button></div>` : ''}
+  ${summaryCards()}
   <div class="deskwrap">
     <aside class="dpanel dclients">
       <h4>${t('d.clients')}</h4>
@@ -282,7 +296,7 @@ function vChargeDesktop() {
           <button data-k="clear" class="clr">C</button><button data-k="0">0</button><button data-k="back">⌫</button>
         </div>
         <div class="dsendcol">
-          <button class="dsendbtn" data-act="rec" data-status="done" ${valid && amt ? '' : 'disabled'}>⚡<span>${t('d.send')}</span></button>
+          <button class="dsendbtn" data-act="rec" data-status="done" ${valid && amt ? '' : 'disabled'}>✓<span>${t('charge.done')}</span></button>
           <div class="dquick">${quick.map((q) => `<button data-amt="${q}" class="q ${amt === q ? 'on' : ''}">${q}</button>`).join('')}</div>
         </div>
       </div>
@@ -593,7 +607,8 @@ function vSettings() {
       </select>
       <p class="hint">${st.sendModeAuto !== false ? (isMobileDevice() ? t('set.autoPhone') : t('set.autoPC')) : t('set.manual')}</p></div>
     <div class="field"><label>${t('set.theme')}</label>
-      <select id="theme"><option value="light" ${st.theme === 'light' ? 'selected' : ''}>${t('theme.light')}</option><option value="dark" ${st.theme === 'dark' ? 'selected' : ''}>${t('theme.dark')}</option></select></div>
+      <select id="theme">${themeOptions()}</select><div class="theme-grid">${themeCards()}</div></div>
+    <div class="support-card"><div><b>${t('d.contactDev')}</b><small dir="ltr">${Lic.SUPPORT_PHONE}</small></div><a class="btn main wa-action" href="${supportLink()}" target="_blank" rel="noopener noreferrer">WhatsApp</a><a class="btn alt" href="${waLink()}" target="_blank" rel="noopener noreferrer">${t('lic.order')}</a></div>
     <h3 class="sh">${t('set.operators')}</h3>
     ${L.OP_KEYS.map((k) => { const o = st.operators[k]; const ports = ['', ...bridge.ports, 'SIM']; return `<div class="opcard" style="border-color:${o.color}">
       <b>${esc(opName(k))}</b>
@@ -642,6 +657,7 @@ function vSettings() {
     commit(); toast(t('toast.saved'));
   };
   $('#theme').onchange = (e) => { setTheme(e.target.value); };
+  app.querySelectorAll('[data-theme-choice]').forEach(b => b.onclick = () => setTheme(b.dataset.themeChoice));
   app.querySelectorAll('input[data-op]').forEach((inp) => { inp.onchange = () => { const o = state.settings.operators[inp.dataset.op]; o[inp.dataset.f] = inp.dataset.f === 'profit' ? Number(inp.value) || 0 : inp.value; S.save(state); toast(t('toast.opSaved')); }; });
   app.querySelectorAll('select[data-opport]').forEach((sel) => { sel.onchange = () => { state.settings.opPorts[sel.dataset.opport] = sel.value; S.save(state); toast(t('toast.portSaved')); }; });
   $('#lowBal').onchange = (e) => { state.settings.lowBalance = Number(String(e.target.value).replace(/\D/g, '')) || 0; S.save(state); toast(t('toast.saved')); };
@@ -704,7 +720,7 @@ window.addEventListener('resize', () => { const w = isWide(); if (w !== _wasWide
 
 // ---- أزرار الرأس ----
 const langBtn = document.getElementById('langBtn'); if (langBtn) langBtn.onclick = cycleLang;
-const themeBtn = document.getElementById('themeBtn'); if (themeBtn) themeBtn.onclick = () => setTheme(state.settings.theme === 'dark' ? 'light' : 'dark');
+const themeBtn = document.getElementById('themeBtn'); if (themeBtn) themeBtn.onclick = () => setTheme(THEMES[(THEMES.indexOf(selectedTheme()) + 1) % THEMES.length]);
 
 // ---- تثبيت التطبيق (PWA) ----
 let deferredInstall = null;

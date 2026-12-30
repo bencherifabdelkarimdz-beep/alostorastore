@@ -8,7 +8,7 @@ const FRESH = () => ({
     shop: '', // اسم محل التاجر — يكتبه عند أول استخدام ويمكنه تعديله
     sendMode: 'phone', // modem | phone | wallet
     sendModeAuto: true, // يُضبط حسب الجهاز ما لم يختر المستخدم يدويًّا
-    theme: 'light',
+    theme: 'neon',
     lang: 'ar', // لغة الواجهة: ar | fr | en
     shopPhone: '', // يظهر في الوصل (اختياري)
     receiptWidth: 58, // عرض الطابعة الحرارية: 58 أو 80 مم
@@ -64,10 +64,11 @@ export function importJson(text) {
   if (!data || typeof data !== 'object') throw new Error('ملف غير صالح');
   const base = FRESH();
   return {
-    settings: { ...base.settings, ...(data.settings || {}) },
+    settings: { ...base.settings, ...(data.settings || {}), operators: { ...base.settings.operators, ...((data.settings || {}).operators || {}) }, opPorts: { ...((data.settings || {}).opPorts || {}) } },
     customers: Array.isArray(data.customers) ? data.customers : [],
     txns: Array.isArray(data.txns) ? data.txns : [],
     ledger: Array.isArray(data.ledger) ? data.ledger : [],
+    balances: data.balances && typeof data.balances === 'object' ? data.balances : {},
   };
 }
 
