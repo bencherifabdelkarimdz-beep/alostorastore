@@ -19,7 +19,7 @@ namespace AlostoraPos {
   [XmlIgnore] public decimal Total {get{return Qty*UnitPrice;}}
  }
  public class Invoice {
-  public string Id, Time;
+  public string Id, Time, Shop;
   public decimal Paid;
   public List<SaleLine> Lines=new List<SaleLine>();
   [XmlIgnore] public decimal Total {get{return Lines.Sum(x=>x.Total);}}
@@ -64,7 +64,7 @@ namespace AlostoraPos {
   public static decimal CartTotal(PosData d,Dictionary<string,int> cart){return cart.Sum(x=>Need(d,x.Key).Price*x.Value);}
   public static Invoice Checkout(PosData d,Dictionary<string,int> cart,decimal paid,DateTime now){
    if(cart.Count==0)throw new ArgumentException("السلة فارغة.");
-   var invoice=new Invoice{Id=now.ToString("yyyyMMdd-HHmmss",CultureInfo.InvariantCulture)+"-"+Guid.NewGuid().ToString("N").Substring(0,8),Time=now.ToString("o"),Paid=Money(paid)};
+   var invoice=new Invoice{Id=now.ToString("yyyyMMdd-HHmmss",CultureInfo.InvariantCulture)+"-"+Guid.NewGuid().ToString("N").Substring(0,8),Time=now.ToString("o"),Shop=d.Shop,Paid=Money(paid)};
    foreach(var pair in cart) {
     var p=Need(d,pair.Key);if(pair.Value<1||pair.Value>p.Stock)throw new ArgumentException("المخزون غير كاف: "+p.Name);
     invoice.Lines.Add(new SaleLine{Code=p.Code,Name=p.Name,Qty=pair.Value,UnitCost=p.Cost,UnitPrice=p.Price,WarrantyDays=p.WarrantyDays});
