@@ -190,7 +190,7 @@ namespace Alostora {
    if(busy)return;Remember();
    Work(()=>Modem.Discover(),(result,error)=>{if(error!=null){Msg(error.Message);return;}discovered=result;verified=null;
     if(discovered.Count==0){portValue="";if(active=="flexy")ShowPage("flexy");Msg(T("Aucun port COM. Branchez le modem et installez le pilote officiel.","لا يوجد منفذ COM. صل المودم وثبّت تعريفه الرسمي.","No COM port. Connect the modem and install its official driver."));return;}
-    if(!discovered.Any(x=>x.Port==portValue)){var known=discovered.FirstOrDefault(x=>!String.IsNullOrEmpty(x.Name));portValue=(known??discovered[0]).Port;}
+    if(!discovered.Any(x=>x.Port==portValue)){var firstKnown=discovered.FirstOrDefault(x=>!String.IsNullOrEmpty(x.Name));portValue=(firstKnown??discovered[0]).Port;}
     if(active=="flexy")ShowPage("flexy");
     // Automatically test only a single device identified by Windows as a modem.
     var known=discovered.Where(x=>!String.IsNullOrEmpty(x.Name)).Take(6).ToList();
