@@ -13,7 +13,11 @@ using System.Windows.Forms;
 namespace Alostora {
  static class Program {
   [STAThread] static void Main(string[] args) {
-   if(args.Length>0&&args[0]=="--self-test"){try{Rules.SelfTest();Environment.Exit(0);}catch{Environment.Exit(1);}return;}
+   if(args.Length>0&&args[0]=="--self-test"){
+    string report=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"self-test-result.txt");
+    try{Rules.SelfTest();LicenseState.SelfTest();File.WriteAllText(report,"PASS: number normalization, operator/network identity, signal, UCS2, transfer validation, persistence and RSA license checks.");Environment.Exit(0);}
+    catch(Exception ex){try{File.WriteAllText(report,ex.ToString());}catch{}Environment.Exit(1);}return;
+   }
    bool first;using(var mutex=new Mutex(true,@"Local\ALOSTORA_FLEXY_NATIVE_PILOT",out first)){
     if(!first){MessageBox.Show("ALOSTORA GSM FLEXY PRO is already open.");return;}
     Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
@@ -52,7 +56,7 @@ namespace Alostora {
   public static GraphicsPath Round(RectangleF r,float radius){var path=new GraphicsPath();float d=Math.Min(radius*2,Math.Min(r.Width,r.Height));if(d<=0){path.AddRectangle(r);return path;}path.AddArc(r.X,r.Y,d,d,180,90);path.AddArc(r.Right-d,r.Y,d,d,270,90);path.AddArc(r.Right-d,r.Bottom-d,d,d,0,90);path.AddArc(r.X,r.Bottom-d,d,d,90,90);path.CloseFigure();return path;}
   protected override void OnPaint(PaintEventArgs e){
    var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;g.Clear(Parent==null?BackColor:Parent.BackColor);
-   if(Width<3||Height<3)return;var rect=new RectangleF(1,1,Width-3,Height-4);
+   if(Width<5||Height<5)return;var rect=new RectangleF(1,1,Width-3,Height-4);
    Color top=Primary?ControlPaint.Light(BackColor,.35f):BackColor;
    Color bottom=Primary?ControlPaint.Dark(BackColor,.06f):ControlPaint.Dark(BackColor,.13f);
    if(hovered)top=ControlPaint.Light(top,.15f);if(pressed)bottom=ControlPaint.Dark(bottom,.2f);
@@ -73,7 +77,7 @@ namespace Alostora {
   protected override void OnPaint(PaintEventArgs e){base.OnPaint(e);using(var pen=new Pen(p.Line))e.Graphics.DrawRectangle(pen,0,0,Math.Max(0,Width-1),Math.Max(0,Height-1));}
  }
  class MainForm:Form {
-  readonly Repository repo; readonly System.Windows.Forms.Timer portWatch=new System.Windows.Forms.Timer(); Data D {get{return repo.Db;}}
+  readonly Repository repo; readonly LicenseState license; readonly System.Windows.Forms.Timer portWatch=new System.Windows.Forms.Timer(); Data D {get{return repo.Db;}}
   Palette p; TableLayoutPanel root,head,body; Panel page; FlowLayoutPanel nav;
   ComboBox languages,themes,ports; Label modemStatus,carrierHint; TextBox phone,amount; Button send,probe,scan,balance;
   readonly Dictionary<string,Button> carrierButtons=new Dictionary<string,Button>();
@@ -81,7 +85,7 @@ namespace Alostora {
   string active="flexy",carrier="Ooredoo",phoneValue="",amountValue="100",portValue="";
   bool busy, building; DataGridView recent,ledgerGrid;
   public MainForm(Repository r){
-   repo=r;Text="ALOSTORA GSM FLEXY PRO";StartPosition=FormStartPosition.CenterScreen;MinimumSize=new Size(1050,670);Size=new Size(1350,820);Font=new Font("Segoe UI",11);AutoScaleMode=AutoScaleMode.Dpi;
+   repo=r;license=new LicenseState(repo.Folder);license.Allowed();Text="ALOSTORA GSM FLEXY PRO — Field RC 1.0";StartPosition=FormStartPosition.CenterScreen;MinimumSize=new Size(1050,670);Size=new Size(1350,820);Font=new Font("Segoe UI",11);AutoScaleMode=AutoScaleMode.Dpi;
    FormClosing+=(s,e)=>{if(busy){e.Cancel=true;MessageBox.Show(T("Une opération est en cours.","عملية قيد التنفيذ.","An operation is running."));}};
    Shown+=(s,e)=>{RefreshPorts();portWatch.Interval=4000;portWatch.Tick+=(a,b)=>{if(busy||active!="flexy")return;try{var current=System.IO.Ports.SerialPort.GetPortNames().Where(Rules.ValidPort).OrderBy(x=>x).ToArray();if(!current.SequenceEqual(discovered.Select(x=>x.Port).OrderBy(x=>x),StringComparer.OrdinalIgnoreCase))RefreshPorts();}catch{}};portWatch.Start();};FormClosed+=(s,e)=>{portWatch.Stop();portWatch.Dispose();};BuildShell();
   }
@@ -128,7 +132,7 @@ namespace Alostora {
    AddNav("dashboard","◉  "+T("Tableau de bord","لوحة القيادة","Dashboard"));AddNav("flexy","↔  Flexy");AddNav("clients","◉  "+T("Clients","الزبائن","Customers"));AddNav("stock","□  "+T("Stock","المخزون","Stock"));AddNav("sales","▣  "+T("Caisse","نقطة البيع","Sales"));AddNav("repairs","⌁  "+T("Réparation","الصيانة","Repairs"));AddNav("history","≡  "+T("Historique","سجل العمليات","History"));AddNav("settings","⚙  "+T("Paramètres","الإعدادات","Settings"));
    Add(body,nav,0,0);page=new Panel{Dock=DockStyle.Fill,Padding=new Padding(20,18,20,14),BackColor=p.Bg};Add(body,page,1,0);Add(root,body,0,1);
    var footer=Table(2,1);CP(footer,100);C(footer,270);RP(footer);footer.BackColor=p.Side;
-   var cap=L(T("PILOTE WINDOWS · Aucun transfert n'est confirmé automatiquement","نسخة ميدانية · لا تأكيد تلقائي للشحن","WINDOWS PILOT · No automatic confirmation"),9,false,p.Muted);cap.Padding=new Padding(12,0,0,0);Add(footer,cap,0,0);
+   var cap=L(T("RC 1.0 · Aucun transfert n'est confirmé automatiquement","نسخة ميدانية 1.0 · لا تأكيد تلقائي للشحن","FIELD RC 1.0 · No automatic confirmation")+" · "+license.LastStatus,9,false,p.Muted);cap.Padding=new Padding(12,0,0,0);Add(footer,cap,0,0);
    var contact=B("WhatsApp  0655 24 83 01",()=>Safe(()=>Process.Start("https://wa.me/213655248301")),false,9);Add(footer,contact,1,0);Add(root,footer,0,2);
    ShowPage(active);building=false;ResumeLayout(true);
   }
@@ -145,10 +149,10 @@ namespace Alostora {
    var t=Table(1,9);CP(t,100);R(t,49);R(t,90);R(t,28);R(t,62);R(t,28);R(t,60);R(t,49);R(t,66);RP(t);left.Controls.Add(t);
    Add(t,L("↔  "+T("Flexy — Transfert de crédit","فليكسي — تحويل الرصيد","Flexy — Credit transfer"),18,true),0,0);
    var carriers=Table(3,1);CP(carriers,33.33f);CP(carriers,33.33f);CP(carriers,33.34f);RP(carriers);
-   for(int i=0;i<Rules.Operators.Length;i++){string op=Rules.Operators[i];var b=B(op.ToUpperInvariant(),()=>{carrier=op;PaintCarriers();UpdateHint();},false,18);carrierButtons[op]=b;Add(carriers,b,i,0);}
+   for(int i=0;i<Rules.Operators.Length;i++){string op=Rules.Operators[i];var b=B(op.ToUpperInvariant(),()=>{carrier=op;PaintCarriers();UpdateHint();SelectCarrierPort();},false,18);carrierButtons[op]=b;Add(carriers,b,i,0);}
    Add(t,carriers,0,1);PaintCarriers();
    carrierHint=L(T("Numéro du client","رقم الزبون","Customer number"),11,true,p.Muted);Add(t,carrierHint,0,2);
-   phone=Input(phoneValue,28);phone.MaxLength=22;phone.TextChanged+=(s,e)=>{phoneValue=phone.Text;string guess=Rules.Guess(phone.Text);if(guess!=""){carrier=guess;PaintCarriers();}UpdateHint();};Add(t,phone,0,3);
+   phone=Input(phoneValue,28);phone.MaxLength=22;phone.TextChanged+=(s,e)=>{phoneValue=phone.Text;string guess=Rules.Guess(phone.Text);if(guess!=""){carrier=guess;PaintCarriers();SelectCarrierPort();}UpdateHint();};Add(t,phone,0,3);
    Add(t,L(T("Montant (DA)","المبلغ (دج)","Amount (DA)"),11,true,p.Muted),0,4);
    amount=Input(amountValue,27);amount.MaxLength=6;amount.TextChanged+=(s,e)=>amountValue=amount.Text;Add(t,amount,0,5);
    var quick=Table(5,1);for(int i=0;i<5;i++)CP(quick,20);RP(quick);int k=0;foreach(int n in new[]{50,100,200,300,500}){int v=n;Add(quick,B(v+" DA",()=>amount.Text=v.ToString()),k++,0);}Add(t,quick,0,6);
@@ -158,7 +162,7 @@ namespace Alostora {
    Add(sc,L("▣  SIM / COM",18,true,p.Accent),0,0);modemStatus=L("",11,true,p.Muted);Add(sc,modemStatus,0,1);
    ports=Combo(discovered.Select(x=>x.Port),portValue);ports.SelectedIndexChanged+=(s,e)=>{portValue=ports.SelectedItem==null?"":ports.SelectedItem.ToString();if(verified!=null&&verified.Port!=portValue)verified=null;UpdateModem();};Add(sc,ports,0,2);
    var controls=Table(2,1);CP(controls,50);CP(controls,50);RP(controls);scan=B("↻ "+T("Détecter","كشف المودم","Detect"),RefreshPorts);probe=B(T("Tester SIM","فحص الشريحة","Test SIM"),Probe);Add(controls,scan,0,0);Add(controls,probe,1,0);Add(sc,controls,0,3);
-   balance=B(T("Consulter solde","استعلام الرصيد","Check balance"),Balance);Add(sc,balance,0,4);Add(right,sim,0,0);
+   var tools=Table(2,1);CP(tools,50);CP(tools,50);RP(tools);balance=B(T("Consulter solde","استعلام الرصيد","Check balance"),Balance);Add(tools,balance,0,0);Add(tools,B(T("Lire SMS","قراءة SMS","Read SMS"),ReadSms,false,10),1,0);Add(sc,tools,0,4);Add(right,sim,0,0);
    var ops=new CardPanel(p);var rt=Table(1,2);CP(rt,100);R(rt,45);RP(rt);ops.Controls.Add(rt);
    Add(rt,L("◷  "+T("Opérations récentes","آخر العمليات","Recent operations"),17,true),0,0);
    recent=Grid(new[]{T("Numéro","الرقم","Number"),"DA",T("État","الحالة","Status")});foreach(var a in D.Transfers.AsEnumerable().Reverse().Take(9))recent.Rows.Add(a.Phone,a.Amount,State(a.Status));Add(rt,recent,0,1);Add(right,ops,0,1);
@@ -166,7 +170,14 @@ namespace Alostora {
   }
   void PaintCarriers(){foreach(var item in carrierButtons){bool on=item.Key==carrier;Color color=item.Key=="Mobilis"?Color.FromArgb(116,225,94):item.Key=="Djezzy"?Color.FromArgb(244,89,98):Color.FromArgb(255,79,98);item.Value.ForeColor=on?p.Accent:color;item.Value.BackColor=on?p.Line:p.Field;item.Value.FlatAppearance.BorderColor=on?p.Accent:p.Line;item.Value.FlatAppearance.BorderSize=on?2:1;}}
   void UpdateHint(){if(carrierHint==null||carrierHint.IsDisposed)return;carrierHint.Text=T("Numéro du client · réseau proposé : ","رقم الزبون · المتعامل المقترح: ","Customer number · suggested carrier: ")+carrier;}
-  void UpdateModem(){if(modemStatus==null||modemStatus.IsDisposed)return;modemStatus.Text=verified!=null?(verified.Ready?"● "+verified.Operator+" · "+verified.Port+" · "+T("SIM vérifiée","شريحة مفحوصة","SIM checked"):"○ "+T("Vérifiez SIM / réseau","تحقق من الشريحة والشبكة","Check SIM / network")):"○ "+T("Aucun modem vérifié","لا مودم مفحوص بعد","No verified modem");modemStatus.ForeColor=verified!=null&&verified.Ready?p.Accent:p.Muted;}
+  void UpdateModem(){if(modemStatus==null||modemStatus.IsDisposed)return;modemStatus.Text=verified!=null?(verified.Ready?"● "+verified.Operator+" · "+verified.Port+" · "+T("SIM vérifiée","شريحة مفحوصة","SIM checked")+(verified.Signal<0?"":" · "+verified.Signal+"/31"):"○ "+T("Vérifiez SIM / réseau","تحقق من الشريحة والشبكة","Check SIM / network")):"○ "+T("Aucun modem vérifié","لا مودم مفحوص بعد","No verified modem");modemStatus.ForeColor=verified!=null&&verified.Ready?p.Accent:p.Muted;}
+  void SelectCarrierPort(){
+   if(ports==null||ports.IsDisposed)return;
+   var port=P(carrier).Port;
+   if(!String.IsNullOrEmpty(port)&&ports.Items.Contains(port)&&port!=ChosenPort()){
+    ports.SelectedItem=port;verified=null;UpdateModem();
+   }
+  }
   string ChosenPort(){return ports!=null&&!ports.IsDisposed&&ports.SelectedItem!=null?ports.SelectedItem.ToString():portValue;}
   Profile P(string op){var v=D.Profiles.FirstOrDefault(x=>x.Operator==op);if(v==null){v=new Profile{Operator=op,Port="",Template="",Balance=""};D.Profiles.Add(v);}return v;}
   void Busy(bool value){busy=value;nav.Enabled=!value;head.Enabled=!value;page.Enabled=!value;UseWaitCursor=value;}
@@ -182,12 +193,30 @@ namespace Alostora {
     if(!discovered.Any(x=>x.Port==portValue)){var known=discovered.FirstOrDefault(x=>!String.IsNullOrEmpty(x.Name));portValue=(known??discovered[0]).Port;}
     if(active=="flexy")ShowPage("flexy");
     // Automatically test only a single device identified by Windows as a modem.
-    if(discovered.Count(x=>!String.IsNullOrEmpty(x.Name))==1){var known=discovered.First(x=>!String.IsNullOrEmpty(x.Name));portValue=known.Port;if(ports!=null&&ports.Items.Contains(portValue))ports.SelectedItem=portValue;Probe();}
+    var known=discovered.Where(x=>!String.IsNullOrEmpty(x.Name)).Take(6).ToList();
+    if(known.Count==1){portValue=known[0].Port;if(ports!=null&&ports.Items.Contains(portValue))ports.SelectedItem=portValue;Probe();}
+    else if(known.Count>1){
+     Work(()=>{var found=new List<PortInfo>();foreach(var k in known){try{var v=Modem.Inspect(k.Port,115200);v.Name=k.Name;found.Add(v);}catch{}}return found;},(checkedPorts,err)=>{
+      if(err!=null)return;
+      foreach(var found in checkedPorts.Where(x=>x.Ready)){
+       var profile=P(found.Operator);if(String.IsNullOrEmpty(profile.Port))profile.Port=found.Port;
+      }
+      Safe(Save);
+      var preferred=checkedPorts.FirstOrDefault(x=>x.Ready&&x.Operator==carrier&&P(carrier).Port==x.Port)??checkedPorts.FirstOrDefault(x=>x.Ready);
+      if(preferred!=null){portValue=preferred.Port;if(ports!=null&&ports.Items.Contains(portValue))ports.SelectedItem=portValue;verified=preferred;UpdateModem();}
+     });
+    }
    });
   }
   void Probe(){
    string port=ChosenPort();if(!Rules.ValidPort(port)){Msg(T("Choisissez un port COM.","اختر منفذ COM.","Choose a COM port."));return;}int baud=P(carrier).Baud;verified=null;UpdateModem();
    Work(()=>Modem.Inspect(port,baud),(info,error)=>{if(error!=null){Msg(error.Message);return;}verified=info;UpdateModem();if(info.Ready){var profile=P(info.Operator);if(String.IsNullOrEmpty(profile.Port)){profile.Port=info.Port;Safe(Save);}}else Msg(T("Le modem ou le réseau n'a pas pu être confirmé.","تعذر التحقق من المودم أو الشبكة.","Modem or network could not be verified."));});
+  }
+  void ReadSms(){
+   var pr=P(carrier);string port=ChosenPort(), op=carrier;
+   if(!Rules.ValidPort(port)){Msg(T("Choisissez un port COM.","اختر منفذ COM.","Choose a COM port."));return;}
+   if(!Ask(T("Lire les SMS non lus de cette SIM ? Ils peuvent passer en lus. Aucun effacement ni enregistrement.","قراءة الرسائل غير المقروءة لهذه الشريحة؟ قد تصبح مقروءة. لا حذف أو تخزين.","Read unread SMS on this SIM? They may be marked read. No deletion or storage.")))return;
+   int baud=pr.Baud;Work(()=>Modem.ReadInbox(port,baud,op),(response,error)=>Msg(error==null?(String.IsNullOrWhiteSpace(response)?T("Aucune réponse SMS.","لا رد للرسائل.","No SMS response."):response):error.Message));
   }
   void Balance(){
    var pr=P(carrier);string port=ChosenPort();if(!Rules.ValidPort(port)||!Rules.ValidBalance(pr.Balance)){Msg(T("Configurez le code de consultation et le port dans Paramètres.","اضبط كود استعلام الرصيد والمنفذ في الإعدادات.","Set the balance query code and port in Settings."));return;}
@@ -197,6 +226,7 @@ namespace Alostora {
   }
   void Transfer(){
    Safe(()=>{
+    if(!LicenseGate())return;
     if(repo.HasPending){Msg(T("Une opération non réglée bloque le prochain envoi. Consultez Historique.","توجد عملية غير مسوّاة. راجع السجل قبل إرسال جديد.","An unresolved operation blocks sending. Check History."));return;}
     string num=Rules.Normalize(phone.Text);int n;string port=ChosenPort();
     if(num==""||!Int32.TryParse(amount.Text,out n)||n<1||n>500){Msg(T("Numéro algérien valide et montant 1–500 DA requis.","أدخل رقمًا جزائريًا صحيحًا ومبلغًا بين 1 و500 دج.","Enter a valid Algerian number and 1–500 DA."));return;}
@@ -275,33 +305,57 @@ namespace Alostora {
   int Whole(string s){int n;if(!Int32.TryParse(s,out n)||n<0||n>1000000)throw new ArgumentException(T("Quantité invalide","كمية غير صحيحة","Invalid quantity"));return n;}
   void Clients(){
    var t=Screen(T("Clients","الزبائن","Customers"),T("Carnet clients et créances locales.","دفتر الزبائن والديون المحلية.","Local customer directory and debt."));var a=Actions(t);var g=Grid(new[]{T("Nom","الاسم","Name"),T("Téléphone","الهاتف","Phone"),T("Créance DA","الدين دج","Debt DA")});foreach(var x in D.Customers){int j=g.Rows.Add(x.Name,x.Phone,x.Debt);g.Rows[j].Tag=x;}
-   ActionButton(a,T("Ajouter client","إضافة زبون","Add customer"),()=>{var f=Prompt(T("Nouveau client","زبون جديد","New customer"),new[]{T("Nom","الاسم","Name"),T("Téléphone","الهاتف","Phone")},new[]{"",""});if(f==null)return;string num=Rules.Normalize(f[1]);if(String.IsNullOrWhiteSpace(f[0])||num==""||D.Customers.Any(x=>x.Phone==num))throw new ArgumentException("Invalid / duplicate customer");var created=new Customer{Name=f[0].Trim(),Phone=num,Debt=0};D.Customers.Add(created);try{Save();}catch{D.Customers.Remove(created);throw;}ShowPage("clients");},true);
+   ActionButton(a,T("Ajouter client","إضافة زبون","Add customer"),()=>{if(!LicenseGate())return;var f=Prompt(T("Nouveau client","زبون جديد","New customer"),new[]{T("Nom","الاسم","Name"),T("Téléphone","الهاتف","Phone")},new[]{"",""});if(f==null)return;string num=Rules.Normalize(f[1]);if(String.IsNullOrWhiteSpace(f[0])||num==""||D.Customers.Any(x=>x.Phone==num))throw new ArgumentException("Invalid / duplicate customer");var created=new Customer{Name=f[0].Trim(),Phone=num,Debt=0};D.Customers.Add(created);try{Save();}catch{D.Customers.Remove(created);throw;}ShowPage("clients");},true);
    ActionButton(a,T("Versement","تسديد دين","Payment"),()=>{if(g.CurrentRow==null)return;var c=(Customer)g.CurrentRow.Tag;var f=Prompt(T("Versement client","تسديد الزبون","Customer payment"),new[]{"DA"},new[]{"0"});if(f==null)return;decimal n=Number(f[0]);if(n<=0||n>c.Debt)throw new ArgumentException("Invalid payment");c.Debt-=n;var payment=new Payment{Time=DateTime.UtcNow.ToString("o"),Phone=c.Phone,Amount=n};D.Payments.Add(payment);try{Save();}catch{c.Debt+=n;D.Payments.Remove(payment);throw;}ShowPage("clients");});
    ActionButton(a,"Flexy",()=>{if(g.CurrentRow==null)return;phoneValue=((Customer)g.CurrentRow.Tag).Phone;carrier=Rules.Guess(phoneValue);ShowPage("flexy");});Add(t,g,0,3);
   }
   void Stock(){
    var t=Screen(T("Stock","المخزون","Stock"),T("Produits, codes-barres, quantité, coût et prix.","منتجات، باركود، كمية، تكلفة وسعر.","Products, barcode, quantity, cost and price."));var a=Actions(t);var g=Grid(new[]{T("Code","الرمز","Code"),T("Article","المنتج","Item"),T("Qté","الكمية","Qty"),T("Coût DA","التكلفة دج","Cost DA"),T("Prix DA","السعر دج","Price DA")});
    foreach(var x in D.Stock){int j=g.Rows.Add(x.Code,x.Name,x.Quantity,x.Cost,x.Price);g.Rows[j].Tag=x;}
-   ActionButton(a,T("Ajouter article","إضافة سلعة","Add item"),()=>{var f=Prompt(T("Nouvel article","منتج جديد","New item"),new[]{T("Code / barcode","باركود","Code / barcode"),T("Nom","الاسم","Name"),T("Quantité","الكمية","Quantity"),T("Coût DA","التكلفة دج","Cost DA"),T("Prix DA","السعر دج","Price DA")},new[]{"","","0","0","0"});if(f==null)return;if(String.IsNullOrWhiteSpace(f[0])||String.IsNullOrWhiteSpace(f[1])||D.Stock.Any(x=>x.Code==f[0]))throw new ArgumentException("Invalid / duplicate item");var created=new Item{Code=f[0],Name=f[1],Quantity=Whole(f[2]),Cost=Number(f[3]),Price=Number(f[4])};D.Stock.Add(created);try{Save();}catch{D.Stock.Remove(created);throw;}ShowPage("stock");},true);
+   ActionButton(a,T("Ajouter article","إضافة سلعة","Add item"),()=>{if(!LicenseGate())return;var f=Prompt(T("Nouvel article","منتج جديد","New item"),new[]{T("Code / barcode","باركود","Code / barcode"),T("Nom","الاسم","Name"),T("Quantité","الكمية","Quantity"),T("Coût DA","التكلفة دج","Cost DA"),T("Prix DA","السعر دج","Price DA")},new[]{"","","0","0","0"});if(f==null)return;if(String.IsNullOrWhiteSpace(f[0])||String.IsNullOrWhiteSpace(f[1])||D.Stock.Any(x=>x.Code==f[0]))throw new ArgumentException("Invalid / duplicate item");var created=new Item{Code=f[0],Name=f[1],Quantity=Whole(f[2]),Cost=Number(f[3]),Price=Number(f[4])};D.Stock.Add(created);try{Save();}catch{D.Stock.Remove(created);throw;}ShowPage("stock");},true);
    ActionButton(a,T("Entrée stock","إدخال مخزون","Restock"),()=>{if(g.CurrentRow==null)return;var x=(Item)g.CurrentRow.Tag;var f=Prompt(T("Entrée stock","إدخال مخزون","Restock"),new[]{T("Quantité","الكمية","Quantity")},new[]{"1"});if(f==null)return;int old=x.Quantity;checked{x.Quantity+=Whole(f[0]);}try{Save();}catch{x.Quantity=old;throw;}ShowPage("stock");});Add(t,g,0,3);
   }
   void Sales(){
    var t=Screen(T("Caisse","نقطة البيع","Sales"),T("Vente d'articles par code. Le stock est décrémenté à l'enregistrement.","بيع السلع بالرمز؛ تخصم الكمية عند التسجيل.","Sell by product code; quantity decreases on saving."));var a=Actions(t);var g=Grid(new[]{T("Date","التاريخ","Date"),T("Article","السلعة","Item"),T("Qté","الكمية","Qty"),T("Total DA","المجموع دج","Total DA"),T("Client","الزبون","Customer")});
    foreach(var x in D.Sales.AsEnumerable().Reverse())g.Rows.Add(x.Date,x.Name,x.Quantity,x.Total,x.Customer);
-   ActionButton(a,T("Nouvelle vente","بيع جديد","New sale"),()=>{var f=Prompt(T("Vente","بيع","Sale"),new[]{T("Code / barcode","باركود","Code / barcode"),T("Quantité","الكمية","Quantity"),T("Client téléphone (facultatif)","هاتف الزبون (اختياري)","Customer phone (optional)"),T("Paiement: cash / credit","الدفع: cash / credit","Payment: cash / credit")},new[]{"","1","","cash"});if(f==null)return;var x=D.Stock.FirstOrDefault(v=>v.Code==f[0]);int q=Whole(f[1]);if(x==null||q<1||q>x.Quantity)throw new ArgumentException("Invalid item / insufficient stock");bool credit=String.Equals(f[3],"credit",StringComparison.OrdinalIgnoreCase);if(!credit&&!String.Equals(f[3],"cash",StringComparison.OrdinalIgnoreCase))throw new ArgumentException("Use cash or credit");var client=D.Customers.FirstOrDefault(v=>v.Phone==Rules.Normalize(f[2]));if(credit&&client==null)throw new ArgumentException("Credit requires an existing customer");decimal total=x.Price*q;if(!Ask(x.Name+" × "+q+" = "+total+" DA"))return;var sale=new Sale{Date=DateTime.Now.ToString("s"),Code=x.Code,Name=x.Name,Quantity=q,Cost=q*x.Cost,Total=total,Customer=client==null?"":client.Phone};x.Quantity-=q;if(credit)client.Debt+=total;D.Sales.Add(sale);try{Save();}catch{D.Sales.Remove(sale);x.Quantity+=q;if(credit)client.Debt-=total;throw;}ShowPage("sales");},true);Add(t,g,0,3);
+   ActionButton(a,T("Nouvelle vente","بيع جديد","New sale"),()=>{if(!LicenseGate())return;var f=Prompt(T("Vente","بيع","Sale"),new[]{T("Code / barcode","باركود","Code / barcode"),T("Quantité","الكمية","Quantity"),T("Client téléphone (facultatif)","هاتف الزبون (اختياري)","Customer phone (optional)"),T("Paiement: cash / credit","الدفع: cash / credit","Payment: cash / credit")},new[]{"","1","","cash"});if(f==null)return;var x=D.Stock.FirstOrDefault(v=>v.Code==f[0]);int q=Whole(f[1]);if(x==null||q<1||q>x.Quantity)throw new ArgumentException("Invalid item / insufficient stock");bool credit=String.Equals(f[3],"credit",StringComparison.OrdinalIgnoreCase);if(!credit&&!String.Equals(f[3],"cash",StringComparison.OrdinalIgnoreCase))throw new ArgumentException("Use cash or credit");var client=D.Customers.FirstOrDefault(v=>v.Phone==Rules.Normalize(f[2]));if(credit&&client==null)throw new ArgumentException("Credit requires an existing customer");decimal total=x.Price*q;if(!Ask(x.Name+" × "+q+" = "+total+" DA"))return;var sale=new Sale{Date=DateTime.Now.ToString("s"),Code=x.Code,Name=x.Name,Quantity=q,Cost=q*x.Cost,Total=total,Customer=client==null?"":client.Phone};x.Quantity-=q;if(credit)client.Debt+=total;D.Sales.Add(sale);try{Save();}catch{D.Sales.Remove(sale);x.Quantity+=q;if(credit)client.Debt-=total;throw;}ShowPage("sales");},true);Add(t,g,0,3);
   }
   void Repairs(){
    var t=Screen(T("Réparation","الصيانة","Repairs"),T("Fiches d'appareils et suivi d'état.","بطاقات الأجهزة ومتابعة الحالة.","Device intake and status tracking."));var a=Actions(t);var g=Grid(new[]{T("Date","التاريخ","Date"),T("Client","الزبون","Customer"),T("Téléphone","الهاتف","Phone"),T("Appareil","الجهاز","Device"),T("Panne","العطب","Fault"),"DA",T("État","الحالة","Status")});
    foreach(var x in D.Repairs){int j=g.Rows.Add(x.Date,x.Name,x.Phone,x.Device,x.Fault,x.Price,x.Status=="DONE"?T("Terminé","منجز","Done"):T("En cours","قيد العمل","Open"));g.Rows[j].Tag=x;}
-   ActionButton(a,T("Nouvelle fiche","بطاقة جديدة","New repair"),()=>{var f=Prompt(T("Fiche réparation","بطاقة صيانة","Repair intake"),new[]{T("Client","الزبون","Customer"),T("Téléphone","الهاتف","Phone"),T("Appareil","الجهاز","Device"),T("Panne","العطب","Fault"),"DA"},new[]{"","","","","0"});if(f==null)return;string n=Rules.Normalize(f[1]);if(n==""||String.IsNullOrWhiteSpace(f[0])||String.IsNullOrWhiteSpace(f[2]))throw new ArgumentException("Invalid repair");var created=new Repair{Date=DateTime.Now.ToString("s"),Name=f[0],Phone=n,Device=f[2],Fault=f[3],Price=Number(f[4]),Status="OPEN"};D.Repairs.Add(created);try{Save();}catch{D.Repairs.Remove(created);throw;}ShowPage("repairs");},true);
+   ActionButton(a,T("Nouvelle fiche","بطاقة جديدة","New repair"),()=>{if(!LicenseGate())return;var f=Prompt(T("Fiche réparation","بطاقة صيانة","Repair intake"),new[]{T("Client","الزبون","Customer"),T("Téléphone","الهاتف","Phone"),T("Appareil","الجهاز","Device"),T("Panne","العطب","Fault"),"DA"},new[]{"","","","","0"});if(f==null)return;string n=Rules.Normalize(f[1]);if(n==""||String.IsNullOrWhiteSpace(f[0])||String.IsNullOrWhiteSpace(f[2]))throw new ArgumentException("Invalid repair");var created=new Repair{Date=DateTime.Now.ToString("s"),Name=f[0],Phone=n,Device=f[2],Fault=f[3],Price=Number(f[4]),Status="OPEN"};D.Repairs.Add(created);try{Save();}catch{D.Repairs.Remove(created);throw;}ShowPage("repairs");},true);
    ActionButton(a,T("Terminer","إنهاء الصيانة","Mark done"),()=>{if(g.CurrentRow==null)return;var repair=(Repair)g.CurrentRow.Tag;string old=repair.Status;repair.Status="DONE";try{Save();}catch{repair.Status=old;throw;}ShowPage("repairs");});Add(t,g,0,3);
   }
   void Settings(){
    var t=Screen(T("Paramètres modem","إعدادات المودم","Modem settings"),T("Codes réels fournis par votre distributeur; aucun code ou PIN inventé.","أكواد حقيقية من موزعك؛ لا أكواد وهمية ولا PIN محفوظ.","Use real codes supplied by your distributor; no invented codes or stored PIN."));var a=Actions(t);ActionButton(a,T("Sauvegarde","نسخ احتياطي","Backup"),Backup);
    ActionButton(a,T("Dossier données","مجلد البيانات","Data folder"),()=>Process.Start("explorer.exe",repo.Folder));
+   ActionButton(a,T("Activation","تفعيل النسخة","Activation"),Activation,true);
    ActionButton(a,T("Tarif PRO","سعر PRO","PRO pricing"),()=>Msg(T("25 000 DA pour les 10 premiers clients payants, puis 30 000 DA. Conditions de licence confirmées à l’activation.","25,000 دج لأول 10 زبائن يدفعون، ثم 30,000 دج. شروط الترخيص تحدد عند التفعيل.","25,000 DA for the first 10 paying customers, then 30,000 DA. License terms confirmed at activation.")));
    var grid=Table(1,3);CP(grid,100);RP(grid,33.33f);RP(grid,33.33f);RP(grid,33.34f);Add(t,grid,0,3);
    for(int i=0;i<3;i++){string op=Rules.Operators[i];var pr=P(op);var c=new CardPanel(p){Margin=new Padding(0,3,0,4)};var ct=Table(2,2);CP(ct,75);CP(ct,25);R(ct,42);RP(ct);c.Controls.Add(ct);Add(ct,L(op,18,true,p.Accent),0,0);Add(ct,L((String.IsNullOrEmpty(pr.Port)?"COM —":pr.Port)+"  ·  "+pr.Baud,11,true),1,0);Add(ct,L(T("Code avec {num}, {amt}, {pin} facultatif · Solde séparé","القالب: {num}، {amt}، {pin} اختياري · كود الرصيد منفصل","Template: {num}, {amt}, optional {pin} · separate balance code"),11,false,p.Muted),0,1);Add(ct,B(T("Configurer","ضبط","Configure"),()=>Configure(op)),1,1);Add(grid,c,0,i);}
+  }
+  bool LicenseGate(){
+   if(license.Allowed())return true;
+   Msg(T("Essai terminé ou état de licence à vérifier. Activez PRO dans Paramètres. Les données restent accessibles.","انتهت التجربة أو يلزم فحص الترخيص. فعّل PRO في الإعدادات. تبقى بياناتك متاحة.","Trial ended or license needs review. Activate PRO in Settings. Your records remain accessible."));
+   Activation();return false;
+  }
+  void Activation(){
+   Safe(()=>{
+    license.Allowed();
+    using(var d=new Form{Text=T("Activation PRO","تفعيل PRO","PRO activation"),StartPosition=FormStartPosition.CenterParent,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,ClientSize=new Size(680,350),BackColor=p.Bg,Font=Font}){
+     var table=Table(1,7);table.Padding=new Padding(14);R(table,42);R(table,40);R(table,45);R(table,35);R(table,63);R(table,52);RP(table);CP(table,100);d.Controls.Add(table);
+     Add(table,L(T("Licence / essai 48h","الترخيص / تجربة 48 ساعة","License / 48h trial")+" · "+license.LastStatus,16,true,p.Accent),0,0);
+     Add(table,L(T("Identifiant de l’appareil (à communiquer à ALOSTORA)","معرّف الجهاز لإرساله للمطور","Device ID (send to ALOSTORA)"),10),0,1);
+     var device=Input(license.Device,10);device.ReadOnly=true;Add(table,device,0,2);
+     Add(table,L(T("Clé d’activation reçue du propriétaire","رمز التفعيل من صاحب البرنامج","Activation key from the owner"),11),0,3);
+     var token=Input("",12);token.Multiline=true;token.MaxLength=2048;Add(table,token,0,4);
+     var actions=Table(3,1);CP(actions,33);CP(actions,34);CP(actions,33);RP(actions);
+     Add(actions,B(T("Copier ID","نسخ المعرّف","Copy ID"),()=>Clipboard.SetText(license.Device)),0,0);
+     Add(actions,B("WhatsApp",()=>Process.Start("https://wa.me/213655248301"),false,11),1,0);
+     Add(actions,B(T("Activer","تفعيل","Activate"),()=>{if(license.Activate(token.Text)){Msg(T("Licence activée.","تم التفعيل.","License activated."));d.Close();}else Msg(T("Clé invalide, expirée ou pour un autre PC.","رمز غير صحيح أو منتهٍ أو لجهاز آخر.","Invalid, expired or wrong-device key."));},true,11),2,0);Add(table,actions,0,5);
+     Add(table,L(T("Ne partagez jamais un PIN ou votre base de données.","لا تشارك PIN أو قاعدة البيانات.","Never share a PIN or your database."),10,false,p.Muted),0,6);d.ShowDialog(this);
+    }
+   });
   }
   void Configure(string op){Safe(()=>{var pr=P(op);var f=Prompt(op,new[]{"COM (ex. COM3)","Baud",T("Code USSD transfert","قالب USSD للتحويل","Transfer USSD template"),T("Code consultation solde","كود استعلام الرصيد","Balance query code")},new[]{pr.Port??"",pr.Baud.ToString(),pr.Template??"",pr.Balance??""});if(f==null)return;int speed;if((f[0]!=""&&!Rules.ValidPort(f[0]))||!Int32.TryParse(f[1],out speed)||!(new[]{9600,19200,38400,57600,115200}.Contains(speed))||(f[2]!=""&&!Rules.ValidTemplate(f[2]))||(f[3]!=""&&!Rules.ValidBalance(f[3])))throw new ArgumentException(T("Paramètres invalides. Les modèles nécessitent {num} et {amt}.","الإعدادات غير صحيحة؛ القالب يحتاج {num} و{amt}.","Invalid settings; template needs {num} and {amt}."));pr.Port=f[0].ToUpperInvariant();pr.Baud=speed;pr.Template=f[2];pr.Balance=f[3];verified=null;Save();ShowPage("settings");});}
   void Backup(){using(var d=new SaveFileDialog{Filter="XML|*.xml",FileName="Alostora-backup-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".xml",OverwritePrompt=true}){if(d.ShowDialog()!=DialogResult.OK)return;repo.Backup(d.FileName);Msg(T("Sauvegarde créée. Gardez-la privée.","تم النسخ الاحتياطي؛ احتفظ بالملف بشكل خاص.","Backup created. Keep it private."));}}

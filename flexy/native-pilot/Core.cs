@@ -74,10 +74,24 @@ namespace Alostora {
   }
   public static string Network(string response) {
    response=(response??"").ToLowerInvariant();
-   if(response.Contains("mobilis"))return "Mobilis";
-   if(response.Contains("djezzy"))return "Djezzy";
-   if(response.Contains("ooredoo")||response.Contains("nedjma"))return "Ooredoo";
+   if(response.Contains("mobilis")||Regex.IsMatch(response,@"(?<![0-9])60301(?![0-9])"))return "Mobilis";
+   if(response.Contains("djezzy")||Regex.IsMatch(response,@"(?<![0-9])60302(?![0-9])"))return "Djezzy";
+   if(response.Contains("ooredoo")||response.Contains("nedjma")||Regex.IsMatch(response,@"(?<![0-9])60303(?![0-9])"))return "Ooredoo";
    return "";
+  }
+  public static int Signal(string text) {
+   var m=Regex.Match(text??"",@"\+CSQ:\s*(\d{1,2})\s*,"); int value;
+   return m.Success && Int32.TryParse(m.Groups[1].Value,out value)&&value>=0&&value<=31?value:-1;
+  }
+  public static string DecodeUssd(string raw) {
+   if(String.IsNullOrWhiteSpace(raw))return "";
+   var m=Regex.Match(raw,@"\+CUSD:\s*(\d+)\s*,\s*""([^""\r\n]*)""(?:\s*,\s*(\d+))?");
+   if(!m.Success)return raw;
+   string message=m.Groups[2].Value;int dcs;
+   if(Int32.TryParse(m.Groups[3].Value,out dcs)&&(dcs==72||dcs==8)&&message.Length%4==0&&Regex.IsMatch(message,@"^[0-9a-fA-F]+$")){
+    try{byte[] bytes=new byte[message.Length/2];for(int i=0;i<bytes.Length;i++)bytes[i]=Convert.ToByte(message.Substring(i*2,2),16);message=Encoding.BigEndianUnicode.GetString(bytes);}catch{}
+   }
+   return "USSD status: "+m.Groups[1].Value+"\r\n"+message;
   }
   public static string Redact(string text,string pin,string code) {
    text=text??"";
@@ -98,6 +112,9 @@ namespace Alostora {
    check(Build("*123*{num}*{amt}*{pin}#","0550123456",100,"3456")=="*123*0550123456*100*3456#","build command");
    bool blocked=false;try{Build("*123*{num}*{amt}#","0550123456",501,"");}catch(ArgumentException){blocked=true;}check(blocked,"pilot limit");
    check(Network("+COPS: 0,0,\"Mobilis\"")=="Mobilis","network");
+   check(Network("+COPS: 0,2,\"60302\"")=="Djezzy"&&Network("+COPS: 0,2,\"60303\"")=="Ooredoo","numeric network");
+   check(Signal("+CSQ: 21,99")==21&&Signal("+CSQ: 99,99")==-1,"signal");
+   check(DecodeUssd("+CUSD: 0,\"06310635064A062F\",72").Contains("رصيد"),"Arabic response");
    check(Redact("echo 1234","1234","")=="echo [PIN]","redact");
    var dir=Path.Combine(Path.GetTempPath(),"AlostoraSelfTest-"+Guid.NewGuid().ToString("N"));
    try{var repo=new Repository(dir);repo.Db.Transfers.Add(new Transfer{Id="test",Status="PENDING",Amount=100});repo.Save();check(new Repository(dir).HasPending,"durable pending");repo.Db.Transfers[0].Status="CONFIRMED";repo.Save();check(!new Repository(dir).HasPending,"settlement");}
@@ -105,7 +122,7 @@ namespace Alostora {
   }
  }
  public class PortInfo {
-  public string Port, Name, Operator, Status; public bool Ready;
+  public string Port, Name, Operator, Status; public bool Ready; public int Signal=-1;
   public override string ToString(){return Port+(String.IsNullOrEmpty(Operator)?"":" · "+Operator)+(String.IsNullOrEmpty(Name)?"":" · "+Name);}
  }
  public static class Modem {
@@ -133,6 +150,9 @@ namespace Alostora {
    try{using(var q=new ManagementObjectSearcher("SELECT Name,AttachedTo FROM Win32_POTSModem"))using(var results=q.Get()){
     foreach(ManagementObject row in results){string port=Convert.ToString(row["AttachedTo"]);var p=ports.FirstOrDefault(x=>String.Equals(x.Port,port,StringComparison.OrdinalIgnoreCase));if(p!=null)p.Name=Convert.ToString(row["Name"]);}
    }}catch(ManagementException){}catch(UnauthorizedAccessException){}
+   try{using(var q=new ManagementObjectSearcher("SELECT Name FROM Win32_PnPEntity WHERE Name LIKE '%(COM%'"))using(var results=q.Get()){
+    foreach(ManagementObject row in results){string name=Convert.ToString(row["Name"]);if(!Regex.IsMatch(name,@"modem|AT port|PC UI interface",RegexOptions.IgnoreCase))continue;var match=Regex.Match(name,@"\((COM[0-9]+)\)",RegexOptions.IgnoreCase);if(!match.Success)continue;var p=ports.FirstOrDefault(x=>String.Equals(x.Port,match.Groups[1].Value,StringComparison.OrdinalIgnoreCase));if(p!=null&&String.IsNullOrEmpty(p.Name))p.Name=name;}
+   }}catch(ManagementException){}catch(UnauthorizedAccessException){}
    return ports;
   }
   public static PortInfo Inspect(string port,int baud) {
@@ -141,11 +161,20 @@ namespace Alostora {
     string at=Read(s,"AT",2500,false);if(!at.Contains("OK"))return p;
     string pin=Read(s,"AT+CPIN?",2800,false);
     string net=Read(s,"AT+COPS?",3500,false);
-    Read(s,"AT+CSQ",2000,false);
+    p.Signal=Rules.Signal(Read(s,"AT+CSQ",2000,false));
     p.Operator=Rules.Network(net);p.Ready=pin.IndexOf("+CPIN: READY",StringComparison.OrdinalIgnoreCase)>=0&&!String.IsNullOrEmpty(p.Operator);
     p.Status=p.Ready?"READY":"CHECK SIM/NETWORK";
    }
    return p;
+  }
+  public static string ReadInbox(string port,int baud,string carrier) {
+   using(var s=Open(port,baud)){
+    if(!Read(s,"AT",2500,false).Contains("OK"))throw new IOException("Modem not responding");
+    if(!Read(s,"AT+CPIN?",3500,false).Contains("+CPIN: READY"))throw new IOException("SIM not ready");
+    if(Rules.Network(Read(s,"AT+COPS?",3500,false))!=carrier)throw new IOException("Network not verified");
+    if(!Read(s,"AT+CMGF=1",3500,false).Contains("OK"))throw new IOException("SMS text mode unsupported");
+    return Read(s,"AT+CMGL=\"REC UNREAD\"",10000,false);
+   }
   }
   public static string Send(string port,int baud,string carrier,string code,string pin,bool query) {
    if(String.IsNullOrEmpty(code)||code.Length>150||!Regex.IsMatch(code,@"^[*#][0-9*#]+#$"))throw new ArgumentException("Invalid USSD command");
@@ -156,7 +185,8 @@ namespace Alostora {
     string net=Rules.Network(Read(s,"AT+COPS?",3500,false));
     if(net!=carrier)throw new IOException("Network not verified: "+(net==""?"unknown":net));
     // No automatic retry, second command, SMS, or success inferred from OK.
-    return Rules.Redact(Read(s,"AT+CUSD=1,\""+code+"\",15",45000,true),pin,code);
+    string raw=Read(s,"AT+CUSD=1,\""+code+"\",15",45000,true);
+    return Rules.Redact(Rules.DecodeUssd(Rules.Redact(raw,pin,code)),pin,code);
    }
   }
  }
