@@ -37,12 +37,12 @@ jobs:
           Copy-Item (Join-Path $src 'README_AR.txt') $out
           Copy-Item (Join-Path $src 'TEST_FIELD_AR.txt') $out
           Get-FileHash -Algorithm SHA256 $exe | Format-List | Out-File (Join-Path $out 'SHA256.txt')
-          Compress-Archive -Path (Join-Path $out '*') -DestinationPath (Join-Path $env:GITHUB_WORKSPACE 'ALOSTORA_GSM_FLEXY_PRO_RC1_Windows.zip') -Force
+          Compress-Archive -Path (Join-Path $out '*') -DestinationPath (Join-Path $env:GITHUB_WORKSPACE 'ALOSTORA_GSM_FLEXY_PRO_RC1_1_QuickAccess.zip') -Force
       - name: Upload compiled native RC and test record
         uses: actions/upload-artifact@v4
         with:
-          name: Alostora-GSM-Flexy-Pro-RC1
-          path: ALOSTORA_GSM_FLEXY_PRO_RC1_Windows.zip
+          name: Alostora-GSM-Flexy-Pro-RC1-1
+          path: ALOSTORA_GSM_FLEXY_PRO_RC1_1_QuickAccess.zip
       - name: Publish verified build as a FIELD TEST pre-release
         if: success() && github.ref == 'refs/heads/main'
         shell: powershell
@@ -50,7 +50,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $tag = "native-pro-rc1-${env:GITHUB_RUN_NUMBER}-${env:GITHUB_RUN_ATTEMPT}"
-          $zip = Join-Path $env:GITHUB_WORKSPACE 'ALOSTORA_GSM_FLEXY_PRO_RC1_Windows.zip'
-          gh release create $tag $zip --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --prerelease --title "ALOSTORA GSM FLEXY PRO - RC 1.0 (field trial)" --notes "Compiled on Windows and offline self-tests passed. Requires actual GSM modem and distributor codes; physical charging and OS compatibility remain unverified. Not a final commercial release. Includes the field-test checklist and SHA-256 record."
+          $tag = "native-pro-rc1-1-${env:GITHUB_RUN_NUMBER}-${env:GITHUB_RUN_ATTEMPT}"
+          $zip = Join-Path $env:GITHUB_WORKSPACE 'ALOSTORA_GSM_FLEXY_PRO_RC1_1_QuickAccess.zip'
+          gh release create $tag $zip --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --prerelease --title "ALOSTORA GSM FLEXY PRO - RC 1.1 Quick Access (field trial)" --notes "Compiled on Windows and offline self-tests passed, including quick access and day/night mode. Requires actual GSM modem and distributor codes; physical charging and OS compatibility remain unverified. Not a final commercial release. Includes the field-test checklist and SHA-256 record."
           if ($LASTEXITCODE -ne 0) { throw 'Pre-release publication failed' }
