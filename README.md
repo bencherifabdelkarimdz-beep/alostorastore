@@ -7,7 +7,9 @@
 - **منصّة الأسطورة** (`platform/`): تطبيق ويب تعليمي للرياضيات (PWA يعمل دون إنترنت) مبني على Firebase (مصادقة + Firestore)، منظّم حسب التوزيع السنوي للمنهج.
 - **متجر البرامج** (الصفحات الجذرية): صفحات عرض وتحميل لبرامج ويندوز (`GSM Flexy Pro`، `تيسير`، `education`، `حماية البيانات`...).
 
-🌐 **المباشر:** https://bencherifabdelkarimdz-beep.github.io/alostorastore/
+🌐 **الأسطورة تكنولوجي — الصفحة الرئيسية:** https://bencherifabdelkarimdz-beep.github.io/alostorastore/
+
+🛍️ **المتجر الرسمي:** https://bencherifabdelkarimdz-beep.github.io/alostorastore/store.html
 
 ## البنية
 
