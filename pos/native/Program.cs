@@ -14,7 +14,7 @@ namespace AlostoraPos {
   [STAThread] static void Main(string[] args) {
    if(args.Length>0&&args[0]=="--self-test"){
     string report=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"self-test-result.txt");
-    try{File.WriteAllText(report,SelfTest.Run(),Encoding.UTF8);Environment.Exit(0);}catch(Exception e){File.WriteAllText(report,e.ToString(),Encoding.UTF8);Environment.Exit(1);}return;
+    try{string result=SelfTest.Run();Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);result+="\r\n"+Window.UiSmoke();File.WriteAllText(report,result,Encoding.UTF8);Environment.Exit(0);}catch(Exception e){File.WriteAllText(report,e.ToString(),Encoding.UTF8);Environment.Exit(1);}return;
    }
    bool first;using(var mutex=new Mutex(true,@"Local\ALOSTORA_POS_MVP",out first)){
     if(!first){MessageBox.Show("ALOSTORA POS مفتوح بالفعل.");return;}
@@ -170,7 +170,7 @@ namespace AlostoraPos {
    var c=Card();Add(t,c,0,3);var details=Label("اسم المحل: "+D.Shop+"\n\nمجلد البيانات: "+store.Folder+"\n\nقارئ الباركود: USB أو Bluetooth بوضع لوحة المفاتيح (HID) مع لاحقة Enter. اختر حقل الباركود قبل المسح.\n\nالطباعة: اختر تعريف الطابعة المثبت في Windows ومقاس 58/80 مم. الطابعة الفعلية تحتاج الاختبار.\n\nالنسخة أولية؛ ليست نظام فواتير جبائية معتمداً ولا نسخة تجارية محمية بترخيص.",13,false,text,false);details.TextAlign=ContentAlignment.TopLeft;details.AutoEllipsis=false;c.Controls.Add(details);
   }
   List<string> ReceiptRows(Invoice i){
-   var rows=new List<string>{D.Shop,"ALOSTORA POS — إيصال بيع","رقم: "+i.Id,"التاريخ: "+i.Time.Substring(0,Math.Min(19,i.Time.Length)),"------------------------------"};
+   var rows=new List<string>{String.IsNullOrEmpty(i.Shop)?D.Shop:i.Shop,"ALOSTORA POS — إيصال بيع","رقم: "+i.Id,"التاريخ: "+i.Time.Substring(0,Math.Min(19,i.Time.Length)),"------------------------------"};
    foreach(var l in i.Lines){rows.Add(l.Name);rows.Add(l.Qty+" × "+Money(l.UnitPrice)+" = "+Money(l.Total));if(l.WarrantyDays>0)rows.Add("مدة الضمان: "+l.WarrantyDays+" يوم من تاريخ البيع");}
    rows.Add("------------------------------");rows.Add("الإجمالي: "+Money(i.Total));rows.Add("المستلم: "+Money(i.Paid));rows.Add("الباقي: "+Money(i.Change));rows.Add("شكراً لزيارتكم");rows.Add("إيصال داخلي — نسخة اختبار");return rows;
   }
@@ -180,6 +180,23 @@ namespace AlostoraPos {
     var preview=new RichTextBox{ReadOnly=true,BackColor=Color.White,ForeColor=text,Font=new Font("Segoe UI",12),RightToLeft=RightToLeft.Yes,BorderStyle=BorderStyle.FixedSingle,Text=String.Join(Environment.NewLine,ReceiptRows(i)),Margin=new Padding(12)};Add(t,preview,0,0);
     var bar=Bar(t,1);Action(bar,"طباعة 80 مم",()=>Print(i,315),true,135);Action(bar,"طباعة 58 مم",()=>Print(i,228),false,135);Action(bar,"إغلاق",()=>d.Close(),false,100);d.ShowDialog(this);
    }
+  }
+  public static string UiSmoke(){
+   string dir=Path.Combine(Path.GetTempPath(),"AlostoraPOS-UI-"+Guid.NewGuid().ToString("N"));
+   try {
+    var s=new Store(dir);s.Change(d=>Rules.AddProduct(d,"000123","Scan test",2,20m,35m,90));
+    using(var w=new Window(s)){
+      w.scan.Text="000123";var key=new KeyEventArgs(Keys.Enter);
+      typeof(Control).GetMethod("OnKeyDown",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).Invoke(w.scan,new object[]{key});
+      if(!key.SuppressKeyPress||w.cart.Count!=1||w.cart["000123"]!=1||w.cartGrid.Rows.Count!=1||w.scan.Text!="")throw new Exception("Barcode Enter UI smoke failed");
+      if(s.Data.Invoices.Count!=0||s.Data.Products[0].Stock!=2)throw new Exception("Scan committed a sale");
+      w.scan.Text="UNKNOWN";w.ScanItem();if(w.cart.Count!=1||w.cart["000123"]!=1)throw new Exception("Unknown scan mutated cart");
+      foreach(var page in new[]{"home","stock","invoices","expenses","repairs","settings","cashier"})w.ShowPage(page);
+      if(w.cart["000123"]!=1||w.cartGrid.Rows.Count!=1)throw new Exception("Cart lost across page switching");
+      w.cart.Clear();
+    }
+    return "PASS: WinForms controls constructed, simulated scanner Enter, unknown code blocked, no checkout on scan, all seven pages constructed, cart retained.";
+   }finally{Directory.Delete(dir,true);}
   }
   void Print(Invoice inv,int width){
    using(var doc=new PrintDocument())using(var dlg=new PrintDialog()){
