@@ -1,0 +1,31 @@
+name: RC1 isolated virtual modem test
+on:
+  push:
+    branches: ['test/virtual-modem-rc1']
+    paths: ['flexy/virtual-modem-test/**', '.github/workflows/virtual-modem-test.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  virtual-modem:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile exact production core with a test-only virtual serial port
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          $src = Join-Path $env:GITHUB_WORKSPACE 'flexy\native-pilot'
+          $test = Join-Path $env:GITHUB_WORKSPACE 'flexy\virtual-modem-test\ModemHarness.cs'
+          $exe = Join-Path $env:RUNNER_TEMP 'AlostoraVirtualModemTest.exe'
+          $sources = @('Core.cs','License.cs','PublicKey.cs') | ForEach-Object { (Join-Path $src $_) }
+          $sources += $test
+          $flags = @('/nologo','/utf8output','/codepage:65001','/target:exe',"/out:$exe",'/reference:System.dll','/reference:System.Core.dll','/reference:System.Xml.dll','/reference:System.Management.dll','/reference:System.Security.dll')
+          & $csc @flags @sources
+          if ($LASTEXITCODE -ne 0) { throw 'Compilation failed' }
+          & $exe
+          if ($LASTEXITCODE -ne 0) { throw 'Virtual modem regression failed' }
