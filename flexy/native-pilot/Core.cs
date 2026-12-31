@@ -22,7 +22,7 @@ namespace Alostora {
  public class Payment { public string Time, Phone; public decimal Amount; }
  public class Profile { public string Operator, Port, Template, Balance; public int Baud=115200; }
  public class Data {
-  public string Language="fr", Theme="Neon";
+  public string Language="fr", Theme="Neon", LastDarkTheme="Neon";
   public List<Transfer> Transfers=new List<Transfer>();
   public List<Profile> Profiles=new List<Profile>();
   public List<Customer> Customers=new List<Customer>();

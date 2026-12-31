@@ -15,7 +15,7 @@ namespace Alostora {
   [STAThread] static void Main(string[] args) {
    if(args.Length>0&&args[0]=="--self-test"){
     string report=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"self-test-result.txt");
-    try{Rules.SelfTest();LicenseState.SelfTest();File.WriteAllText(report,"PASS: number normalization, operator/network identity, signal, UCS2, transfer validation, persistence and RSA license checks.");Environment.Exit(0);}
+    try{Rules.SelfTest();LicenseState.SelfTest();Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);MainForm.QuickAccessSelfTest();File.WriteAllText(report,"PASS: number normalization, operator/network identity, signal, UCS2, transfer validation, persistence and RSA license checks.\r\nPASS: quick-access toolbar, navigation shortcuts, day/night persistence, legacy XML compatibility, and no direct charging shortcut.");Environment.Exit(0);}
     catch(Exception ex){try{File.WriteAllText(report,ex.ToString());}catch{}Environment.Exit(1);}return;
    }
    bool first;using(var mutex=new Mutex(true,@"Local\ALOSTORA_FLEXY_NATIVE_PILOT",out first)){
@@ -29,10 +29,14 @@ namespace Alostora {
  class Palette {
   public Color Bg, Side, Surface, Field, Line, Accent, Text, Muted;
   static Color H(string s){return ColorTranslator.FromHtml(s);}
-  public Palette(string bg,string side,string surface,string field,string line,string accent){Bg=H(bg);Side=H(side);Surface=H(surface);Field=H(field);Line=H(line);Accent=H(accent);Text=H("#EAF3FC");Muted=H("#9CB4C7");}
-  public static readonly string[] Names={"Neon","Obsidian","Midnight","Graphite","Deep Emerald","Imperial Violet","Dark Sapphire"};
+  public Palette(string bg,string side,string surface,string field,string line,string accent,string text="#EAF3FC",string muted="#9CB4C7"){Bg=H(bg);Side=H(side);Surface=H(surface);Field=H(field);Line=H(line);Accent=H(accent);Text=H(text);Muted=H(muted);}
+  public const string Day="Daylight";
+  public static readonly string[] Names={"Neon","Obsidian","Midnight","Graphite","Deep Emerald","Imperial Violet","Dark Sapphire",Day};
+  public static bool IsNight(string name){return Names.Contains(name)&&name!=Day;}
+  public static string SafeDark(string name){return IsNight(name)?name:"Neon";}
   public static Palette Get(string name){
    switch(name){
+    case Day:return new Palette("#EEF3F8","#DBE6F0","#FFFFFF","#F8FAFD","#C3D3E1","#075F70","#172E42","#405C70");
     case "Obsidian":return new Palette("#050608","#0B0D10","#11151A","#0A0C0F","#27343A","#00F0CF");
     case "Midnight":return new Palette("#020611","#061022","#09182C","#050D19","#1B3C5B","#38CFFD");
     case "Graphite":return new Palette("#08090C","#101114","#1A1B21","#0F1014","#3A3F4A","#D1E5E9");
@@ -78,14 +82,15 @@ namespace Alostora {
  }
  class MainForm:Form {
   readonly Repository repo; readonly LicenseState license; readonly System.Windows.Forms.Timer portWatch=new System.Windows.Forms.Timer(); Data D {get{return repo.Db;}}
-  Palette p; TableLayoutPanel root,head,body; Panel page; FlowLayoutPanel nav;
+  Palette p; TableLayoutPanel root,head,quickBar,body; Panel page; FlowLayoutPanel nav; Label licenseStatus;
+  const string OfficialStore="https://bencherifabdelkarimdz-beep.github.io/alostorastore/";
   ComboBox languages,themes,ports; Label modemStatus,carrierHint; TextBox phone,amount; Button send,probe,scan,balance;
   readonly Dictionary<string,Button> carrierButtons=new Dictionary<string,Button>();
   List<PortInfo> discovered=new List<PortInfo>(); PortInfo verified;
   string active="flexy",carrier="Ooredoo",phoneValue="",amountValue="100",portValue="";
   bool busy, building; DataGridView recent,ledgerGrid;
   public MainForm(Repository r){
-   repo=r;license=new LicenseState(repo.Folder);license.Allowed();Text="ALOSTORA GSM FLEXY PRO — Field RC 1.0";StartPosition=FormStartPosition.CenterScreen;MinimumSize=new Size(1050,670);Size=new Size(1350,820);Font=new Font("Segoe UI",11);AutoScaleMode=AutoScaleMode.Dpi;
+   repo=r;license=new LicenseState(repo.Folder);license.Allowed();Text="ALOSTORA GSM FLEXY PRO — Field RC 1.1";StartPosition=FormStartPosition.CenterScreen;MinimumSize=new Size(1050,670);Size=new Size(1350,820);Font=new Font("Segoe UI",11);AutoScaleMode=AutoScaleMode.Dpi;
    FormClosing+=(s,e)=>{if(busy){e.Cancel=true;MessageBox.Show(T("Une opération est en cours.","عملية قيد التنفيذ.","An operation is running."));}};
    Shown+=(s,e)=>{RefreshPorts();portWatch.Interval=4000;portWatch.Tick+=(a,b)=>{if(busy||active!="flexy")return;try{var current=System.IO.Ports.SerialPort.GetPortNames().Where(Rules.ValidPort).OrderBy(x=>x).ToArray();if(!current.SequenceEqual(discovered.Select(x=>x.Port).OrderBy(x=>x),StringComparer.OrdinalIgnoreCase))RefreshPorts();}catch{}};portWatch.Start();};FormClosed+=(s,e)=>{portWatch.Stop();portWatch.Dispose();};BuildShell();
   }
@@ -117,24 +122,58 @@ namespace Alostora {
   void Remember(){if(phone!=null&&!phone.IsDisposed)phoneValue=phone.Text;if(amount!=null&&!amount.IsDisposed)amountValue=amount.Text;if(ports!=null&&!ports.IsDisposed&&ports.SelectedItem!=null)portValue=ports.SelectedItem.ToString();}
   void Save(){repo.Save();}
   void BuildShell(){
-   Remember();building=true;p=Palette.Get(D.Theme);SuspendLayout();var old=Controls.Cast<Control>().ToArray();Controls.Clear();foreach(var c in old)c.Dispose();
-   BackColor=p.Bg;root=Table(1,3);CP(root,100);R(root,77);RP(root);R(root,38);Controls.Add(root);
+   Remember();building=true;if(!Palette.Names.Contains(D.Theme))D.Theme="Neon";p=Palette.Get(D.Theme);SuspendLayout();var old=Controls.Cast<Control>().ToArray();Controls.Clear();foreach(var c in old)c.Dispose();
+   BackColor=p.Bg;root=Table(1,4);CP(root,100);R(root,77);R(root,53);RP(root);R(root,38);Controls.Add(root);
    head=Table(5,1);head.BackColor=p.Side;CP(head,100);C(head,260);C(head,125);C(head,145);C(head,16);RP(head);
    var logo=L("◆  ALOSTORA GSM FLEXY PRO",21,true,p.Accent);logo.TextAlign=ContentAlignment.MiddleLeft;logo.Padding=new Padding(17,0,0,0);Add(head,logo,0,0);
    var stamp=new Label{Text=T("Programmé par le professeur\nAbdelkarim Bencherif","برمجة الأستاذ\nبن شريف عبد الكريم","Developed by Prof.\nAbdelkarim Bencherif"),ForeColor=Color.FromArgb(255,100,103),BackColor=Color.FromArgb(38,12,20),Font=new Font("Segoe UI",10,FontStyle.Bold),TextAlign=ContentAlignment.MiddleCenter,BorderStyle=BorderStyle.FixedSingle,Margin=new Padding(7,12,9,12),Dock=DockStyle.Fill};stamp.Paint+=(a,e)=>{using(var red=new Pen(Color.FromArgb(230,62,62),2))e.Graphics.DrawRectangle(red,1,1,stamp.Width-3,stamp.Height-3);};Add(head,stamp,1,0);
    languages=Combo(new[]{"Français","العربية","English"},D.Language=="ar"?"العربية":D.Language=="en"?"English":"Français");Add(head,languages,2,0);
    themes=Combo(Palette.Names,D.Theme);Add(head,themes,3,0);
    languages.SelectedIndexChanged+=(s,e)=>{if(building)return;D.Language=languages.SelectedIndex==1?"ar":languages.SelectedIndex==2?"en":"fr";Safe(Save);BuildShell();};
-   themes.SelectedIndexChanged+=(s,e)=>{if(building)return;D.Theme=themes.SelectedItem.ToString();Safe(Save);BuildShell();};
+   themes.SelectedIndexChanged+=(s,e)=>{if(building||themes.SelectedItem==null)return;Safe(()=>SetTheme(themes.SelectedItem.ToString()));};
    Add(root,head,0,0);
+   quickBar=Table(5,1);quickBar.BackColor=p.Side;quickBar.Padding=new Padding(12,1,12,1);for(int i=0;i<5;i++)CP(quickBar,20);RP(quickBar);
+   Quick("activation",T("Activer PRO · F8","تفعيل PRO · F8","Activate PRO · F8"),Activation,0,true);
+   Quick("store",T("Boutique officielle · F10","المتجر الرسمي · F10","Official store · F10"),OpenStore,1);
+   Quick("theme",T("Thèmes · F9","تغيير الثيم · F9","Themes · F9"),ChooseTheme,2);
+   Quick("mode",D.Theme==Palette.Day?T("Mode nuit · F11","الوضع الليلي · F11","Night mode · F11"):T("Mode jour · F11","الوضع النهاري · F11","Day mode · F11"),ToggleNight,3);
+   Quick("shortcuts",T("Raccourcis · F1","الاختصارات · F1","Shortcuts · F1"),Shortcuts,4);
+   Add(root,quickBar,0,1);
    body=Table(2,1);C(body,216);CP(body,100);RP(body);
    nav=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,Padding=new Padding(8,20,8,10),BackColor=p.Side};
    AddNav("dashboard","◉  "+T("Tableau de bord","لوحة القيادة","Dashboard"));AddNav("flexy","↔  Flexy");AddNav("clients","◉  "+T("Clients","الزبائن","Customers"));AddNav("stock","□  "+T("Stock","المخزون","Stock"));AddNav("sales","▣  "+T("Caisse","نقطة البيع","Sales"));AddNav("repairs","⌁  "+T("Réparation","الصيانة","Repairs"));AddNav("history","≡  "+T("Historique","سجل العمليات","History"));AddNav("settings","⚙  "+T("Paramètres","الإعدادات","Settings"));
-   Add(body,nav,0,0);page=new Panel{Dock=DockStyle.Fill,Padding=new Padding(20,18,20,14),BackColor=p.Bg};Add(body,page,1,0);Add(root,body,0,1);
+   Add(body,nav,0,0);page=new Panel{Dock=DockStyle.Fill,Padding=new Padding(20,18,20,14),BackColor=p.Bg};Add(body,page,1,0);Add(root,body,0,2);
    var footer=Table(2,1);CP(footer,100);C(footer,270);RP(footer);footer.BackColor=p.Side;
-   var cap=L(T("RC 1.0 · Aucun transfert n'est confirmé automatiquement","نسخة ميدانية 1.0 · لا تأكيد تلقائي للشحن","FIELD RC 1.0 · No automatic confirmation")+" · "+license.LastStatus,9,false,p.Muted);cap.Padding=new Padding(12,0,0,0);Add(footer,cap,0,0);
-   var contact=B("WhatsApp  0655 24 83 01",()=>Safe(()=>Process.Start("https://wa.me/213655248301")),false,9);Add(footer,contact,1,0);Add(root,footer,0,2);
+   licenseStatus=L("",9,false,p.Muted);licenseStatus.Padding=new Padding(12,0,0,0);RefreshLicenseStatus();Add(footer,licenseStatus,0,0);
+   var contact=B("WhatsApp  0655 24 83 01",()=>Safe(()=>Process.Start("https://wa.me/213655248301")),false,9);Add(footer,contact,1,0);Add(root,footer,0,3);
    ShowPage(active);building=false;ResumeLayout(true);
+  }
+  void Quick(string tag,string title,Action action,int col,bool primary=false){var b=B(title,()=>{if(!busy)Safe(action);},primary,11);b.Tag=tag;b.AccessibleName=title;Add(quickBar,b,col,0);}
+  void RefreshLicenseStatus(){if(licenseStatus!=null&&!licenseStatus.IsDisposed)licenseStatus.Text=T("RC 1.1 · Aucun transfert n’est confirmé automatiquement","نسخة ميدانية 1.1 · لا تأكيد تلقائي للشحن","FIELD RC 1.1 · No automatic confirmation")+" · "+license.LastStatus;}
+  void OpenStore(){Safe(()=>Process.Start(new ProcessStartInfo(OfficialStore){UseShellExecute=true}));}
+  void SetTheme(string name){
+   if(!Palette.Names.Contains(name)||busy)return;
+   string old=D.Theme,oldDark=D.LastDarkTheme;
+   if(Palette.IsNight(old))D.LastDarkTheme=old;
+   if(Palette.IsNight(name))D.LastDarkTheme=name;
+   D.Theme=name;
+   try{Save();}catch{D.Theme=old;D.LastDarkTheme=oldDark;BuildShell();throw;}
+   BuildShell();
+  }
+  void ToggleNight(){SetTheme(D.Theme==Palette.Day?Palette.SafeDark(D.LastDarkTheme):Palette.Day);}
+  void ChooseTheme(){
+   using(var dlg=new Form{Text=T("Choisir un thème","اختر الثيم","Choose a theme"),StartPosition=FormStartPosition.CenterParent,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,ShowInTaskbar=false,ClientSize=new Size(520,170),BackColor=p.Bg,Font=Font}){
+    var t=Table(1,3);t.Padding=new Padding(12);CP(t,100);R(t,38);R(t,48);RP(t);dlg.Controls.Add(t);
+    Add(t,L(T("7 thèmes sombres + mode jour","سبعة ثيمات داكنة + الوضع النهاري","7 dark themes + day mode"),12,true),0,0);var combo=Combo(Palette.Names,D.Theme);Add(t,combo,0,1);
+    Add(t,B(T("Appliquer","تطبيق","Apply"),()=>{dlg.DialogResult=DialogResult.OK;dlg.Close();},true),0,2);
+    if(dlg.ShowDialog(this)==DialogResult.OK&&combo.SelectedItem!=null)SetTheme(combo.SelectedItem.ToString());
+   }
+  }
+  void Shortcuts(){Msg(T("F1 · Raccourcis\nF2 · Flexy\nF3 · Clients\nF4 · Stock\nF5 · Détecter modem\nF6 · Caisse\nF7 · Historique\nF8 · Activation\nF9 · Thèmes\nF10 · Boutique\nF11 · Jour/Nuit\nF12 · Paramètres\nCtrl+B · Sauvegarde\nAucun raccourci d’envoi réel.","F1 · الاختصارات\nF2 · الشحن\nF3 · الزبائن\nF4 · المخزون\nF5 · كشف المودام\nF6 · نقطة البيع\nF7 · سجل العمليات\nF8 · التفعيل\nF9 · الثيمات\nF10 · المتجر\nF11 · نهاري/ليلي\nF12 · الإعدادات\nCtrl+B · النسخ الاحتياطي\nلا اختصار لإرسال الرصيد الحقيقي.","F1 · Shortcuts\nF2 · Flexy\nF3 · Customers\nF4 · Stock\nF5 · Detect modem\nF6 · Sales\nF7 · History\nF8 · Activation\nF9 · Themes\nF10 · Store\nF11 · Day/Night\nF12 · Settings\nCtrl+B · Backup\nNo direct real transfer shortcut."));}
+  static string Shortcut(Keys key){switch(key){case Keys.F1:return "shortcuts";case Keys.F2:return "flexy";case Keys.F3:return "clients";case Keys.F4:return "stock";case Keys.F5:return "detect";case Keys.F6:return "sales";case Keys.F7:return "history";case Keys.F8:return "activation";case Keys.F9:return "theme";case Keys.F10:return "store";case Keys.F11:return "mode";case Keys.F12:return "settings";case Keys.Control|Keys.B:return "backup";default:return "";}}
+  protected override bool ProcessCmdKey(ref Message msg,Keys keyData){
+   string k=Shortcut(keyData);if(k=="")return base.ProcessCmdKey(ref msg,keyData);if(busy||building)return true;
+   Safe(()=>{switch(k){case "shortcuts":Shortcuts();break;case "activation":Activation();break;case "store":OpenStore();break;case "theme":ChooseTheme();break;case "mode":ToggleNight();break;case "backup":Backup();break;case "detect":ShowPage("flexy");RefreshPorts();break;default:ShowPage(k);break;}});return true;
   }
   void AddNav(string key,string text){var b=B(text,()=>{Remember();active=key;ShowPage(key);});b.Width=192;b.Height=51;b.TextAlign=ContentAlignment.MiddleLeft;b.Padding=new Padding(10,0,0,0);b.Tag=key;nav.Controls.Add(b);}
   void ShowPage(string key){
@@ -180,7 +219,7 @@ namespace Alostora {
   }
   string ChosenPort(){return ports!=null&&!ports.IsDisposed&&ports.SelectedItem!=null?ports.SelectedItem.ToString():portValue;}
   Profile P(string op){var v=D.Profiles.FirstOrDefault(x=>x.Operator==op);if(v==null){v=new Profile{Operator=op,Port="",Template="",Balance=""};D.Profiles.Add(v);}return v;}
-  void Busy(bool value){busy=value;nav.Enabled=!value;head.Enabled=!value;page.Enabled=!value;UseWaitCursor=value;}
+  void Busy(bool value){busy=value;nav.Enabled=!value;head.Enabled=!value;if(quickBar!=null)quickBar.Enabled=!value;page.Enabled=!value;UseWaitCursor=value;}
   void Work<TV>(Func<TV> job,Action<TV,Exception> done) {
    if(busy)return;Busy(true);ThreadPool.QueueUserWorkItem(_=>{TV data=default(TV);Exception error=null;try{data=job();}catch(Exception e){error=e;}
     if(!IsDisposed&&IsHandleCreated)try{BeginInvoke((MethodInvoker)(()=>{Busy(false);done(data,error);}));}catch(InvalidOperationException){}
@@ -352,12 +391,35 @@ namespace Alostora {
      var actions=Table(3,1);CP(actions,33);CP(actions,34);CP(actions,33);RP(actions);
      Add(actions,B(T("Copier ID","نسخ المعرّف","Copy ID"),()=>Clipboard.SetText(license.Device)),0,0);
      Add(actions,B("WhatsApp",()=>Process.Start("https://wa.me/213655248301"),false,11),1,0);
-     Add(actions,B(T("Activer","تفعيل","Activate"),()=>{if(license.Activate(token.Text)){Msg(T("Licence activée.","تم التفعيل.","License activated."));d.Close();}else Msg(T("Clé invalide, expirée ou pour un autre PC.","رمز غير صحيح أو منتهٍ أو لجهاز آخر.","Invalid, expired or wrong-device key."));},true,11),2,0);Add(table,actions,0,5);
-     Add(table,L(T("Ne partagez jamais un PIN ou votre base de données.","لا تشارك PIN أو قاعدة البيانات.","Never share a PIN or your database."),10,false,p.Muted),0,6);d.ShowDialog(this);
+     Add(actions,B(T("Activer","تفعيل","Activate"),()=>{if(license.Activate(token.Text)){RefreshLicenseStatus();Msg(T("Licence activée.","تم التفعيل.","License activated."));d.Close();}else Msg(T("Clé invalide, expirée ou pour un autre PC.","رمز غير صحيح أو منتهٍ أو لجهاز آخر.","Invalid, expired or wrong-device key."));},true,11),2,0);Add(table,actions,0,5);
+     Add(table,L(T("Ne partagez jamais un PIN ou votre base de données.","لا تشارك PIN أو قاعدة البيانات.","Never share a PIN or your database."),10,false,p.Muted),0,6);d.ShowDialog(this);RefreshLicenseStatus();
     }
    });
   }
   void Configure(string op){Safe(()=>{var pr=P(op);var f=Prompt(op,new[]{"COM (ex. COM3)","Baud",T("Code USSD transfert","قالب USSD للتحويل","Transfer USSD template"),T("Code consultation solde","كود استعلام الرصيد","Balance query code")},new[]{pr.Port??"",pr.Baud.ToString(),pr.Template??"",pr.Balance??""});if(f==null)return;int speed;if((f[0]!=""&&!Rules.ValidPort(f[0]))||!Int32.TryParse(f[1],out speed)||!(new[]{9600,19200,38400,57600,115200}.Contains(speed))||(f[2]!=""&&!Rules.ValidTemplate(f[2]))||(f[3]!=""&&!Rules.ValidBalance(f[3])))throw new ArgumentException(T("Paramètres invalides. Les modèles nécessitent {num} et {amt}.","الإعدادات غير صحيحة؛ القالب يحتاج {num} و{amt}.","Invalid settings; template needs {num} and {amt}."));pr.Port=f[0].ToUpperInvariant();pr.Baud=speed;pr.Template=f[2];pr.Balance=f[3];verified=null;Save();ShowPage("settings");});}
+  public static void QuickAccessSelfTest(){
+   Action<bool,string> check=(v,m)=>{if(!v)throw new Exception(m);};
+   var folder=Path.Combine(Path.GetTempPath(),"AlostoraQuickAccess-"+Guid.NewGuid().ToString("N"));
+   try{
+    Directory.CreateDirectory(folder);
+    // Create legacy data with no LastDarkTheme member to test backwards compatibility.
+    File.WriteAllText(Path.Combine(folder,"data.xml"),"<?xml version=\"1.0\"?><Data><Language>ar</Language><Theme>Obsidian</Theme></Data>");
+    var repo=new Repository(folder);check(repo.Db.Theme=="Obsidian"&&repo.Db.LastDarkTheme=="Neon","legacy XML");
+    repo.Db.Transfers.Add(new Transfer{Id="test",Status="PENDING",Amount=100});repo.Save();
+    using(var f=new MainForm(repo)){
+     check(f.quickBar.Controls.OfType<Button>().Count()==5,"toolbar count");
+     foreach(string name in new[]{"activation","store","theme","mode","shortcuts"})check(f.quickBar.Controls.OfType<Button>().Any(b=>(string)b.Tag==name),"missing "+name);
+     check(f.root.RowCount==4&&f.root.GetPositionFromControl(f.quickBar).Row==1,"main toolbar position");
+     check(Shortcut(Keys.F8)=="activation"&&Shortcut(Keys.F10)=="store"&&Shortcut(Keys.F11)=="mode"&&Shortcut(Keys.Control|Keys.B)=="backup","shortcut mapping");
+     check(Shortcut(Keys.Enter)==""&&Shortcut(Keys.Space)==""&&Shortcut(Keys.Control|Keys.Enter)=="","no send shortcut");
+     f.SetTheme("Dark Sapphire");f.ToggleNight();check(repo.Db.Theme==Palette.Day&&new Repository(folder).Db.LastDarkTheme=="Dark Sapphire","day persistence");
+     f.ToggleNight();check(repo.Db.Theme=="Dark Sapphire"&&new Repository(folder).Db.Theme=="Dark Sapphire","night restoration");
+     check(f.repo.HasPending&&f.repo.Db.Transfers[0].Id=="test","pending data preserved");
+     foreach(string lang in new[]{"ar","fr","en"}){repo.Db.Language=lang;f.BuildShell();check(f.quickBar.Controls.OfType<Button>().All(b=>!String.IsNullOrEmpty(b.Text)),"localized toolbar");}
+     foreach(string key in new[]{"dashboard","clients","stock","sales","history","settings","flexy"})f.ShowPage(key);
+    }
+   }finally{if(Directory.Exists(folder))Directory.Delete(folder,true);}
+  }
   void Backup(){using(var d=new SaveFileDialog{Filter="XML|*.xml",FileName="Alostora-backup-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".xml",OverwritePrompt=true}){if(d.ShowDialog()!=DialogResult.OK)return;repo.Backup(d.FileName);Msg(T("Sauvegarde créée. Gardez-la privée.","تم النسخ الاحتياطي؛ احتفظ بالملف بشكل خاص.","Backup created. Keep it private."));}}
  }
 }
