@@ -1,0 +1,44 @@
+name: Build ALOSTORA POS Preview
+on:
+  push:
+    branches: ['alostora-pos-mvp']
+    paths:
+      - 'pos/native/**'
+      - '.github/workflows/alostora-pos.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows-pos:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile and verify independent Windows POS
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $src = Join-Path $env:GITHUB_WORKSPACE 'pos\native'
+          $out = Join-Path $env:GITHUB_WORKSPACE 'pos-output'
+          New-Item -ItemType Directory -Path $out -Force | Out-Null
+          $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          if (!(Test-Path $csc)) { $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe' }
+          $exe = Join-Path $out 'AlostoraPOS.exe'
+          $sources = @('Core.cs','Program.cs') | ForEach-Object { (Join-Path $src $_) }
+          $flags = @('/nologo','/utf8output','/codepage:65001','/optimize+','/target:winexe','/platform:anycpu',"/out:$exe",'/reference:System.dll','/reference:System.Core.dll','/reference:System.Drawing.dll','/reference:System.Windows.Forms.dll','/reference:System.Xml.dll')
+          & $csc @flags @sources
+          if ($LASTEXITCODE -ne 0) { throw 'Compilation failed' }
+          $test = Start-Process -FilePath $exe -ArgumentList '--self-test' -Wait -PassThru
+          $report = Join-Path $out 'self-test-result.txt'
+          if (Test-Path $report) { Get-Content $report }
+          if ($test.ExitCode -ne 0) { throw 'POS self-test failed' }
+          Copy-Item (Join-Path $src 'README_AR.txt') $out
+          Get-FileHash -Algorithm SHA256 $exe | Format-List | Out-File (Join-Path $out 'SHA256.txt')
+      - name: Upload verified POS trial package
+        uses: actions/upload-artifact@v4
+        with:
+          name: ALOSTORA_POS_Preview_1_Windows
+          path: pos-output/*
+          retention-days: 30
