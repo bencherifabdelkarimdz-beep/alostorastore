@@ -52,5 +52,5 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $tag = "native-pro-rc1-${env:GITHUB_RUN_NUMBER}-${env:GITHUB_RUN_ATTEMPT}"
           $zip = Join-Path $env:GITHUB_WORKSPACE 'ALOSTORA_GSM_FLEXY_PRO_RC1_Windows.zip'
-          gh release create $tag $zip --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --prerelease --title "ALOSTORA GSM FLEXY PRO — RC 1.0 (field trial)" --notes "Compiled on Windows and offline self-tests passed. Requires actual GSM modem and distributor codes; physical charging and OS compatibility remain unverified. Not a final commercial release. Includes the field-test checklist and SHA-256 record."
+          gh release create $tag $zip --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --prerelease --title "ALOSTORA GSM FLEXY PRO - RC 1.0 (field trial)" --notes "Compiled on Windows and offline self-tests passed. Requires actual GSM modem and distributor codes; physical charging and OS compatibility remain unverified. Not a final commercial release. Includes the field-test checklist and SHA-256 record."
           if ($LASTEXITCODE -ne 0) { throw 'Pre-release publication failed' }
