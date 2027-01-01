@@ -1,0 +1,10 @@
+/* ALOSTORA TECHNOLOGIE – shared cyber identity */
+.brand.company-brand{display:inline-flex;align-items:center;flex:0 0 auto;padding:0;border:0;background:#0a1928;border-radius:10px;line-height:0;overflow:hidden}
+.brand.company-brand img{display:block;width:auto;height:54px;max-width:100%}
+.company-emblem{display:block;width:min(100%,320px);height:auto;margin:0 0 18px;border-radius:16px}
+.company-store-intro{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(220px,330px)!important;align-items:center;gap:30px!important}
+.company-store-intro .company-emblem{width:100%;margin:0;justify-self:center}
+.company-footer-mark{display:block;width:min(100%,240px);height:auto;margin:0 0 12px;border-radius:9px}
+.company-footer-link{display:block;width:fit-content;line-height:0;max-width:100%}
+@media(max-width:850px){.company-store-intro{grid-template-columns:minmax(0,1fr)!important}.company-store-intro .company-emblem{width:min(100%,280px);justify-self:start}.company-emblem{width:min(100%,250px)}}
+@media(max-width:480px){.brand.company-brand img{height:48px}.company-emblem{width:min(100%,220px)}}
