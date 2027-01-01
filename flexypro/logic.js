@@ -3,9 +3,9 @@
 
 // المتعاملون الافتراضيون (قابلون للتعديل من الإعدادات). القوالب حسب صيغ الشبكات الجزائرية.
 export const DEFAULT_OPERATORS = {
-  mobilis: { name: 'موبيليس', prefixes: ['06'], ussd: '*630*{n}*04*{a}*{pin}#', pin: '11111', profit: 5, color: '#1f8a4c', balUssd: '*222#' },
-  djezzy: { name: 'جازي', prefixes: ['07'], ussd: '*770*{n}*{a}*{pin}#', pin: '00000', profit: 5, color: '#d4361e', balUssd: '*710#' },
-  ooredoo: { name: 'أوريدو', prefixes: ['05'], ussd: '*580*{n}*{a}*{pin}#', pin: '0000', profit: 5, color: '#c8102e', balUssd: '*222#' },
+  mobilis: { name: 'موبيليس', prefixes: ['06'], ussd: '*630*{n}*04*{a}*{pin}#', pin: '', profit: 5, color: '#1f8a4c', balUssd: '*222#' },
+  djezzy: { name: 'جازي', prefixes: ['07'], ussd: '*770*{n}*{a}*{pin}#', pin: '', profit: 5, color: '#d4361e', balUssd: '*710#' },
+  ooredoo: { name: 'أوريدو', prefixes: ['05'], ussd: '*580*{n}*{a}*{pin}#', pin: '', profit: 5, color: '#c8102e', balUssd: '*222#' },
 };
 
 export const OP_KEYS = Object.keys(DEFAULT_OPERATORS);
@@ -41,11 +41,15 @@ export function templateFor(op, type = 'normal') {
   return op.ussd || '';
 }
 
+// لا تُنشر رموز PIN؛ يضبط التاجر الرمز الخاص بشريحته من الإعدادات.
+export function hasRequiredPin(op,type='normal'){const tpl=templateFor(op,type)||op?.ussd||'';return !tpl.includes('{pin}')||/^\d{1,12}$/.test(String(op?.pin||''));}
+
 // بناء كود USSD من قالب المتعامل. amount بالدينار (عدد صحيح). type: normal|sub|intl.
 export function buildUssd(opKey, phone, amount, operators = DEFAULT_OPERATORS, type = 'normal') {
   const op = operators[opKey];
   if (!op) throw new Error('متعامل غير معروف: ' + opKey);
   const tpl = templateFor(op, type) || op.ussd;
+  if(!hasRequiredPin(op,type))throw new Error('PIN_REQUIRED');
   const n = normalizePhone(phone);
   return tpl.replace('{n}', n).replace('{a}', String(amount)).replace('{pin}', op.pin ?? '');
 }
@@ -99,16 +103,15 @@ export function rangeStart(period, now = Date.now()) {
 
 // تجميع تقرير على العمليات ضمن مدة: الإجمالي والأرباح والعدد وتوزيع المتعاملين.
 export function report(txns, period = 'day', now = Date.now()) {
-  const from = rangeStart(period, now);
-  const list = (txns || []).filter((t) => Number(t.ts) >= from && t.status !== 'cancelled');
-  const sum = (f) => list.reduce((s, t) => s + Number(f(t) || 0), 0);
-  const byOp = {};
-  for (const t of list) {
-    const k = t.op || 'other';
-    byOp[k] = byOp[k] || { count: 0, sales: 0, profit: 0 };
-    byOp[k].count++; byOp[k].sales += Number(t.amount || 0); byOp[k].profit += Number(t.profit || 0);
+  const from = rangeStart(period, now), byOp = {};
+  let count=0,sales=0,profit=0;
+  for(const t of txns || []) {
+    if(Number(t.ts)<from || !['done','debt'].includes(t.status)) continue;
+    const a=Number(t.amount||0),p=Number(t.profit||0),k=t.op||'other';
+    count++;sales+=a;profit+=p;
+    const b=byOp[k]||(byOp[k]={count:0,sales:0,profit:0});b.count++;b.sales+=a;b.profit+=p;
   }
-  return { from, count: list.length, sales: sum((t) => t.amount), profit: sum((t) => t.profit), byOp };
+  return {from,count,sales,profit,byOp};
 }
 
 // تصدير العمليات إلى CSV (مع ترويسة عربية).
@@ -116,7 +119,7 @@ export function toCsv(txns) {
   const head = ['التاريخ', 'الوقت', 'الرقم', 'المتعامل', 'المبلغ', 'الربح', 'الحالة'];
   const rows = (txns || []).map((t) => {
     const d = new Date(Number(t.ts));
-    const esc = (v) => '"' + String(v).replace(/"/g, '""') + '"';
+    const esc = (v) => { let s=String(v??''); if(typeof v!=='number' && /^[=+\-@\t\r]/.test(s))s="'"+s; return '"' + s.replace(/"/g, '""') + '"'; };
     return [d.toLocaleDateString('en-GB'), d.toLocaleTimeString('en-GB'), normalizePhone(t.phone), (DEFAULT_OPERATORS[t.op] || {}).name || t.op, t.amount, t.profit, t.status].map(esc).join(',');
   });
   return [head.join(','), ...rows].join('\r\n');

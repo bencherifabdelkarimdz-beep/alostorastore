@@ -5,24 +5,26 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>شاشة الزبون — GSM Flexy Pro</title>
 <style>
-  :root { --green:#1f6f4a; --gold:#b98622; }
+  :root { --green:#27e4c0; --gold:#7cf5db; }
   * { margin:0; box-sizing:border-box; -webkit-user-select:none; user-select:none; }
   html,body { height:100%; }
-  body { background:linear-gradient(160deg,#17231d,#0c140f); color:#fff; font-family:'Tahoma','Arial',sans-serif; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:24px; }
+  body { background:radial-gradient(ellipse at 75% 0%,#15495a,#071824 62%); color:#fff; font-family:'Tahoma','Arial',sans-serif; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:24px; }
   .shop { font-size:clamp(20px,4vw,34px); font-weight:800; color:var(--gold); margin-bottom:8px; }
   .hello { font-size:clamp(16px,2.5vw,22px); opacity:.8; margin-bottom:28px; }
-  .card { background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12); border-radius:28px; padding:clamp(24px,4vw,48px); width:min(680px,92vw); }
+  .card { background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12); border-radius:28px; padding:clamp(24px,4vw,48px); width:min(1020px,94vw); }
   .label { font-size:clamp(14px,2vw,18px); opacity:.65; margin-bottom:6px; }
-  .num { font-size:clamp(40px,10vw,86px); font-weight:800; letter-spacing:2px; direction:ltr; line-height:1.1; word-break:break-all; }
+  .num { font-size:clamp(28px,10vw,124px); font-weight:800; letter-spacing:2px; direction:ltr; line-height:1.1; white-space:nowrap;letter-spacing:0.01em; }
   .op { display:inline-block; margin-top:14px; padding:6px 20px; border-radius:999px; font-size:clamp(16px,2.5vw,24px); font-weight:700; }
-  .amt { font-size:clamp(44px,12vw,100px); font-weight:800; color:#7ee6a8; margin-top:22px; }
+  .amt { font-size:clamp(44px,12vw,100px); font-weight:800; color:#27e4c0; margin-top:22px; }
   .amt small { font-size:.4em; opacity:.8; }
   .type { margin-top:10px; font-size:clamp(15px,2.2vw,20px); color:var(--gold); font-weight:700; }
   .check { margin-top:26px; font-size:clamp(15px,2.2vw,20px); opacity:.85; }
-  .done { color:#7ee6a8; font-weight:800; font-size:clamp(28px,6vw,56px); margin-top:20px; }
+  .done { color:#27e4c0; font-weight:800; font-size:clamp(28px,6vw,56px); margin-top:20px; }
   .done.bad { color:#ff9c8a; }
   .ph { opacity:.4; }
-  .foot { position:fixed; bottom:14px; font-size:12px; opacity:.4; }
+  .foot { margin-top:14px; font-size:12px; opacity:.7; }
+  .credit { margin-top:5px;border:1px solid #ed6873;border-radius:6px;padding:5px 12px;color:#ff9aa3;font-size:12px; }
+  @media(max-width:500px){body{padding:10px}.card{padding:18px 10px}.num{font-size:clamp(24px,8vw,46px)}.hello{margin-bottom:14px}.check{margin-top:15px}}
 </style>
 </head>
 <body>
@@ -37,6 +39,7 @@
     <div class="check" id="check">في انتظار العملية…</div>
   </div>
   <div class="foot" id="foot">GSM Flexy Pro · شاشة الزبون</div>
+  <div class="credit">برمجة وتطوير الأستاذ بن شريف عبد الكريم · أبسط مما ترى وأعمق مما تظن</div>
 <script>
   (function () {
     var CL = {

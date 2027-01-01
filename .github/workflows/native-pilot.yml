@@ -1,0 +1,56 @@
+name: Build ALOSTORA Native Pilot
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'flexy/native-pilot/**'
+      - '.github/workflows/native-pilot.yml'
+permissions:
+  contents: write
+jobs:
+  windows-build:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile Windows RC and run offline self-tests
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $src = Join-Path $env:GITHUB_WORKSPACE 'flexy\native-pilot'
+          $out = Join-Path $env:GITHUB_WORKSPACE 'native-output'
+          New-Item -ItemType Directory -Path $out -Force | Out-Null
+          $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          if (!(Test-Path $csc)) { $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe' }
+          if (!(Test-Path $csc)) { throw '.NET Framework csc.exe not found' }
+          $exe = Join-Path $out 'AlostoraGSMFlexyPro-RC1.exe'
+          $sources = @('Core.cs','Program.cs','License.cs','PublicKey.cs') | ForEach-Object { (Resolve-Path (Join-Path $src $_)).Path }
+          $flags = @('/nologo','/utf8output','/codepage:65001','/optimize+','/target:winexe','/platform:anycpu',"/out:$exe",'/reference:System.dll','/reference:System.Core.dll','/reference:System.Drawing.dll','/reference:System.Windows.Forms.dll','/reference:System.Xml.dll','/reference:System.Management.dll','/reference:System.Security.dll')
+          & $csc @flags @sources
+          if ($LASTEXITCODE -ne 0) { throw 'C# compilation failed' }
+          $test = Start-Process -FilePath $exe -ArgumentList '--self-test' -Wait -PassThru
+          $report = Join-Path $out 'self-test-result.txt'
+          if (Test-Path $report) { Get-Content $report }
+          if ($test.ExitCode -ne 0) { throw 'Self-test failed' }
+          Copy-Item (Join-Path $src 'README_AR.txt') $out
+          Copy-Item (Join-Path $src 'TEST_FIELD_AR.txt') $out
+          Get-FileHash -Algorithm SHA256 $exe | Format-List | Out-File (Join-Path $out 'SHA256.txt')
+          Compress-Archive -Path (Join-Path $out '*') -DestinationPath (Join-Path $env:GITHUB_WORKSPACE 'ALOSTORA_GSM_FLEXY_PRO_RC1_1_QuickAccess.zip') -Force
+      - name: Upload compiled native RC and test record
+        uses: actions/upload-artifact@v4
+        with:
+          name: Alostora-GSM-Flexy-Pro-RC1-1
+          path: ALOSTORA_GSM_FLEXY_PRO_RC1_1_QuickAccess.zip
+      - name: Publish verified build as a FIELD TEST pre-release
+        if: success() && github.ref == 'refs/heads/main'
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = "native-pro-rc1-1-${env:GITHUB_RUN_NUMBER}-${env:GITHUB_RUN_ATTEMPT}"
+          $zip = Join-Path $env:GITHUB_WORKSPACE 'ALOSTORA_GSM_FLEXY_PRO_RC1_1_QuickAccess.zip'
+          gh release create $tag $zip --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --prerelease --title "ALOSTORA GSM FLEXY PRO - RC 1.1 Quick Access (field trial)" --notes "Compiled on Windows and offline self-tests passed, including quick access and day/night mode. Requires actual GSM modem and distributor codes; physical charging and OS compatibility remain unverified. Not a final commercial release. Includes the field-test checklist and SHA-256 record."
+          if ($LASTEXITCODE -ne 0) { throw 'Pre-release publication failed' }

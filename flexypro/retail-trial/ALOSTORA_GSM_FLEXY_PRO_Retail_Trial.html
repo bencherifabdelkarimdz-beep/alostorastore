@@ -1,0 +1,2135 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="neon">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ALOSTORA GSM FLEXY PRO — تجربة المحلات</title>
+<meta name="description" content="برنامج إدارة محل الفليكسي: شحن، زبائن، ديون، تقارير أرباح — يعمل على الهاتف والكمبيوتر دون إنترنت.">
+<meta name="theme-color" content="#071824">
+<style>
+/* الأسطورة GSM Flexy Pro — نسخة الويب. بلا أي مصدر خارجي: تعمل دون إنترنت بالكامل. */
+:root{
+  --green:#1f6f4a;--green2:#15523a;--gold:#b98622;--paper:#f4f6f5;--card:#ffffff;--ink:#17231d;--mute:#64736b;
+  --line:#e2e7e3;--soft:#e9f3ee;--ok:#1f8a4c;--warn:#b57d00;--warnbg:#fff3d6;--debt:#b23b3b;--debtbg:#fde3e3;
+  --shadow:0 6px 20px rgba(0,0,0,.08);--rad:14px;
+}
+[data-theme=dark]{
+  --paper:#0f1713;--card:#17221c;--ink:#eaf1ec;--mute:#9fb0a6;--line:#263530;--soft:#18271f;--card2:#1c2a23;
+  --warnbg:#3a2f12;--debtbg:#3a1d1d;--shadow:0 8px 24px rgba(0,0,0,.4);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font-family:'Segoe UI',Tahoma,system-ui,'Noto Sans Arabic',sans-serif;line-height:1.7;font-size:16px;padding-bottom:72px}
+button,input,select{font:inherit;color:inherit}
+h3{margin:0}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--soft);padding:1px 6px;border-radius:6px;direction:ltr;unicode-bidi:plaintext}
+.green{color:var(--ok)}.debtc{color:var(--debt)}
+
+/* الرأس والتبويب السفلي */
+header{background:linear-gradient(160deg,var(--green),var(--green2));color:#fff;padding:14px 18px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
+header .logo{width:34px;height:34px;border-radius:9px;background:var(--gold);display:grid;place-items:center;font-weight:800;color:#1a1205;flex:none}
+header b{font-size:18px}header small{opacity:.9;font-size:12px;display:block;margin-top:-4px}
+.hactions{margin-inline-start:auto;display:flex;align-items:center;gap:7px;flex:none}
+.hbtn{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;border:0;font-size:15px;font-weight:800;cursor:pointer;touch-action:manipulation;display:grid;place-items:center;line-height:1}
+.hbtn:active{background:rgba(255,255,255,.3)}
+#installBtn{background:#fff;color:var(--green);border:0;border-radius:999px;padding:7px 14px;font-weight:700;font-size:13px;cursor:pointer;touch-action:manipulation}
+.htitle{min-width:0}
+.chk{display:flex;align-items:center;gap:8px;font-size:14px;margin:8px 2px;cursor:pointer}
+.chk input{width:18px;height:18px;accent-color:var(--green)}
+.chk .muted{font-size:12px}
+.setupbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:var(--soft,#eaf5ee);border:1px solid var(--green);border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:14px;font-weight:600;color:var(--green)}
+.setupbar input{flex:1;min-width:140px;padding:8px 10px;border:1px solid #cdd8d0;border-radius:8px;font-size:14px}
+.setupbar .save{background:var(--green);color:#fff;border:0;padding:8px 16px;border-radius:8px;font-weight:700;cursor:pointer}
+.balstrip{display:flex;gap:6px;margin-bottom:10px;overflow-x:auto}
+.balchip{flex:1;min-width:0;display:flex;flex-direction:column;align-items:stretch;gap:2px;background:var(--card,#fff);border:1.5px solid #ccc;border-radius:12px;padding:6px 8px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
+.balchip .bn{color:#fff;border-radius:6px;padding:2px 4px;font-size:11px;text-align:center}
+.balchip .bv{text-align:center;font-size:13px}
+.balchip.low{border-color:#d4361e;background:#fde8e4;color:#a12817;animation:lowpulse 1.4s ease-in-out infinite}
+@keyframes lowpulse{50%{background:#f9d2c9}}
+.qline{font-size:13px;font-weight:700;color:var(--green);margin:6px 0}
+.mini.resend{background:#fff3e0;border-color:#e0a030;color:#b06a00}
+.stypes{margin-bottom:8px}
+.ussd.warnmsg{background:#fde8e4;color:#a12817;border:1px solid #e8b3a8}
+#nav{position:fixed;inset-inline:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;z-index:6}
+#nav button{all:unset;flex:1;text-align:center;padding:8px 2px;font-size:11.5px;color:var(--mute);cursor:pointer;touch-action:manipulation}
+#nav button span{display:block;font-size:20px;line-height:1.4}
+#nav button.on{color:var(--green);font-weight:700}
+[data-theme=dark] #nav button.on{color:var(--gold)}
+
+.pad{max-width:560px;margin:0 auto;padding:16px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:13px 18px;border-radius:12px;border:2px solid var(--green);background:var(--green);color:#fff;font-weight:700;cursor:pointer;touch-action:manipulation;text-decoration:none;flex:1}
+.btn.alt{background:transparent;color:var(--green)}
+.btn.ok{background:var(--ok);border-color:var(--ok)}
+.btn.warnb{background:var(--warn);border-color:var(--warn)}
+.btn.debtb{background:var(--debt);border-color:var(--debt)}
+.btn.danger{background:transparent;border-color:var(--debt);color:var(--debt);width:100%;margin-top:14px}
+.btn[disabled]{opacity:.4;pointer-events:none}
+.btn.main{width:100%}
+
+/* شاشة الشحن */
+.screen{background:#0f1a22;border-radius:var(--rad);padding:16px;color:#eaf4fb;box-shadow:var(--shadow);text-align:center}
+.screen .num{font-size:28px;font-weight:700;letter-spacing:2px;direction:ltr;display:flex;align-items:center;justify-content:center;gap:10px;min-height:40px}
+.screen .amt{font-size:20px;color:#9fd8b6;margin-top:6px;min-height:28px}
+.screen .ph{color:#5b7183;font-weight:400;letter-spacing:0;font-size:18px}
+.chip{font-size:12px;font-weight:700;color:#fff;border-radius:999px;padding:2px 10px;letter-spacing:0}
+.chip.warn{background:var(--warn)}
+.quick{display:flex;gap:8px;margin:14px 0}
+.quick .q{flex:1;padding:12px 0;border:1px solid var(--line);background:var(--card);border-radius:10px;font-weight:700;cursor:pointer}
+.quick .q.on{background:var(--soft);border-color:var(--green);color:var(--green)}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.keys button{padding:16px 0;border:1px solid var(--line);background:var(--card);border-radius:12px;font-size:22px;font-weight:700;cursor:pointer;touch-action:manipulation}
+.keys .clr{color:var(--debt)}
+.field{margin:14px 0}
+.field label{display:block;font-size:13px;color:var(--mute);margin-bottom:5px}
+.field input,.field select,.addbox input{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.ussd{background:var(--soft);border-radius:10px;padding:10px 14px;margin:10px 0;font-size:15px}
+.bridge{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:10px 0;font-size:14px}
+.bridge select{margin-inline-start:auto;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--paper)}
+.bok{color:var(--ok);font-weight:700}.bbad{color:var(--debt);font-weight:700}.muted{color:var(--mute)}
+.send,.save{display:flex;gap:8px;margin-top:10px}
+.hint{color:var(--mute);font-size:13.5px;margin-top:12px}
+
+/* قوائم عامة */
+.tabs2{display:flex;gap:6px;margin-bottom:12px}
+.tabs2 button{flex:1;padding:9px 0;border:1px solid var(--line);background:var(--card);border-radius:999px;font-size:14px;cursor:pointer}
+.tabs2 button.on{background:var(--green);color:#fff;border-color:var(--green)}
+.sumbar{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px;box-shadow:var(--shadow);font-size:15px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:8px}
+.rmain{display:flex;align-items:center;gap:10px;min-width:0}
+.rmain small{display:block;color:var(--mute);font-size:12.5px}
+.dot{width:12px;height:12px;border-radius:50%;flex:none}
+.rend{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.b{font-size:12px;font-weight:700;border-radius:999px;padding:2px 9px;background:var(--soft)}
+.b.ok{background:var(--soft);color:var(--ok)}.b.warn{background:var(--warnbg);color:var(--warn)}.b.debt{background:var(--debtbg);color:var(--debt)}
+.mini{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:4px 10px;font-size:12.5px;cursor:pointer}
+.mini.del{color:var(--debt);border-color:var(--debtbg)}
+.empty{text-align:center;color:var(--mute);padding:30px 0}
+.addbox{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-bottom:14px}
+@media(max-width:480px){.addbox{grid-template-columns:1fr}}
+
+/* التقارير */
+.rep{background:var(--card);border:1px solid var(--line);border-radius:var(--rad);padding:14px 16px;margin-bottom:12px;box-shadow:var(--shadow)}
+.rep h3{color:var(--green);margin-bottom:8px}
+.repg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.repg b{display:block;font-size:19px}.repg small{color:var(--mute);font-size:12.5px}
+.ops{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.opill{border:1.5px solid;border-radius:999px;padding:2px 10px;font-size:12.5px}
+
+/* الإعدادات */
+.sh{color:var(--green);margin:18px 0 8px}
+.opcard{background:var(--card);border:1.5px solid;border-radius:12px;padding:12px 14px;margin-bottom:10px}
+.opcard b{display:block;margin-bottom:8px}
+.opg{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px}
+.opg label{font-size:12px;color:var(--mute)}
+.opg input{width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--paper);margin-top:3px}
+@media(max-width:480px){.opg{grid-template-columns:1fr}}
+.ver{color:var(--mute);font-size:12.5px;text-align:center;margin-top:20px}
+
+/* تنبيه */
+#toast{position:fixed;inset-inline:0;bottom:84px;margin:auto;width:fit-content;max-width:90%;background:#17231d;color:#fff;padding:10px 18px;border-radius:999px;opacity:0;transform:translateY(8px);transition:.25s;z-index:20;pointer-events:none;box-shadow:var(--shadow)}
+#toast.show{opacity:1;transform:none}
+#toast.err{background:var(--debt)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* الترخيص: شريط التجربة + شاشة القفل */
+#trialbar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:linear-gradient(90deg,#b98622,#d7a43a);color:#1a1205;padding:8px 14px;font-weight:700;font-size:14px}
+#trialbar button{background:#14532f;color:#fff;border:0;border-radius:999px;padding:6px 16px;font-weight:800;font-size:13px;cursor:pointer}
+.lockwrap{display:flex;justify-content:center}
+.lockcard{max-width:460px;width:100%;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:24px 20px;text-align:center;box-shadow:var(--shadow)}
+.locklogo{font-size:48px;line-height:1}
+.lockcard h2{margin:8px 0 6px;font-size:22px;color:var(--green)}
+.lockmsg{color:var(--mute);font-size:14.5px;margin-bottom:14px}
+.prices{display:flex;flex-direction:column;gap:8px;margin:12px 0}
+.price{border:1px solid var(--line);border-radius:12px;padding:11px;font-weight:700;font-size:15px}
+.price.hot{background:#14532f;color:#fff;border-color:#14532f;font-size:16px}
+.pfeat{font-size:13px;color:var(--mute);margin:10px 2px 14px;line-height:1.6}
+.devbox{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;background:var(--soft,#eef6f0);border:1px dashed var(--green);border-radius:12px;padding:10px;margin-bottom:12px}
+.devbox .dlab{font-size:13px;color:var(--mute)}
+.devbox code{font-size:18px;font-weight:800;letter-spacing:1px;color:var(--green)}
+.actf input{text-align:center;font-size:15px;letter-spacing:.5px}
+.lockcard .btn{width:100%;margin-top:8px}
+.licbox{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.licbox .licstate{font-size:13px;color:var(--mute);margin-top:2px}
+.licbox .btn{width:auto;flex:none;margin:0;padding:8px 14px}
+
+/* ================= وضع سطح المكتب (الكمبيوتر): قالب البرنامج الأصلي ================= */
+.hcredit{display:none}
+.actstatus{display:none}
+@media(min-width:980px){
+  body{padding-bottom:0}
+  /* خلفية داكنة احترافية مثل برنامج سطح المكتب */
+  body.desk{min-height:100vh;display:flex;flex-direction:column}
+  body.desk header{order:0}body.desk #nav{order:1}body.desk #trialbar{order:2}body.desk #app{order:3;flex:1}
+
+  /* الرأس */
+  body.desk header{background:linear-gradient(180deg,#0e2036,#0a1626);border-bottom:1px solid #27384f;padding:10px 18px;gap:14px}
+  body.desk header .logo{width:38px;height:38px}
+  body.desk header b{font-size:19px}
+  body.desk .hcredit{display:block;text-align:center;font-size:11px;line-height:1.3;color:#9fb6d2;border:1px dashed #d4361e;border-radius:8px;padding:4px 14px;margin-inline:auto}
+  body.desk .hcredit b{display:block;font-size:14px;color:#fff}
+  body.desk .actstatus{display:inline-block;background:rgba(255,255,255,.1);border:1px solid #2b70e4;border-radius:999px;padding:5px 12px;font-size:12.5px;font-weight:700;color:#cfe0ff;white-space:nowrap}
+  body.desk .hbtn{background:rgba(255,255,255,.1)}
+
+  /* التبويبات العلوية (بدل السفلية) */
+  body.desk #nav{position:static;inset:auto;border-top:0;border-bottom:1px solid #27384f;background:#0c1a2b;display:flex;gap:6px;padding:8px 14px;overflow-x:auto}
+  body.desk #nav button{flex:none;min-width:120px;display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 16px;border-radius:10px;background:linear-gradient(180deg,#132a44,#0f2238);border:1px solid #244a6e;color:#bcd2ea;font-size:14px;font-weight:600}
+  body.desk #nav button span{display:inline;font-size:16px;line-height:1}
+  body.desk #nav button.on{background:linear-gradient(180deg,#2f74e6,#1c57c0);border-color:#2f74e6;color:#fff;box-shadow:0 4px 12px rgba(47,116,230,.4)}
+  body.desk[data-theme] #nav button.on{color:#fff}
+
+  /* عرض عريض للصفحات العادية */
+  body.desk .pad{max-width:1120px}
+  body.desk #trialbar{justify-content:center;gap:18px}
+
+  /* شبكة الأعمدة الثلاثة */
+  .deskwrap{max-width:1280px;margin:0 auto;padding:16px;display:grid;grid-template-columns:270px 1fr 310px;gap:14px;align-items:start}
+  .dpanel{background:linear-gradient(180deg,#13223679,#0e1b2c);border:1px solid #27384f;border-radius:14px;padding:14px;box-shadow:var(--shadow)}
+  .dpanel h4{margin:0 0 10px;color:#9fe3c0;font-size:15px}
+
+  /* عمود الزبائن */
+  .dctbl{display:flex;flex-direction:column;max-height:560px;overflow:auto}
+  .dcrow{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:9px 8px;border:0;border-bottom:1px solid #1e2e44;background:transparent;color:var(--ink);text-align:start;cursor:pointer;font-size:13px}
+  .dcrow .cp{color:#8ea3bb;font-size:12px;direction:ltr}
+  .dcrow .cd{font-weight:700;min-width:48px;text-align:end}
+  .dcrow.dhead{color:#7f95ad;font-size:11.5px;font-weight:700;cursor:default;position:sticky;top:0;background:#0f1d2e}
+  .dcrow.on{background:rgba(47,116,230,.18);border-radius:8px}
+  .dcrow:not(.dhead):hover{background:rgba(255,255,255,.04)}
+
+  /* العمود المركزي */
+  .dcenter .screen{background:#071019;border:1px solid #1d3047}
+  .dkeyrow{display:grid;grid-template-columns:1fr 150px;gap:12px;margin-top:14px}
+  .dcenter .keys{gap:10px}
+  .dcenter .keys button{padding:18px 0;font-size:22px;background:linear-gradient(180deg,#16263c,#101e30);border:1px solid #2a4a6e;color:var(--ink)}
+  .dsendcol{display:flex;flex-direction:column;gap:10px}
+  .dsendbtn{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:0;border-radius:14px;background:linear-gradient(180deg,#38a0ff,#1565d8);color:#fff;font-size:17px;font-weight:800;cursor:pointer;box-shadow:0 8px 20px rgba(21,101,216,.45);min-height:120px}
+  .dsendbtn span{font-size:16px}
+  .dsendbtn[disabled]{opacity:.45;pointer-events:none}
+  .dquick{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .dquick .q{padding:9px 0;border:1px solid #2a4a6e;background:#122236;border-radius:8px;color:var(--ink);font-weight:700;cursor:pointer;font-size:13px}
+  .dquick .q.on{background:#1c57c0;border-color:#2f74e6;color:#fff}
+  .drow2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}
+
+  /* عمود المودم/المتعامل */
+  .doptabs{display:flex;gap:6px;margin-bottom:10px}
+  .doptab{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;padding:9px 4px;border:1px solid #2a4a6e;background:#122236;border-radius:10px;color:var(--ink);font-size:13px;font-weight:700;cursor:pointer}
+  .doptab.on{border-color:var(--oc);background:color-mix(in srgb,var(--oc) 24%,#122236)}
+  .odot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
+  .dlab{display:block;font-size:12px;color:#8ea3bb;margin:10px 0 4px}
+  .dfld{width:100%;padding:10px;border:1px solid #2a4a6e;border-radius:9px;background:#0d1a2a;color:var(--ink)}
+  .dbalbox{display:flex;align-items:center;justify-content:space-between;background:#0d1a2a;border:1px solid #2a4a6e;border-radius:9px;padding:9px 12px;margin-top:8px;font-size:13px;color:#8ea3bb}
+  .dbalbox b{color:#7fe3b0;font-size:16px}
+  .dmodem .balstrip{flex-direction:column;gap:6px}
+  .dmodem .balchip{flex-direction:row;justify-content:space-between;align-items:center}
+
+  /* جدول السجل السفلي */
+  .dlog{max-width:1280px;margin:0 auto 20px}
+  .dltbl{display:flex;flex-direction:column;font-size:13px}
+  .dlrow{display:grid;grid-template-columns:90px 1fr 120px 110px 90px 90px;gap:8px;align-items:center;padding:9px 8px;border-bottom:1px solid #1e2e44}
+  .dlrow.dhead{color:#7f95ad;font-size:11.5px;font-weight:700}
+  .dlrow .odot{margin-inline-end:5px}
+  .st-done{color:#5fd39a;font-weight:700}.st-pending{color:#e3b55f;font-weight:700}.st-debt{color:#e37f7f;font-weight:700}
+  .empty.sm{padding:16px 0;font-size:13px}
+  .hint.sm{font-size:12.5px;margin:4px 0}
+}
+
+/* ALOSTORA signature interface — dark glass, dashboard cards, accessible themes. */
+:root,[data-theme=neon]{color-scheme:dark;--paper:#071824;--card:#102737;--card2:#183b4a;--ink:#e8f5fa;--mute:#a2bbca;--line:#2d5262;--soft:#163640;--green:#27e4c0;--green2:#0c9d8e;--gold:#6fedda;--ok:#58e3a0;--warn:#ffd06d;--warnbg:#372e19;--debt:#ff8888;--debtbg:#412632;--surface:#0b202d;--surface2:#153846;--backglow:#134452;--primary:#23e0bd;--primary2:#0cab98;--primary-ink:#062524;--shadow:0 12px 29px rgba(0,0,0,.27);--rad:16px}
+[data-theme=cobalt]{--paper:#101c36;--card:#172947;--card2:#223c62;--ink:#edf4ff;--mute:#acbfdc;--line:#36517a;--soft:#223b5d;--green:#91bcff;--green2:#386de2;--gold:#a7c5ff;--ok:#65e9ac;--warn:#ffd171;--warnbg:#3f321c;--debt:#ff9197;--debtbg:#442a3c;--surface:#14223b;--surface2:#253f64;--backglow:#244774;--primary:#87b7ff;--primary2:#497be8;--primary-ink:#0c1b35}
+[data-theme=violet]{--paper:#211630;--card:#30223e;--card2:#49325a;--ink:#faefff;--mute:#c6b4d4;--line:#64487a;--soft:#442d55;--green:#dbb8ff;--green2:#9867d8;--gold:#e6b4fb;--ok:#79e3ae;--warn:#ffd27a;--warnbg:#483526;--debt:#ff939c;--debtbg:#4c2e42;--surface:#281b39;--surface2:#46335b;--backglow:#583b78;--primary:#d4acff;--primary2:#a574e9;--primary-ink:#241331}
+[data-theme=gold]{--paper:#201b16;--card:#332a20;--card2:#483926;--ink:#fff5e4;--mute:#ccbaa2;--line:#65533a;--soft:#483a25;--green:#f4c774;--green2:#b37d2e;--gold:#ffdb96;--ok:#83df90;--warn:#ffd179;--warnbg:#4a3723;--debt:#ff9288;--debtbg:#502d29;--surface:#2b231b;--surface2:#4b3925;--backglow:#584021;--primary:#f6cf82;--primary2:#c79143;--primary-ink:#2a1b0b}
+[data-theme=carbon]{--paper:#14191f;--card:#242b34;--card2:#343d47;--ink:#f2f5f9;--mute:#bec5cf;--line:#485460;--soft:#303a45;--green:#c8d8e4;--green2:#8395a7;--gold:#e4e8ef;--ok:#8ae1ac;--warn:#ffd273;--warnbg:#3e3626;--debt:#ff9394;--debtbg:#4c2d32;--surface:#20262d;--surface2:#37434e;--backglow:#303d4b;--primary:#dce9f4;--primary2:#9fadb9;--primary-ink:#16202a}
+[data-theme=dark]{--paper:#0f1713;--card:#1a2d24;--card2:#254538;--ink:#ecf8ee;--mute:#a8c9b7;--line:#3b614e;--soft:#244336;--green:#7adea2;--green2:#339b67;--gold:#a0eebf;--ok:#7de4a5;--warn:#ffd173;--warnbg:#40341f;--debt:#ff9696;--debtbg:#452c32;--surface:#15271e;--surface2:#294b3c;--backglow:#23513d;--primary:#92e5b1;--primary2:#42b57d;--primary-ink:#0f2819}
+[data-theme=light]{color-scheme:light;--paper:#eaf1f6;--card:#ffffff;--card2:#edf5f8;--ink:#172c3b;--mute:#4a6576;--line:#b5c9d5;--soft:#e2eff4;--green:#087d80;--green2:#07616b;--gold:#0b778a;--ok:#087b48;--warn:#906100;--warnbg:#fff1ca;--debt:#ab3043;--debtbg:#ffe1e7;--surface:#f4f9fc;--surface2:#e3eef5;--backglow:#cde3ec;--primary:#078a8e;--primary2:#066872;--primary-ink:#ffffff;--shadow:0 10px 25px rgba(32,76,97,.14)}
+[hidden]{display:none!important}
+html,body{min-height:100%;scrollbar-color:var(--line) var(--paper)}
+body,body.desk{background:radial-gradient(ellipse at 88% 0%,var(--backglow),var(--paper) 46%);color:var(--ink);font-family:'Segoe UI',Tahoma,Arial,sans-serif;line-height:1.55;font-variant-numeric:tabular-nums}
+body.desk{--shadow:0 12px 30px rgba(0,0,0,.24)}
+body.desk header,header{background:linear-gradient(145deg,var(--card2),var(--surface));border-bottom:1px solid var(--line);color:var(--ink);box-shadow:0 4px 12px #0002;gap:11px;min-height:70px}
+header .logo,body.desk header .logo{width:43px;height:43px;border-radius:13px;background:linear-gradient(145deg,var(--primary),var(--primary2));color:var(--primary-ink);font-size:23px;box-shadow:0 3px 0 var(--green2),0 7px 15px #0003}
+.htitle b{font-size:clamp(13px,1.65vw,20px);letter-spacing:.015em;display:block;line-height:1.15;white-space:normal}.htitle b em{color:var(--green);font-style:normal}.htitle small{color:var(--mute);margin-top:4px;opacity:1}
+.hbtn,body.desk .hbtn{border:1px solid var(--line);background:linear-gradient(var(--card2),var(--surface));color:var(--ink);width:40px;height:40px;border-radius:11px;box-shadow:0 3px 0 var(--paper);font-size:18px}.hbtn:active{transform:translateY(2px);box-shadow:none}
+.wa-help{width:auto!important;min-width:62px;text-decoration:none;color:var(--green)!important;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:2px;padding:5px 10px;font-size:13px!important}.wa-number{font-size:11px;white-space:nowrap}.hcredit{border:1px solid #e45662!important;color:var(--mute)!important;text-align:center;font-size:10px!important;border-radius:8px!important;padding:5px 8px!important}.hcredit b{color:var(--debt)!important;font-size:12px!important;line-height:1.35}.hcredit span{display:block;margin-top:2px}
+#installBtn{background:linear-gradient(var(--primary),var(--primary2));color:var(--primary-ink);border:1px solid var(--green2);box-shadow:0 3px 0 var(--surface)}.actstatus{background:var(--soft)!important;color:var(--green)!important;border-color:var(--line)!important}
+.btn,.keys button,.quick .q,.tabs2 button,.mini,.dquick .q,.doptab,.dsendbtn,.theme-card{border:1px solid var(--line);background:linear-gradient(180deg,var(--card2),var(--surface));color:var(--ink);border-radius:12px;box-shadow:0 3px 0 var(--paper),inset 0 1px 0 #fff1;transition:filter .15s,transform .12s,box-shadow .12s}
+.btn:hover,.keys button:hover,.quick .q:hover,.dquick .q:hover,.doptab:hover,.mini:hover,.theme-card:hover{filter:brightness(1.12)}
+.btn:active,.keys button:active,.quick .q:active,.mini:active,.dsendbtn:active,.theme-card:active{transform:translateY(2px);box-shadow:0 1px 0 var(--paper)}
+.btn.main,.btn.ok,.dsendbtn,.wa-action,.tabs2 button.on,.quick .q.on,.dquick .q.on{background:linear-gradient(180deg,var(--primary),var(--primary2));color:var(--primary-ink);border:1px solid var(--green);box-shadow:0 4px 0 var(--green2),0 7px 16px #0002; font-weight:800}
+.btn.alt{color:var(--green);background:var(--surface);border-color:var(--line)}.btn.warnb{background:var(--warnbg);color:var(--warn);border-color:var(--warn)}.btn.debtb,.btn.danger{background:var(--debtbg);color:var(--debt);border-color:var(--debt)}.btn[disabled],.dsendbtn[disabled]{opacity:.45;box-shadow:none}
+:focus-visible{outline:3px solid var(--green);outline-offset:3px}
+#nav{border-color:var(--line);background:var(--surface);box-shadow:0 -6px 18px #0002}#nav button{font-size:11px;padding:9px 2px;color:var(--mute);border:1px solid transparent}#nav button.on,[data-theme=dark] #nav button.on{color:var(--green);background:var(--soft);border-color:var(--line);border-radius:12px}#nav button span{font-size:23px;line-height:1.15}
+.pad{max-width:640px}.dashboardStrip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;margin:0 0 14px}.dashstat{display:flex;align-items:center;gap:9px;min-width:0;min-height:94px;padding:13px 10px;background:linear-gradient(150deg,var(--card2),var(--card));border:1px solid var(--line);box-shadow:var(--shadow);border-radius:15px}.dashstat div{min-width:0}.dashstat small{font-size:12px;color:var(--mute);display:block;line-height:1.3;margin-bottom:7px}.dashstat b{font-size:clamp(18px,2.7vw,28px);letter-spacing:-.025em;display:block;line-height:1.15;color:var(--ink);overflow-wrap:anywhere}.stat-icon{background:var(--soft);border:1px solid var(--line);color:var(--green);padding:6px 11px;border-radius:12px;font-size:26px;flex:none}.dashstat:first-child b{color:var(--green)}
+.screen,.dcenter .screen{color:var(--ink);background:linear-gradient(160deg,var(--surface),var(--paper));border:1px solid var(--line);box-shadow:inset 0 1px 11px #0003,0 4px 14px #0002;padding:18px 10px;border-radius:16px}.screen .num{font-size:clamp(29px,4.2vw,52px);font-weight:850;font-variant-numeric:tabular-nums;letter-spacing:.025em;min-height:55px;flex-wrap:wrap;gap:8px;line-height:1.15}.screen .amt{font-size:clamp(26px,3.3vw,40px);font-weight:800;color:var(--green);line-height:1.2}.screen .ph{color:var(--mute);font-size:19px}.screen .chip{font-size:12px;line-height:1.5;white-space:nowrap}.quick .q{font-size:15px;min-width:0;padding:12px 0}.keys button,.dcenter .keys button{font-size:26px;font-weight:800;min-height:57px;padding:10px 0;background:linear-gradient(180deg,var(--card2),var(--surface));border:1px solid var(--line);box-shadow:0 4px 0 var(--paper),inset 0 1px 0 #fff2;color:var(--ink)}.keys .clr,.dcenter .keys .clr{color:var(--debt)}
+.field input,.field select,.addbox input,.dfld,.bridge select,.opg input,.opg select,.setupbar input{background:var(--surface);color:var(--ink);border-color:var(--line)}.field input:focus,.field select:focus,.dfld:focus{border-color:var(--green);outline:2px solid var(--green2);outline-offset:1px}.field label,.dlab{color:var(--mute);font-size:13px}.repg b{font-size:24px}.rep,.row,.licbox,.lockcard,.opcard,.sumbar,.bridge,.balchip{background:linear-gradient(145deg,var(--card),var(--surface));border-color:var(--line)}.balchip .bn{filter:saturate(.86)}.balchip .bv{font-size:17px}.balchip.low{animation:none;color:var(--debt);background:var(--debtbg);border-color:var(--debt)}.setupbar{background:var(--surface2);border-color:var(--line);color:var(--ink)}.setupbar .save{background:var(--primary);color:var(--primary-ink);border:1px solid var(--green2)}.ussd.warnmsg{background:var(--warnbg);color:var(--warn);border-color:var(--warn)}.price.hot{color:var(--primary-ink);background:var(--primary);border-color:var(--green2)}.lockcard{max-width:560px}.lockcard .btn{flex-wrap:wrap}.theme-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:9px;margin-top:12px}.theme-card{display:flex;flex-direction:column;align-items:center;gap:7px;padding:10px 6px;cursor:pointer;font-size:12px;font-weight:700}.theme-card.chosen{border:2px solid var(--green);color:var(--green);background:var(--soft)}.theme-swatch{width:100%;height:51px;border-radius:9px;border:1px solid #83929e;background:linear-gradient(150deg,var(--sample) 0 68%,var(--swatch) 68%);box-shadow:inset 0 1px 0 #fff4}.support-card{background:linear-gradient(145deg,var(--card2),var(--surface));border:1px solid var(--line);border-radius:14px;padding:13px;display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:16px 0}.support-card>div{min-width:150px;flex:1}.support-card small{display:block;color:var(--green);font-size:17px;margin-top:3px;font-weight:800}.support-card .btn{width:auto;min-width:120px}
+#trialbar{background:var(--surface2);border-bottom:1px solid var(--line);color:var(--ink);font-size:13px}#trialbar button{background:var(--primary);color:var(--primary-ink);border:1px solid var(--green2)}
+@media(min-width:980px){
+  body.desk{margin-left:176px;background:radial-gradient(ellipse at 90% 0%,var(--backglow),var(--paper) 44%);min-height:100vh;--shadow:0 12px 28px #0003}
+  body.desk header{position:sticky;top:0;padding:12px 18px;min-height:76px;flex-wrap:wrap;gap:9px}.hcredit{margin-inline:auto;max-width:250px}
+  body.desk #nav{position:fixed;left:0;right:auto;top:0;bottom:0;width:176px;display:flex;flex-direction:column;justify-content:flex-start;gap:9px;padding:22px 11px;background:linear-gradient(180deg,var(--surface),var(--paper));border:0;border-right:1px solid var(--line);overflow:auto;box-shadow:5px 0 22px #0002}
+  body.desk #nav:before{content:'ALOSTORA';font-weight:900;letter-spacing:.10em;color:var(--green);font-size:16px;text-align:center;margin:8px 0 16px;direction:ltr}
+  body.desk #nav button{min-width:0;width:auto;flex:none;display:flex;justify-content:flex-start;align-items:center;gap:12px;border-radius:11px;color:var(--mute);background:transparent;border:1px solid transparent;padding:12px 10px;font-size:14px;white-space:normal}
+  body.desk #nav button span{font-size:23px;width:25px;text-align:center;line-height:1}
+  body.desk #nav button.on{background:linear-gradient(140deg,var(--primary),var(--primary2));border:1px solid var(--green);color:var(--primary-ink);box-shadow:0 4px 0 var(--green2),0 8px 14px #0003;font-weight:800}
+  body.desk #nav button:not(.on):hover{background:var(--soft);color:var(--ink);border-color:var(--line)}
+  body.desk .pad{max-width:1120px;padding:22px 20px}.dashboardStrip{max-width:1360px;margin:18px auto 0;padding:0 18px}.dashstat{min-height:102px;padding:16px}.dashstat small{font-size:14px}.dashstat b{font-size:28px}
+  .deskwrap{max-width:1360px;grid-template-columns:minmax(0,1.55fr) minmax(220px,1fr);gap:14px;padding:18px;align-items:start;grid-template-areas:'center modem' 'clients clients'}
+  .dcenter{grid-area:center;min-width:0}.dmodem{grid-area:modem;min-width:0}.dclients{grid-area:clients;min-width:0}
+  .dpanel{background:linear-gradient(150deg,var(--card2),var(--card) 50%,var(--surface));border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:15px}.dpanel h4{color:var(--green);font-size:16px}.dkeyrow{grid-template-columns:minmax(0,1fr) minmax(94px,128px);gap:12px}.dsendbtn{min-height:120px;padding:10px;font-size:22px}.dsendbtn span{font-size:15px}.dcenter .keys button{min-height:58px;font-size:29px}.dquick .q{padding:11px 2px;font-size:14px}.doptab{border-color:var(--line);background:var(--surface);color:var(--ink);min-width:0;font-size:12px}.doptab.on{border-color:var(--oc);background:var(--soft);color:var(--ink);box-shadow:inset 0 0 0 1px var(--oc)}.dbalbox{background:var(--surface);border-color:var(--line);color:var(--mute)}.dbalbox b{font-size:20px;color:var(--green)}.dcrow,.dlrow{border-color:var(--line);color:var(--ink)}.dcrow .cp,.dcrow.dhead,.dlrow.dhead{color:var(--mute)}.dcrow.dhead{background:var(--surface)}.dcrow.on{background:var(--soft);border:1px solid var(--green);color:var(--ink)}.dlog{max-width:1324px;margin:0 18px 24px;overflow-x:auto}.dltbl{min-width:610px}.dlrow{grid-template-columns:80px minmax(120px,1fr) 114px 99px 90px 92px}.st-done{color:var(--ok)}.st-pending{color:var(--warn)}.st-debt{color:var(--debt)}.dpanel .save{flex-wrap:wrap}.dpanel .save>.btn{flex:1 1 120px}.dpanel .save>.btn.main{flex-basis:100%}.setupbar{margin:12px 18px 0}.dcenter .screen .num{font-size:clamp(28px,3.8vw,50px)}
+}
+@media(min-width:1400px){body.desk{margin-left:190px}body.desk #nav{width:190px}.deskwrap{grid-template-columns:minmax(180px,.8fr) minmax(0,1.65fr) minmax(220px,1fr);grid-template-areas:'clients center modem'}.dashboardStrip{padding:0 18px}.dlog{margin-left:auto;margin-right:auto;width:calc(100% - 36px)}.dctbl{max-height:650px}.dcrow{grid-template-columns:minmax(0,1fr) auto}.dcrow .cp{grid-column:1/-1;grid-row:2}.dcrow .cd{grid-column:2;grid-row:1}.dcrow.dhead .cp{display:none}}
+@media(max-width:979px){header{padding:10px 12px;min-height:62px;flex-wrap:wrap}.hcredit{display:none}.htitle{flex:1;min-width:120px}.hactions{margin-inline-start:0;gap:5px}.hactions .hbtn{height:36px;width:36px}.wa-help{min-width:50px;padding:5px 8px}.wa-number{display:none}.htitle small{font-size:10px}.pad{padding:12px}.dashstat{padding:10px 8px;min-height:75px;display:block}.dashstat small{font-size:11px;margin:0 0 4px}.dashstat b{font-size:19px}.stat-icon{display:inline-block;border:0;padding:0;background:transparent;font-size:19px;line-height:1;margin-bottom:5px}.screen .num{font-size:36px}.screen .amt{font-size:28px}.keys button{min-height:57px}.save{flex-wrap:wrap}.save .btn{flex:1 1 30%;padding:10px 8px;font-size:14px}.support-card .btn{flex-basis:140px}#nav{padding:6px 4px max(5px,env(safe-area-inset-bottom));gap:2px}#nav button{min-width:0;white-space:nowrap;padding:7px 1px;font-size:10px}.theme-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:390px){.htitle{min-width:95px}.htitle b{font-size:12px}header .logo{width:32px;height:32px;font-size:18px}.hactions .hbtn{width:32px;height:32px}.dashstat b{font-size:16px}.dashstat small{font-size:10px}.screen .num{font-size:30px}.quick{gap:5px}.quick .q{font-size:13px}.theme-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+
+/* ALOSTORA GROS — responsive accounting workspace, all seven palette tokens. */
+.gros{max-width:1360px!important;margin:auto}.gtitle{display:flex;align-items:center;justify-content:space-between;margin:4px 0 18px}.gtitle h2{margin:0;font-size:29px;font-weight:900;letter-spacing:-.02em}.gtitle p{margin:2px 0;color:var(--mute);font-size:14px}
+.gtabs{display:flex;gap:7px;overflow-x:auto;padding:5px 2px 10px;margin-bottom:14px;scrollbar-width:thin}.gtabs button{flex:0 0 auto;min-height:43px;padding:10px 14px;background:var(--surface);border:1px solid var(--line);border-radius:9px;color:var(--ink);font-weight:700;cursor:pointer}.gtabs button.on{background:linear-gradient(140deg,var(--primary),var(--primary2));color:var(--primary-ink);border-color:var(--green);box-shadow:0 3px 0 var(--green2)}
+.gmetrics{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));margin:10px 0 15px}.gmetric{min-width:0;padding:16px;background:linear-gradient(135deg,var(--card2),var(--surface));border:1px solid var(--line);border-radius:13px;box-shadow:var(--shadow)}.gmetric small{color:var(--mute);display:block;font-size:12px}.gmetric strong{font-size:clamp(20px,2.4vw,30px);font-weight:850;line-height:1.2;color:var(--green);overflow-wrap:anywhere;display:block;margin-top:6px}.gform{background:var(--surface);border:1px solid var(--line);padding:15px;border-radius:13px;min-width:0;margin:12px 0}.gform h3,.gros h3{font-size:17px;margin:0 0 12px;color:var(--ink)}.gfields{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px;margin-bottom:12px}.gfield{display:flex;flex-direction:column;gap:5px;min-width:0;font-size:12px;font-weight:700;color:var(--mute)}.gfield input,.gfield select,.gfield textarea,.gfilters input,.gfilters select{box-sizing:border-box;color:var(--ink);background:var(--paper);border:1px solid var(--line);padding:10px 11px;min-height:43px;border-radius:8px;min-width:0;width:100%;font:inherit;font-size:14px}.gfield textarea{resize:vertical}.gfield input:focus,.gfield select:focus,.gfield textarea:focus,.gfilters input:focus{outline:2px solid var(--green);outline-offset:1px}.gcheck{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--ink)}.gcheck input{width:19px;height:19px;accent-color:var(--green)}.gspan{grid-column:1/-1}.gpair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.gpair .gform{margin:0 0 12px}.gform .btn{width:auto;min-width:120px}.gfilters{display:flex;align-items:end;flex-wrap:wrap;gap:8px;margin:10px 0}.gfilters>input{flex:1 1 160px;width:auto}.gfilters label{flex:1 1 135px;font-size:12px;color:var(--mute)}.gfilters .btn{flex:0 0 auto;min-height:43px}.grow{display:grid;grid-template-columns:minmax(130px,1.4fr) repeat(3,minmax(90px,1fr)) minmax(110px,1fr);align-items:center;gap:10px;border:1px solid var(--line);background:var(--surface);padding:11px 12px;border-radius:10px;margin:6px 0;overflow-wrap:anywhere}.grow b{font-size:14px;color:var(--ink);display:block}.grow h4{font-size:15px;margin:0 0 4px}.grow small{display:block;color:var(--mute);font-size:11px}.grow .gstate{display:inline-block;color:var(--green);font-size:12px;font-weight:700}.grow .gstate.warn,.gwarn{color:var(--warn,#f0b95b)!important}.gactions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.gros .mini,.gpage .mini{min-height:32px;font-weight:700}.gpage{display:flex;gap:10px;align-items:center;justify-content:center;padding:13px 0;color:var(--mute);font-size:12px}.gcardlist{display:flex;gap:8px;overflow:auto;padding:5px 0 12px}.gchoice{color:var(--ink);background:var(--surface);padding:12px;border:1px solid var(--line);border-radius:9px;flex:0 0 150px;text-align:start}.gchoice b,.gchoice span{display:block}.gchoice span{color:var(--green);font-weight:800}.gchoice.chosen{border:2px solid var(--green)}.gaudit{grid-template-columns:minmax(100px,1fr) minmax(180px,3fr)}.gdetails{font-size:12px;word-break:break-word;white-space:pre-wrap}.dclients #customerSearch{margin:6px 0}.modemBlock .gfield{margin:8px 0}
+@media(max-width:979px){#nav{overflow-x:auto;justify-content:flex-start;scrollbar-width:none}#nav button{flex:1 0 65px;min-width:65px}.gpair{grid-template-columns:1fr}.gtitle h2{font-size:23px}.gmetrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.gmetric{padding:12px}.gmetric strong{font-size:20px}.gfields{grid-template-columns:repeat(2,minmax(0,1fr))}.grow{grid-template-columns:repeat(2,minmax(0,1fr));font-size:12px}.grow>div:first-child{grid-column:1/-1}.gactions{grid-column:1/-1}.gaudit{grid-template-columns:1fr}.gtabs button{font-size:12px;padding:9px 10px}.gform{padding:11px}.gfilters>input,.gfilters label{flex:1 1 120px}}
+@media(max-width:350px){.gfields{grid-template-columns:1fr}.gmetrics{grid-template-columns:1fr}}
+
+#demobanner{position:sticky;top:0;z-index:99;display:flex;align-items:center;justify-content:center;gap:10px;background:#a95d18;color:#fff;padding:9px 12px;text-align:center;font:700 13px/1.5 system-ui,sans-serif}#demobanner b{background:#fff;color:#723a0a;border-radius:4px;padding:2px 8px}.demoBadge{font-size:12px} #dlBridge[aria-disabled=true]{opacity:.6;cursor:default} </style>
+<script>
+  // ضبط اللغة/الاتجاه/المظهر مبكرًا لمنع الوميض قبل تحميل التطبيق
+  try {
+    var s = JSON.parse(localStorage.getItem('flexypro.retail.demo.v1') || '{}').settings || {};
+    var lg = s.lang || 'ar';
+    var el = document.documentElement;
+    el.lang = lg; el.dir = (lg === 'ar' ? 'rtl' : 'ltr');
+    el.dataset.theme = s.theme || 'neon';
+  } catch (e) { /* */ }
+</script>
+</head>
+<body><div id="demobanner"><b>DEMO</b><span>نسخة التجزئة التجريبية — جميع العمليات محاكاة، لا إرسال رصيد حقيقي | بيانات مستقلة</span></div>
+<header>
+  <span class="logo" aria-hidden="true">A</span>
+  <div class="htitle"><b dir="ltr">ALOSTORA <em>GSM FLEXY PRO</em></b><small id="subtitle">الأسطورة · إدارة محل الفليكسي</small></div>
+  <div class="hcredit" dir="rtl">برمجة وتطوير<b>الأستاذ بن شريف عبد الكريم</b><span>أبسط مما ترى وأعمق مما تظن</span></div>
+  <div class="hactions">
+    <span id="actStatus" class="actstatus" hidden></span>
+    <button id="langBtn" class="hbtn" title="تغيير اللغة">ع</button>
+    <button id="themeBtn" class="hbtn" title="تبديل المظهر" aria-label="تبديل المظهر">◐</button>
+    <a id="waHelp" class="hbtn wa-help" href="https://wa.me/213655248301" target="_blank" rel="noopener noreferrer" title="واتساب المطوّر"><span>واتساب</span><span class="wa-number" dir="ltr">0655 24 83 01</span></a>
+    <button id="installBtn" hidden>📲 تثبيت</button>
+  </div>
+</header>
+<main id="app"></main>
+<nav id="nav"></nav>
+<script>
+'use strict'; const M = {};
+M["logic"]=(()=>{
+// منطق GSM Flexy Pro النقيّ — بلا متصفّح ولا تخزين، فيُختبر وحده بـ node.
+// يضمّ: كشف المتعامل، بناء كود USSD، حارس التكرار، حساب الأرباح، تجميع التقارير.
+
+// المتعاملون الافتراضيون (قابلون للتعديل من الإعدادات). القوالب حسب صيغ الشبكات الجزائرية.
+const DEFAULT_OPERATORS = {
+  mobilis: { name: 'موبيليس', prefixes: ['06'], ussd: '*630*{n}*04*{a}*{pin}#', pin: '', profit: 5, color: '#1f8a4c', balUssd: '*222#' },
+  djezzy: { name: 'جازي', prefixes: ['07'], ussd: '*770*{n}*{a}*{pin}#', pin: '', profit: 5, color: '#d4361e', balUssd: '*710#' },
+  ooredoo: { name: 'أوريدو', prefixes: ['05'], ussd: '*580*{n}*{a}*{pin}#', pin: '', profit: 5, color: '#c8102e', balUssd: '*222#' },
+};
+
+const OP_KEYS = Object.keys(DEFAULT_OPERATORS);
+
+// توحيد الرقم: إزالة الفراغات والرموز، وتحويل +213 / 00213 / 213 إلى 0.
+function normalizePhone(raw) {
+  let s = String(raw || '').replace(/[^\d+]/g, '');
+  s = s.replace(/^\+?00?213/, '0').replace(/^\+/, '');
+  if (/^213\d/.test(s)) s = '0' + s.slice(3);
+  if (s.length === 9 && /^[5-7]/.test(s)) s = '0' + s; // رقم بلا صفر بادئ
+  return s;
+}
+
+// كشف المتعامل من بادئة الرقم. يُرجع مفتاح المتعامل أو ''.
+function detectOperator(phone, operators = DEFAULT_OPERATORS) {
+  const n = normalizePhone(phone);
+  for (const [key, op] of Object.entries(operators)) {
+    if ((op.prefixes || []).some((p) => n.startsWith(p))) return key;
+  }
+  return '';
+}
+
+function isValidPhone(phone) {
+  const n = normalizePhone(phone);
+  return /^0[5-7]\d{8}$/.test(n);
+}
+
+// قالب الإرسال حسب النوع: عادي | اشتراك | دولي. يعود للعادي إن لم يُضبط الخاص.
+function templateFor(op, type = 'normal') {
+  if (!op) return '';
+  if (type === 'sub') return op.ussdSub || '';
+  if (type === 'intl') return op.ussdIntl || '';
+  return op.ussd || '';
+}
+
+// لا تُنشر رموز PIN؛ يضبط التاجر الرمز الخاص بشريحته من الإعدادات.
+function hasRequiredPin(op,type='normal'){const tpl=templateFor(op,type)||op?.ussd||'';return !tpl.includes('{pin}')||/^\d{1,12}$/.test(String(op?.pin||''));}
+
+// بناء كود USSD من قالب المتعامل. amount بالدينار (عدد صحيح). type: normal|sub|intl.
+function buildUssd(opKey, phone, amount, operators = DEFAULT_OPERATORS, type = 'normal') {
+  const op = operators[opKey];
+  if (!op) throw new Error('متعامل غير معروف: ' + opKey);
+  const tpl = templateFor(op, type) || op.ussd;
+  if(!hasRequiredPin(op,type))throw new Error('PIN_REQUIRED');
+  const n = normalizePhone(phone);
+  return tpl.replace('{n}', n).replace('{a}', String(amount)).replace('{pin}', op.pin ?? '');
+}
+
+// استخراج قيمة الرصيد (بالدينار) من ردّ الشبكة. يُرجع عددًا أو null.
+function parseBalance(text) {
+  if (!text) return null;
+  const s = String(text).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)); // أرقام عربية-هندية → لاتينية
+  // رقم ملاصق لعملة/كلمة رصيد
+  let m = s.match(/(\d[\d.,\s]*\d|\d)\s*(?:DA|DZD|دج|دينار|credit|crédit)/i) || s.match(/(?:solde|رصيد|رصيدك|balance)[^\d]{0,12}(\d[\d.,\s]*\d|\d)/i);
+  if (!m) { const all = s.match(/\d[\d.,\s]*\d|\d/g); if (!all) return null; m = [null, all.sort((a, b) => b.replace(/\D/g, '').length - a.replace(/\D/g, '').length)[0]]; }
+  const num = parseFloat(String(m[1]).replace(/\s/g, '').replace(/,/g, '.').replace(/\.(?=\d{3}\b)/g, ''));
+  return Number.isFinite(num) ? num : null;
+}
+
+// رابط اتصال USSD للهاتف (الرمز # يُرمَّز إلى %23).
+function telUri(ussd) {
+  return 'tel:' + ussd.replace(/#/g, '%23');
+}
+
+// حارس التكرار: هل العملية الجديدة تكرار لعملية حديثة (نفس الرقم والمبلغ ضمن نافذة زمنية)؟
+function isDuplicate(txns, phone, amount, now = Date.now(), windowMs = 45000) {
+  const n = normalizePhone(phone);
+  return (txns || []).some(
+    (t) => normalizePhone(t.phone) === n && Number(t.amount) === Number(amount) && now - Number(t.ts) < windowMs && now - Number(t.ts) >= 0,
+  );
+}
+
+// ربح عملية بحسب نسبة المتعامل (٪).
+function profitOf(amount, opKey, operators = DEFAULT_OPERATORS) {
+  const pct = Number((operators[opKey] || {}).profit || 0);
+  return Math.round(Number(amount) * pct) / 100;
+}
+
+// رصيد دين زبون من دفتر الديون: مجموع (دين) - مجموع (تسديد).
+function debtBalance(ledger, customerId) {
+  return (ledger || [])
+    .filter((e) => e.customerId === customerId)
+    .reduce((s, e) => s + (e.type === 'debt' ? Number(e.amount) : -Number(e.amount)), 0);
+}
+
+// حدود يوم/أسبوع/شهر بدءًا من لحظة now.
+function rangeStart(period, now = Date.now()) {
+  const d = new Date(now);
+  if (period === 'day') d.setHours(0, 0, 0, 0);
+  else if (period === 'week') { const wd = (d.getDay() + 1) % 7; d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - wd); } // السبت بداية الأسبوع
+  else if (period === 'month') { d.setHours(0, 0, 0, 0); d.setDate(1); }
+  else return 0;
+  return d.getTime();
+}
+
+// تجميع تقرير على العمليات ضمن مدة: الإجمالي والأرباح والعدد وتوزيع المتعاملين.
+function report(txns, period = 'day', now = Date.now()) {
+  const from = rangeStart(period, now), byOp = {};
+  let count=0,sales=0,profit=0;
+  for(const t of txns || []) {
+    if(Number(t.ts)<from || !['done','debt'].includes(t.status)) continue;
+    const a=Number(t.amount||0),p=Number(t.profit||0),k=t.op||'other';
+    count++;sales+=a;profit+=p;
+    const b=byOp[k]||(byOp[k]={count:0,sales:0,profit:0});b.count++;b.sales+=a;b.profit+=p;
+  }
+  return {from,count,sales,profit,byOp};
+}
+
+// تصدير العمليات إلى CSV (مع ترويسة عربية).
+function toCsv(txns) {
+  const head = ['التاريخ', 'الوقت', 'الرقم', 'المتعامل', 'المبلغ', 'الربح', 'الحالة'];
+  const rows = (txns || []).map((t) => {
+    const d = new Date(Number(t.ts));
+    const esc = (v) => { let s=String(v??''); if(typeof v!=='number' && /^[=+\-@\t\r]/.test(s))s="'"+s; return '"' + s.replace(/"/g, '""') + '"'; };
+    return [d.toLocaleDateString('en-GB'), d.toLocaleTimeString('en-GB'), normalizePhone(t.phone), (DEFAULT_OPERATORS[t.op] || {}).name || t.op, t.amount, t.profit, t.status].map(esc).join(',');
+  });
+  return [head.join(','), ...rows].join('\r\n');
+}
+
+return {DEFAULT_OPERATORS,OP_KEYS,normalizePhone,detectOperator,isValidPhone,templateFor,hasRequiredPin,buildUssd,parseBalance,telUri,isDuplicate,profitOf,debtBalance,rangeStart,report,toCsv};
+})();
+M["gros-core"]=(()=>{
+// Original ALOSTORA wholesale accounting engine. Amounts in integer centimes.
+const CATEGORIES = ['IDOOM','4G','SAMA','ADSL','FIBRE','ARTICLE'];
+const MAX_SIMS = 100;
+const id = () => globalThis.crypto?.randomUUID?.() || Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+const fresh = () => ({version:1,sims:[],suppliers:[],supplierLedger:[],products:[],lots:[],sales:[],audit:[],margins:{},services:[]});
+function migrate(raw) {
+  const a=fresh(); if(!raw || typeof raw!=='object')return a;
+  for(const k of ['sims','suppliers','supplierLedger','products','lots','sales','audit','services'])if(Array.isArray(raw[k]))a[k]=raw[k];
+  if(raw.margins && typeof raw.margins==='object' && !Array.isArray(raw.margins))a.margins={...raw.margins};
+  return a;
+}
+const must=(b,code)=>{if(!b)throw Error(code)};
+function cents(v,zero=false) {
+  const s=String(v??'').trim().replace(',','.');
+  must(/^\d{1,10}(?:\.\d{1,2})?$/.test(s),'money');
+  const [a,b='']=s.split('.'), n=Number(a)*100+Number((b+'00').slice(0,2));
+  must(Number.isSafeInteger(n)&&(zero?n>=0:n>0),'money');return n;
+}
+const da=n=>Number(n||0)/100;
+function quantity(v){const n=Number(v);must(Number.isSafeInteger(n)&&n>0&&n<=100000,'quantity');return n;}
+function text(v,max=100){return String(v??'').trim().slice(0,max)}
+const ref=(a,k)=>{const x=a.find(v=>v.id===k);must(x,'missing');return x;};
+function audit(g,kind,entity,detail={},ts=Date.now()){g.audit.unshift({id:id(),ts,kind,entity,detail});}
+function addSim(g,d){
+  must(g.sims.length<MAX_SIMS,'limit');
+  const label=text(d.label),op=text(d.op),port=text(d.port,24).toUpperCase();
+  must(label&&['mobilis','djezzy','ooredoo'].includes(op)&&/^COM[1-9]\d{0,3}$/.test(port),'sim');
+  must(!g.sims.some(s=>s.port===port),'port');
+  const expected=cents(d.balance??0,true),low=cents(d.low??0,true);
+  const x={id:id(),label,op,port,expected,actual:null,actualAt:null,low,enabled:true,success:text(d.success,100),created:Date.now()};
+  g.sims.push(x);audit(g,'sim_add',x.id,{label,op,port,expected});return x;
+}
+function editSim(g,k,d){
+  const x=ref(g.sims,k),label=text(d.label),port=text(d.port,24).toUpperCase();
+  must(label&&/^COM[1-9]\d{0,3}$/.test(port),'sim');must(!g.sims.some(s=>s.id!==k&&s.port===port),'port');
+  const low=cents(d.low??0,true); const before={label:x.label,port:x.port,low:x.low,enabled:x.enabled};
+  Object.assign(x,{label,port,low,enabled:!!d.enabled,success:text(d.success,100)});
+  audit(g,'sim_edit',k,{before,after:{label,port,low,enabled:x.enabled}});return x;
+}
+function setActual(g,k,amount,source='manual'){const x=ref(g.sims,k);const actual=cents(amount,true);x.actual=actual;x.actualAt=Date.now();audit(g,'balance_check',x.id,{actual,source:text(source)});return x;}
+function adjustSim(g,k,amount,reason){const x=ref(g.sims,k);const next=cents(amount,true),why=text(reason,200);must(why.length>=3,'reason');const before=x.expected;x.expected=next;audit(g,'balance_adjust',k,{before,after:next,reason:why});return x;}
+function pickSim(g,op,amount,{preferred='',ports=[],reserved=new Map()}={}){
+  const registered=g.sims.filter(s=>s.op===op);
+  if(!registered.length)return {mode:'legacy'};
+  const available=registered.filter(x=>x.enabled && ports.includes(x.port) && x.expected-(reserved.get(x.id)||0)>=amount);
+  if(preferred){const x=available.find(s=>s.id===preferred);must(x,'no_sim');return {mode:'managed',sim:x};}
+  available.sort((a,b)=>(b.expected-(reserved.get(b.id)||0))-(a.expected-(reserved.get(a.id)||0))||a.port.localeCompare(b.port));
+  must(available.length,'no_sim');return {mode:'managed',sim:available[0]};
+}
+function customerProfit(g,customerId,amount,defaultPct){
+  const pct=Object.prototype.hasOwnProperty.call(g.margins,customerId)?Number(g.margins[customerId]):Number(defaultPct||0);
+  return Math.round(amount*pct)/100;
+}
+function setMargin(g,k,v){const n=Number(v);must(String(v).trim()!==''&&Number.isFinite(n)&&n>=0&&n<=100,'margin');g.margins[k]=n;audit(g,'margin',k,{pct:n});}
+function clearMargin(g,k){delete g.margins[k];audit(g,'margin_default',k);}
+function addSupplier(g,name,phone){name=text(name);must(name,'name');const x={id:id(),name,phone:text(phone,30)};g.suppliers.push(x);audit(g,'supplier_add',x.id,{name});return x;}
+function supplierTotals(g){const m=new Map();for(const e of g.supplierLedger)m.set(e.supplierId,(m.get(e.supplierId)||0)+(e.type==='purchase'?e.amount:-e.amount));return m;}
+function supplierPayment(g,k,v,note){ref(g.suppliers,k);const amount=cents(v),balance=supplierTotals(g).get(k)||0;must(amount<=balance,'overpay');const x={id:id(),ts:Date.now(),supplierId:k,type:'pay',amount,note:text(note,160)};g.supplierLedger.unshift(x);audit(g,'supplier_pay',k,{amount,ref:x.id});return x;}
+function purchase(g,k,amount,note){if(!k)return null;ref(g.suppliers,k);const x={id:id(),ts:Date.now(),supplierId:k,type:'purchase',amount,note:text(note,180)};g.supplierLedger.unshift(x);return x;}
+function receiveCredit(g,k,supplierId,credit,cost,note){const sim=ref(g.sims,k),n=cents(credit),price=cents(cost),refText=text(note,160);must(refText.length>=3,'reason');if(supplierId)ref(g.suppliers,supplierId);const before=sim.expected;sim.expected+=n;must(Number.isSafeInteger(sim.expected),'money');const p=purchase(g,supplierId,price,refText);audit(g,'credit_purchase',k,{before,after:sim.expected,cost:price,supplierId,ref:p?.id||'',note:refText});return sim;}
+function addProduct(g,d){const name=text(d.name),sku=text(d.sku,40).toUpperCase(),kind=text(d.kind);must(name&&sku&&CATEGORIES.includes(kind),'product');must(!g.products.some(p=>p.sku===sku),'sku');const min=Number(d.min??0);must(Number.isSafeInteger(min)&&min>=0&&min<=100000,'quantity');const x={id:id(),name,sku,kind,min,voucher:!!d.voucher};g.products.push(x);audit(g,'product_add',x.id,{name,sku});return x;}
+function addLot(g,d){const p=ref(g.products,d.productId),qty=quantity(d.qty),unit=cents(d.cost,true),price=qty*unit;must(Number.isSafeInteger(price),'money');if(d.supplierId)ref(g.suppliers,d.supplierId);
+  const codes=String(d.codes||'').split(/[\r\n]+/).map(x=>x.trim()).filter(Boolean);must(!p.voucher||codes.length===qty,'codes');must(p.voucher||!codes.length,'codes');
+  if(codes.length){const known=new Set();for(const l of g.lots)for(const c of l.codes||[])known.add(c.code);must(new Set(codes).size===codes.length&&codes.every(c=>/^[A-Za-z0-9 -]{3,80}$/.test(c)&&!known.has(c)),'codes_duplicate');}
+  const x={id:id(),ts:Date.now(),productId:p.id,supplierId:d.supplierId||'',qty,remaining:qty,unit,codes:codes.map(code=>({code,saleId:null}))};
+  g.lots.push(x);const q=purchase(g,d.supplierId,price,p.sku);audit(g,'lot_add',x.id,{productId:p.id,qty,cost:price,supplierId:d.supplierId||'',ref:q?.id||''});return x;}
+function stockTotals(g){const m=new Map();for(const l of g.lots){const a=m.get(l.productId)||{qty:0,value:0};a.qty+=l.remaining;a.value+=l.remaining*l.unit;m.set(l.productId,a);}return m;}
+function sell(g,d){const p=ref(g.products,d.productId),qty=quantity(d.qty),unitPrice=cents(d.price),total=qty*unitPrice;must(Number.isSafeInteger(total),'money');
+  const lots=g.lots.filter(l=>l.productId===p.id&&l.remaining>0).sort((a,b)=>a.ts-b.ts);must(lots.reduce((n,l)=>n+l.remaining,0)>=qty,'insufficient_stock');
+  if(p.voucher)must(lots.every(l=>l.codes.filter(c=>!c.saleId).length===l.remaining),'corrupt_stock');
+  const x={id:id(),ts:Date.now(),productId:p.id,customerId:d.customerId||'',qty,unitPrice,total,cost:0,parts:[],credit:!!d.credit};let remaining=qty;
+  // plan first, mutate only after complete validation
+  for(const l of lots){if(!remaining)break;const n=Math.min(remaining,l.remaining),codes=p.voucher?l.codes.filter(c=>!c.saleId).slice(0,n):[];x.parts.push({lotId:l.id,qty:n,cost:n*l.unit});x.cost+=n*l.unit;remaining-=n;l.remaining-=n;for(const c of codes)c.saleId=x.id;}
+  x.profit=total-x.cost;g.sales.unshift(x);audit(g,'stock_sale',x.id,{productId:p.id,qty,total,cost:x.cost,credit:x.credit});return x;}
+function soldCodes(g,saleId){return g.lots.flatMap(l=>(l.codes||[]).filter(c=>c.saleId===saleId).map(c=>c.code));}
+function addService(g,d){const kind=text(d.kind),reference=text(d.reference,80),note=text(d.note,160),total=cents(d.amount),cost=cents(d.cost,true);must(['IDOOM','4G','SAMA','ADSL','FIBRE'].includes(kind)&&reference,'service');const x={id:id(),ts:Date.now(),kind,reference,note,total,cost,profit:total-cost,customerId:d.customerId||'',credit:!!d.credit};g.services.unshift(x);audit(g,'service_record',x.id,{kind,total,cost,reference});return x;}
+function settleTransfer(g,tx,status,reason=''){
+  must(tx.status==='pending'&&!tx.settled,'already_settled');must(['done','cancelled'].includes(status),'status');must(text(reason,160).length>=3,'reason');
+  const sim=tx.simId?ref(g.sims,tx.simId):null;
+  if(status==='done'&&sim){const amount=cents(tx.amount);const before=sim.expected;sim.expected-=amount; // may reflect an actual confirmed overdraft; never conceal it
+    audit(g,'sim_transfer',sim.id,{before,after:sim.expected,amount,txId:tx.id});}
+  tx.status=status;tx.settled=true;tx.settledAt=Date.now();tx.reviewReason=text(reason,160);audit(g,'transfer_'+status,tx.id,{simId:tx.simId||'',amount:tx.amount,reason:tx.reviewReason});
+  return tx;
+}
+// The bridge returns ok when a USSD reply exists, NOT when a charge is proven.
+// No auto-settlement without an operator-specific, explicit affirmative phrase.
+function verifiedReply(r,phrase){
+  const s=String(r?.text||'').toLowerCase(),p=text(phrase).toLowerCase();
+  return !!(r?.ok && !r.sim && p.length>=5 && s.includes(p) && !/(échec|echec|erreur|échoué|echoue|insuffisant|invalid|failed|error|not successful|non effectu|non réussi|pas réussi|annul|not completed|لم يتم|لم تنجح|فشل|خطأ|غير كاف|لا يكفي|رفض)/i.test(s));
+}
+function debtIndex(ledger){const m=new Map();for(const e of ledger)m.set(e.customerId,(m.get(e.customerId)||0)+(e.type==='debt'?Number(e.amount):-Number(e.amount)));return m;}
+function customerStats(txns,g,from=0,to=Infinity){const m=new Map();const add=(k,amount,profit)=>{const a=m.get(k)||{count:0,sales:0,profit:0};a.count++;a.sales+=amount;a.profit+=profit;m.set(k,a);};for(const t of txns)if(['done','debt'].includes(t.status)&&t.ts>=from&&t.ts<=to)add(t.customerId||'',Number(t.amount||0),Number(t.profit||0));for(const t of [...g.sales,...g.services])if(t.ts>=from&&t.ts<=to)add(t.customerId||'',da(t.total),da(t.profit));return m;}
+function page(list,p=0,size=50){const n=Math.max(1,Math.ceil(list.length/size));p=Math.max(0,Math.min(n-1,Math.trunc(p)||0));return{items:list.slice(p*size,(p+1)*size),p,n,total:list.length};}
+function csv(rows){return rows.map(row=>row.map(v=>{let s=String(v??'');if(/^[=+\-@\t\r]/.test(s)&&typeof v!=='number')s="'"+s;return '"'+s.replace(/"/g,'""')+'"';}).join(',')).join('\r\n');}
+
+return {CATEGORIES,MAX_SIMS,id,fresh,migrate,cents,da,quantity,text,audit,addSim,editSim,setActual,adjustSim,pickSim,customerProfit,setMargin,clearMargin,addSupplier,supplierTotals,supplierPayment,receiveCredit,addProduct,addLot,stockTotals,sell,soldCodes,addService,settleTransfer,verifiedReply,debtIndex,customerStats,page,csv};
+})();
+M["store"]=(()=>{
+// تخزين بيانات GSM Flexy Pro محليًّا في المتصفّح (localStorage) — تعمل دون إنترنت وتبقى على جهاز صاحب المحل.
+const { DEFAULT_OPERATORS } = M["logic"];
+const { fresh: grosFresh, migrate: grosMigrate } = M["gros-core"];
+const KEY = 'flexypro.retail.demo.v1';
+
+const FRESH = () => ({
+  revision:0,
+  settings: {
+    shop: 'محل تجريبي — ALOSTORA', // اسم محل التاجر — يكتبه عند أول استخدام ويمكنه تعديله
+    sendMode: 'wallet', // modem | phone | wallet
+    sendModeAuto: false, // يُضبط حسب الجهاز ما لم يختر المستخدم يدويًّا
+    theme: 'neon',
+    lang: 'ar', // لغة الواجهة: ar | fr | en
+    shopPhone: '', // يظهر في الوصل (اختياري)
+    receiptWidth: 58, // عرض الطابعة الحرارية: 58 أو 80 مم
+    receiptAuto: false, // طباعة الوصل تلقائيًّا بعد كل عملية «تمّت»
+    receiptProfit: false, // إظهار الربح في الوصل (يُنصح بإبقائه مطفأً أمام الزبون)
+    lowBalance: 2000, // حدّ التنبيه على انخفاض رصيد الخط (دج)
+    opPorts: {}, // منفذ/شريحة لكل متعامل: { mobilis:'COM3', ... }
+    operators: structuredClone(DEFAULT_OPERATORS),
+  },
+  customers: [], // {id,name,phone,note}
+  txns: [], // {id,ts,phone,op,amount,profit,status}
+  ledger: [], // {id,ts,customerId,type:'debt'|'pay',amount,note}
+  gros: grosFresh(),
+  balances: {}, // رصيد كل خط: { mobilis:{amount,ts,text}, ... }
+});
+
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return FRESH();
+    const d = JSON.parse(raw);
+    const base = FRESH();
+    // دمج آمن يحافظ على الحقول الجديدة إن حُدّث البرنامج
+    return {
+      revision: Number.isSafeInteger(d.revision)?d.revision:0,
+      settings: {
+        ...base.settings,
+        ...(d.settings || {}),
+        operators: { ...base.settings.operators, ...((d.settings || {}).operators || {}) },
+        opPorts: { ...((d.settings || {}).opPorts || {}) },
+      },
+      customers: d.customers || [],
+      txns: d.txns || [],
+      ledger: d.ledger || [],
+      balances: d.balances || {},
+      gros: grosMigrate(d.gros),
+    };
+  } catch {
+    return FRESH();
+  }
+}
+
+function save(state) {
+  // Reject a stale tab rather than silently overwrite a more recent local ledger.
+  // This is an optimistic guard, not a distributed database lock.
+  const raw=localStorage.getItem(KEY);
+  const old=raw?JSON.parse(raw):null;
+  const current=Number.isSafeInteger(old?.revision)?old.revision:0;
+  const base=Number.isSafeInteger(state.revision)?state.revision:0;
+  if(base!==current)throw Error('stale');
+  state.revision=current+1;
+  try{localStorage.setItem(KEY,JSON.stringify(state));}
+  catch(e){state.revision=base;throw e;}
+}
+
+function exportJson(state) {
+  return JSON.stringify({ app: 'AlostoraGSMFlexyPro-Retail-Demo', v: 1, at: Date.now(), data: state }, null, 2);
+}
+
+function importJson(text) {
+  const obj = JSON.parse(text); if(obj.app !== 'AlostoraGSMFlexyPro-Retail-Demo') throw Error('Demo backups only');
+  const data = obj && obj.data ? obj.data : obj;
+  if (!data || typeof data !== 'object') throw new Error('ملف غير صالح');
+  const base = FRESH();
+  return {
+    revision:0,
+    settings: { ...base.settings, ...(data.settings || {}), operators: { ...base.settings.operators, ...((data.settings || {}).operators || {}) }, opPorts: { ...((data.settings || {}).opPorts || {}) } },
+    customers: Array.isArray(data.customers) ? data.customers : [],
+    txns: Array.isArray(data.txns) ? data.txns : [],
+    ledger: Array.isArray(data.ledger) ? data.ledger : [],
+    balances: data.balances && typeof data.balances === 'object' ? data.balances : {},
+    gros: grosMigrate(data.gros),
+  };
+}
+
+
+
+return {uid,load,save,exportJson,importJson,FRESH};
+})();
+M["receipt"]=(()=>{
+// باني وصل حراري لعملية تعبئة — نصّ HTML جاهز للطابعات الحرارية (58mm / 80mm).
+// دالة نقيّة بلا DOM ليسهل اختبارها. متعدّد اللغات (ar | fr | en).
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const STATUS_AR = { done: 'تمّت ✓', pending: 'غير مؤكدة', debt: 'دين', cancelled: 'ملغاة' };
+
+const RL = {
+  ar: {
+    dir: 'rtl', cur: 'دج', shopFallback: 'محلّي', title: 'وصل تعبئة رصيد', docTitle: 'وصل',
+    date: 'التاريخ', phone: 'الرقم', op: 'المتعامل', status: 'الحالة', rno: 'رقم الوصل', profit: 'الربح',
+    thanks: 'شكرًا لتعاملكم 🌿',
+    st: STATUS_AR,
+  },
+  fr: {
+    dir: 'ltr', cur: 'DA', shopFallback: 'Ma boutique', title: 'Reçu de recharge', docTitle: 'Reçu',
+    date: 'Date', phone: 'Numéro', op: 'Opérateur', status: 'État', rno: 'N° reçu', profit: 'Bénéfice',
+    thanks: 'Merci de votre confiance 🌿',
+    st: { done: 'Effectuée ✓', pending: 'Non confirmée', debt: 'Dette', cancelled: 'Annulée' },
+  },
+  en: {
+    dir: 'ltr', cur: 'DA', shopFallback: 'My shop', title: 'Top-up receipt', docTitle: 'Receipt',
+    date: 'Date', phone: 'Number', op: 'Operator', status: 'Status', rno: 'Receipt no.', profit: 'Profit',
+    thanks: 'Thank you 🌿',
+    st: { done: 'Done ✓', pending: 'Unconfirmed', debt: 'Debt', cancelled: 'Cancelled' },
+  },
+};
+
+// o = { shop, shopPhone, op, date, amount, status, rno, profit, showProfit, width, lang }
+function receiptHtml(o = {}) {
+  const L = RL[o.lang] || RL.ar;
+  const dz = (n) => Number(n || 0).toLocaleString('en-US') + ' ' + L.cur;
+  const w = o.width === 80 ? '80mm' : '58mm';
+  const pad = o.width === 80 ? '4mm' : '2mm';
+  const base = o.width === 80 ? 13 : 12;
+  const rows = [
+    [L.date, esc(o.date || '')],
+    [L.phone, `<span dir="ltr">${esc(o.phone || '')}</span>`],
+    [L.op, esc(o.op || '')],
+    [L.status, esc(L.st[o.status] || o.status || '')],
+    [L.rno, `<span dir="ltr">${esc(o.rno || '')}</span>`],
+  ];
+  if (o.showProfit) rows.push([L.profit, dz(o.profit)]);
+  return `<!doctype html><html lang="${o.lang || 'ar'}" dir="${L.dir}"><head><meta charset="utf-8"><title>${L.docTitle}</title>
+<style>
+  @page{size:${w} auto;margin:0}
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:${w};background:#fff;color:#000}
+  body{padding:${pad};font-family:'Tahoma','Arial',sans-serif;font-size:${base}px;line-height:1.5}
+  .c{text-align:center}
+  .shop{font-size:${base + 5}px;font-weight:800}
+  .sub{font-size:${base - 2}px}
+  hr{border:0;border-top:1px dashed #000;margin:5px 0}
+  .t{font-weight:800;text-align:center;font-size:${base + 1}px;margin:2px 0}
+  .row{display:flex;justify-content:space-between;gap:8px;margin:2px 0}
+  .row span:last-child{font-weight:700}
+  .amt{font-size:${base + 8}px;font-weight:800;text-align:center;margin:4px 0}
+  .ft{font-size:${base - 3}px;text-align:center;margin-top:6px}
+</style></head>
+<body>
+  <div class="c shop">${esc(o.shop || L.shopFallback)}</div>
+  ${o.shopPhone ? `<div class="c sub" dir="ltr">${esc(o.shopPhone)}</div>` : ''}
+  <hr>
+  <div class="t">${L.title}</div>
+  ${rows.map(([k, v]) => `<div class="row"><span>${k}</span><span>${v}</span></div>`).join('')}
+  <hr>
+  <div class="amt">${dz(o.amount)}</div>
+  <hr>
+  <div class="ft c">${L.thanks}<br>${esc(o.shop || '')} — GSM Flexy Pro</div>
+</body></html>`;
+}
+
+return {STATUS_AR,receiptHtml};
+})();
+M["i18n"]=(()=>{
+// تعدّد اللغات GSM Flexy Pro — عربي/فرنسي/إنجليزي، مع اتجاه الصفحة وتنسيق العملة والوقت.
+// الاستعمال: t('key', { name: 'x' }) — يستبدل {name} في النص.
+
+const LANGS = [
+  ['ar', 'العربية'],
+  ['fr', 'Français'],
+  ['en', 'English'],
+];
+
+// أسماء المتعاملين اللاتينية (للفرنسية/الإنجليزية). العربية تستعمل الاسم المخزّن.
+const OP_LATIN = { mobilis: 'Mobilis', djezzy: 'Djezzy', ooredoo: 'Ooredoo' };
+
+const DICT = {
+  ar: {
+    // الرأس والتبويبات
+    subtitle: 'الأسطورة · إدارة محل الفليكسي',
+    'tab.charge': 'شحن', 'tab.log': 'السجل', 'tab.customers': 'الزبائن',
+    'tab.debts': 'الديون', 'tab.reports': 'التقارير', 'tab.settings': 'الإعدادات',
+    install: '📲 تثبيت',
+    // شحن
+    'setup.ask': '✍️ اكتب اسم محلّك (سيظهر على الوصل):',
+    'setup.ph': 'مثال: محل النور للهاتف', 'setup.save': 'حفظ',
+    'charge.phonePH': 'رقم الزبون', 'charge.amountPH': 'المبلغ', 'charge.unknown': 'غير معروف',
+    'type.normal': 'عادي', 'type.sub': 'اشتراك/عرض', 'type.intl': 'دولي',
+    'charge.amountLabel': 'المبلغ ({cur})', 'charge.amountWrite': 'اكتب المبلغ',
+    'charge.customer': 'الزبون (اختياري)', 'charge.noCustomer': '— بلا زبون —',
+    'charge.tplMissing': '⚠ أضِف كود «{t}» لـ{op} من الإعدادات.',
+    'charge.sendCode': 'كود الإرسال:',
+    'charge.call': '📞 اتصال USSD', 'charge.copy': '📋 نسخ الكود', 'charge.display': '🖥️ شاشة الزبون',
+    'charge.done': '✅ تسجيل تجريبي', 'charge.pending': '❔ غير مؤكدة', 'charge.debt': '💳 دين',
+    'hint.modem': 'انسخ الكود والصقه في برنامج المودم على الكمبيوتر.',
+    'hint.wallet': 'محاكاة فقط — لا تُرسل العملية إلى الشبكة.',
+    'hint.phone': 'اضغط «اتصال USSD» ليُرسلها هاتفك، ثم سجّل النتيجة.',
+    // المودم والطابور
+    'modem.checking': '… جارٍ التحقّق من الجسر', 'modem.ok': '✅ المودم متصل',
+    'modem.bridgeVer': ' (جسر v{v})', 'modem.sim': 'SIM (تجربة)',
+    'modem.bad': '⚠ الجسر غير متصل', 'modem.recheck': 'تحقّق',
+    'modem.sendingNow': '⏳ يُرسل الآن…', 'modem.inQueue': ' · في الطابور: {n}',
+    'modem.addQueue': '➕ أضف للطابور وأرسِل', 'modem.send': '📶 إرسال عبر المودم',
+    // تنبيهات
+    'err.badPhone': 'رقم غير صحيح', 'err.noAmount': 'أدخل المبلغ',
+    'err.noOp': 'المتعامل غير معروف', 'err.noOpPick': 'المتعامل غير معروف — اختر من الإعدادات',
+    'err.addTypeCode': 'أضِف كود هذا النوع في الإعدادات',
+    'confirm.dupSend': '⚠ عملية مطابقة سُجّلت قبل قليل. تأكيد الإرسال؟',
+    'confirm.dupRec': '⚠ عملية مطابقة سُجّلت قبل قليل (نفس الرقم والمبلغ). هل تؤكّد أنها عملية جديدة؟',
+    'toast.queued': 'أُضيفت للطابور ({n})', 'toast.sending': 'جارٍ الإرسال…',
+    'toast.requeued': 'أُعيدت للطابور ({n})', 'toast.resending': 'جارٍ إعادة الإرسال…',
+    'toast.failed': 'تعذّر', 'send.failPrefix': 'تعذّر الإرسال: ',
+    'toast.shopNameAsk': 'اكتب اسم المحل', 'toast.shopSaved': 'حُفظ اسم محلّك ✅',
+    'toast.codeCopied': 'نُسخ الكود', 'toast.checking': 'جارٍ التحقّق...',
+    // الرصيد
+    'bal.readFail': 'تعذّر قراءة الرصيد: ', 'bal.low': '⚠ رصيد {op} منخفض: {v}',
+    'bal.manual': 'أدخل رصيد {op} يدويًّا ({cur}):',
+    'bal.check': 'تحقّق من رصيد {op}', 'bal.tap': 'اضغط للكشف',
+    // شاشة الزبون
+    'disp.popup': 'اسمح بالنوافذ المنبثقة لفتح شاشة الزبون',
+    'disp.opened': 'فُتحت شاشة الزبون — انقلها إلى الشاشة الثانية',
+    // تسجيل
+    'rec.debt': 'سُجّلت كدين', 'rec.pending': 'سُجّلت كغير مؤكدة', 'rec.done': 'سُجّلت محاكاة العملية',
+    // السجل
+    'f.day': 'اليوم', 'f.week': 'الأسبوع', 'f.month': 'الشهر', 'f.all': 'الكل',
+    'log.sum': '{n} عملية · مبيعات {s} · ربح {p}', 'log.empty': 'لا عمليات في هذه المدة.',
+    'b.done': 'تمّت', 'b.pending': 'غير مؤكدة', 'b.debt': 'دين', 'b.cancelled': 'ملغاة',
+    'row.confirm': 'تأكيد', 'row.resend': '↻ إعادة', 'row.print': 'طباعة وصل', 'row.del': 'حذف',
+    'confirm.delTxn': 'حذف هذه العملية؟', 'toast.confirmed': 'أُكّدت',
+    // الزبائن
+    'cust.namePH': 'اسم الزبون', 'cust.phonePH': 'الهاتف (اختياري)', 'cust.add': 'إضافة',
+    'cust.debt': 'دين {v}', 'cust.clear': 'خالص', 'cust.empty': 'لا زبائن بعد.',
+    'toast.nameAsk': 'اكتب الاسم', 'toast.custAdded': 'أُضيف الزبون',
+    'confirm.delCust': 'حذف الزبون؟ (تبقى عملياته في السجل)',
+    // الديون
+    'debts.total': 'إجمالي الديون المستحقّة:', 'debts.pay': 'تسديد',
+    'debts.empty': 'لا ديون. 👏', 'debts.hint': 'تُسجَّل الديون تلقائيًّا عند اختيار «دين» في شاشة الشحن مع تحديد زبون.',
+    'debts.payPrompt': 'تسديد من دين «{c}» (المستحقّ {bal} {cur}):', 'toast.paid': 'سُجّل التسديد',
+    // التقارير
+    'rep.sales': 'المبيعات', 'rep.profit': 'الربح', 'rep.count': 'عملية',
+    'rep.total': 'الإجمالي الكلّي', 'rep.csv': '⬇ تصدير السجل (CSV)',
+    // الإعدادات
+    'set.shop': 'اسم محلّك (يظهر على الوصل)',
+    'set.sendMode': 'طريقة الإرسال',
+    'set.auto': 'تلقائي (حسب الجهاز)', 'set.phone': 'الهاتف (اتصال USSD)',
+    'set.modem': 'مودم على الكمبيوتر', 'set.wallet': 'حساب موزّع/محفظة (تسجيل فقط)',
+    'set.autoPhone': '📱 اكتُشف هاتف ← الإرسال عبر شريحة الهاتف.',
+    'set.autoPC': '💻 اكتُشف كمبيوتر ← الإرسال عبر مودم USB.',
+    'set.manual': 'الوضع مضبوط يدويًّا. اختر «تلقائي» ليضبطه حسب الجهاز.',
+    'set.theme': 'المظهر', 'theme.light': 'أبيض جليدي', 'theme.dark': 'أخضر زمردي', 'theme.neon': 'فيروزي نيون', 'theme.cobalt': 'أزرق ملكي', 'theme.violet': 'أرجواني فاخر', 'theme.gold': 'ذهبي فاخر', 'theme.carbon': 'كربون معدني',
+    'set.lang': 'اللغة',
+    'set.operators': 'المتعاملون',
+    'op.ussd': 'كود USSD', 'op.pin': 'PIN', 'op.profit': 'الربح ٪',
+    'op.bal': 'كود كشف الرصيد', 'op.sub': 'كود الاشتراك/العرض', 'op.intl': 'كود الدولي',
+    'op.port': 'الشريحة/المنفذ', 'op.default': 'افتراضي',
+    'set.lowBal': 'تنبيه عند انخفاض رصيد الخط عن ({cur})',
+    'set.ussdHint': 'في كود USSD: {n} الرقم، {a} المبلغ، {pin} الرمز السرّي. «الشريحة/المنفذ» تتيح خطًّا (مودمًا) مستقلًّا لكل متعامل.',
+    'set.receipt': 'الوصل (الطابعة الحرارية)',
+    'set.shopPhone': 'هاتف المحل (يظهر في الوصل — اختياري)', 'set.shopPhonePH': 'مثال: 0550 00 00 00',
+    'set.rwidth': 'عرض الطابعة', 'set.w58': '58 مم (الأكثر شيوعًا)', 'set.w80': '80 مم',
+    'set.rauto': 'اطبع الوصل تلقائيًّا بعد كل عملية «تمّت»',
+    'set.rprofit': 'أظهر الربح في الوصل', 'set.rprofitNote': '(يُفضَّل إطفاؤه أمام الزبون)',
+    'set.rprev': '🖨️ معاينة/طباعة وصل تجريبي',
+    'set.printerHint': 'الطابعة الحرارية تُثبَّت في ويندوز كطابعة عادية، ثم اختَرها عند الطباعة. تعمل أيضًا من الهاتف عبر طابعة بلوتوث تدعم الطباعة من المتصفّح.',
+    'set.installShare': 'التثبيت والمشاركة',
+    'set.install': '📲 تثبيت التطبيق', 'set.share': '🔗 مشاركة الرابط',
+    'set.dlBridge': '⬇ تحميل جسر المودم (للكمبيوتر)',
+    'set.bridgeHint': '«جسر المودم» لازمٌ فقط لمن يُرسل عبر مودم USB على الكمبيوتر. لا يلزم للهاتف.',
+    'set.backup': 'النسخ الاحتياطي', 'set.save': '⬇ حفظ نسخة', 'set.restore': '⬆ استعادة نسخة',
+    'set.reset': '🗑 مسح كل البيانات',
+    'set.ver': 'الأسطورة GSM Flexy Pro GROS — نسخة الويب التجريبية · تعمل دون إنترنت · بياناتك على جهازك وحده.',
+    'toast.saved': 'حُفظ', 'toast.opSaved': 'حُفظ المتعامل', 'toast.portSaved': 'حُفظ المنفذ',
+    'toast.restored': 'تمّت الاستعادة', 'toast.badFile': 'ملف غير صالح',
+    'confirm.reset': 'مسح كل البيانات نهائيًّا؟ احفظ نسخة أولًا.', 'toast.wiped': 'مُسح كل شيء',
+    'install.ios': 'للتثبيت على آيفون: افتح في Safari، اضغط زر المشاركة ⬆️ ثم «أضِف إلى الشاشة الرئيسية».',
+    'install.menu': 'إن لم يظهر خيار التثبيت: افتح قائمة المتصفّح ← «تثبيت التطبيق».',
+    'toast.installed': 'تم تثبيت التطبيق ✅',
+    'theme.toggle': 'تبديل الثيم', 'lang.toggle': 'تغيير اللغة',
+    // الترخيص
+    'lic.welcome': '🎉 مرحبًا! مُنحتَ يومين Pro بكل الصلاحيات — جرّب كل شيء.',
+    'lic.trialLeft': '🎁 تجربة Pro — يتبقّى {h} ساعة', 'lic.activateNow': 'فعّل الآن',
+    'lic.lockTitle': 'انتهت التجربة المجّانية', 'lic.expiredTitle': 'انتهى اشتراكك',
+    'lic.lockMsg': 'فعّل النسخة الكاملة لمواصلة العمل — كل بياناتك محفوظة بأمان.',
+    'lic.proFeatures': 'في النسخة الكاملة: شحن عبر المودم · تقارير الأرباح · الوصل المطبوع · أرصدة الخطوط · الطابور · شاشة الزبون · ٣ لغات.',
+    'lic.device': 'رمز جهازك', 'lic.copyId': 'نسخ الرمز',
+    'lic.enterCode': 'أدخل كود التفعيل', 'lic.activate': 'تفعيل',
+    'lic.order': '📲 اطلب كود التفعيل (واتساب)',
+    'lic.orderNote': 'تواصل مع المطوّر مباشرة عبر واتساب الرسمي لتأكيد شروط التفعيل. يمكنك إرسال رمز جهازك من زر الطلب.',
+    'lic.price1': '🚀 عرض الإطلاق: 2,900 دج أول سنة', 'lic.price2': '⭐ اشتراك سنوي: 3,000 دج',
+    'lic.price3': '💎 مدى الحياة: 9,900 دج',
+    'lic.badCode': 'كود غير صحيح', 'lic.deviceMismatch': 'هذا الكود لجهاز آخر', 'lic.codeExpired': 'انتهت صلاحية هذا الكود',
+    'lic.activated': 'تم التفعيل ✅ شكرًا لثقتك', 'lic.activatedLife': 'مفعّل مدى الحياة ✅',
+    'lic.activeUntil': '✅ مفعّل حتى {d}', 'lic.activeLife': '✅ مفعّل مدى الحياة',
+    'lic.statusLabel': 'حالة الترخيص', 'lic.manage': 'التفعيل والاشتراك',
+    'd.clients': 'دليل الزبائن', 'd.name': 'الاسم', 'd.phone': 'الهاتف', 'd.debt': 'الدين',
+    'd.phoneNum': 'رقم الهاتف', 'd.amount': 'المبلغ', 'd.service': 'الخدمة', 'd.credit': 'على الحساب (دَيْن)', 'd.send': 'إرسال',
+    'd.modem': 'المودم / المنفذ', 'd.detect': 'كشف المودم', 'd.reset': 'تصفير المنفذ', 'd.pin': 'رمز PIN',
+    'd.signal': 'جودة الإشارة', 'd.prevBal': 'الرصيد السابق', 'd.newBal': 'الرصيد الجديد', 'd.balance': 'الرصيد', 'd.setManual': 'إدخال يدوي', 'd.alert': 'تنبيه تحت ({cur})',
+    'd.time': 'الوقت', 'd.client': 'الزبون', 'd.op': 'المتعامل', 'd.charged': 'محصّل', 'd.status': 'الحالة', 'd.reply': 'ردّ الشبكة', 'd.recent': 'آخر العمليات', 'd.contactDev': 'تواصل مع المطوّر',
+  },
+
+  fr: {
+    subtitle: 'Al-Ostora · Gestion boutique Flexy',
+    'tab.charge': 'Recharge', 'tab.log': 'Journal', 'tab.customers': 'Clients',
+    'tab.debts': 'Dettes', 'tab.reports': 'Rapports', 'tab.settings': 'Réglages',
+    install: '📲 Installer',
+    'setup.ask': '✍️ Saisissez le nom de votre boutique (il figure sur le reçu) :',
+    'setup.ph': 'Ex : Boutique An-Nour', 'setup.save': 'Enregistrer',
+    'charge.phonePH': 'Numéro du client', 'charge.amountPH': 'Montant', 'charge.unknown': 'Inconnu',
+    'type.normal': 'Normal', 'type.sub': 'Abonnement/Offre', 'type.intl': 'International',
+    'charge.amountLabel': 'Montant ({cur})', 'charge.amountWrite': 'Saisir le montant',
+    'charge.customer': 'Client (facultatif)', 'charge.noCustomer': '— Sans client —',
+    'charge.tplMissing': '⚠ Ajoutez le code « {t} » pour {op} dans les réglages.',
+    'charge.sendCode': 'Code d’envoi :',
+    'charge.call': '📞 Appel USSD', 'charge.copy': '📋 Copier le code', 'charge.display': '🖥️ Écran client',
+    'charge.done': '✅ Simuler', 'charge.pending': '❔ Non confirmée', 'charge.debt': '💳 Dette',
+    'hint.modem': 'Copiez le code et collez-le dans le logiciel du modem sur l’ordinateur.',
+    'hint.wallet': 'Simulation seulement : aucun envoi réel.',
+    'hint.phone': 'Appuyez sur « Appel USSD » pour que le téléphone l’envoie, puis enregistrez le résultat.',
+    'modem.checking': '… vérification du pont', 'modem.ok': '✅ Modem connecté',
+    'modem.bridgeVer': ' (pont v{v})', 'modem.sim': 'SIM (test)',
+    'modem.bad': '⚠ Pont non connecté', 'modem.recheck': 'Vérifier',
+    'modem.sendingNow': '⏳ Envoi en cours…', 'modem.inQueue': ' · en file : {n}',
+    'modem.addQueue': '➕ Ajouter à la file et envoyer', 'modem.send': '📶 Envoyer via le modem',
+    'err.badPhone': 'Numéro invalide', 'err.noAmount': 'Saisissez le montant',
+    'err.noOp': 'Opérateur inconnu', 'err.noOpPick': 'Opérateur inconnu — choisissez dans les réglages',
+    'err.addTypeCode': 'Ajoutez le code de ce type dans les réglages',
+    'confirm.dupSend': '⚠ Une opération identique vient d’être enregistrée. Confirmer l’envoi ?',
+    'confirm.dupRec': '⚠ Une opération identique vient d’être enregistrée (même numéro et montant). Confirmez-vous une nouvelle opération ?',
+    'toast.queued': 'Ajoutée à la file ({n})', 'toast.sending': 'Envoi…',
+    'toast.requeued': 'Remise en file ({n})', 'toast.resending': 'Renvoi…',
+    'toast.failed': 'Échec', 'send.failPrefix': 'Échec de l’envoi : ',
+    'toast.shopNameAsk': 'Saisissez le nom de la boutique', 'toast.shopSaved': 'Nom enregistré ✅',
+    'toast.codeCopied': 'Code copié', 'toast.checking': 'Vérification…',
+    'bal.readFail': 'Lecture du solde impossible : ', 'bal.low': '⚠ Solde {op} faible : {v}',
+    'bal.manual': 'Saisissez le solde {op} manuellement ({cur}) :',
+    'bal.check': 'Vérifier le solde {op}', 'bal.tap': 'Appuyer pour afficher',
+    'disp.popup': 'Autorisez les fenêtres pop-up pour ouvrir l’écran client',
+    'disp.opened': 'Écran client ouvert — déplacez-le vers le second écran',
+    'rec.debt': 'Enregistrée en dette', 'rec.pending': 'Enregistrée non confirmée', 'rec.done': 'Simulation enregistrée',
+    'f.day': 'Jour', 'f.week': 'Semaine', 'f.month': 'Mois', 'f.all': 'Tout',
+    'log.sum': '{n} opér. · ventes {s} · bénéfice {p}', 'log.empty': 'Aucune opération sur cette période.',
+    'b.done': 'Effectuée', 'b.pending': 'Non confirmée', 'b.debt': 'Dette', 'b.cancelled': 'Annulée',
+    'row.confirm': 'Confirmer', 'row.resend': '↻ Renvoyer', 'row.print': 'Imprimer reçu', 'row.del': 'Suppr.',
+    'confirm.delTxn': 'Supprimer cette opération ?', 'toast.confirmed': 'Confirmée',
+    'cust.namePH': 'Nom du client', 'cust.phonePH': 'Téléphone (facultatif)', 'cust.add': 'Ajouter',
+    'cust.debt': 'Dette {v}', 'cust.clear': 'Soldé', 'cust.empty': 'Aucun client.',
+    'toast.nameAsk': 'Saisissez le nom', 'toast.custAdded': 'Client ajouté',
+    'confirm.delCust': 'Supprimer le client ? (ses opérations restent au journal)',
+    'debts.total': 'Total des dettes dues :', 'debts.pay': 'Régler',
+    'debts.empty': 'Aucune dette. 👏', 'debts.hint': 'Les dettes sont enregistrées automatiquement en choisissant « Dette » avec un client.',
+    'debts.payPrompt': 'Règlement de la dette de « {c} » (dû {bal} {cur}) :', 'toast.paid': 'Règlement enregistré',
+    'rep.sales': 'Ventes', 'rep.profit': 'Bénéfice', 'rep.count': 'opér.',
+    'rep.total': 'Total général', 'rep.csv': '⬇ Exporter le journal (CSV)',
+    'set.shop': 'Nom de la boutique (sur le reçu)',
+    'set.sendMode': 'Mode d’envoi',
+    'set.auto': 'Auto (selon l’appareil)', 'set.phone': 'Téléphone (appel USSD)',
+    'set.modem': 'Modem sur ordinateur', 'set.wallet': 'Compte distributeur/portefeuille (enregistrement seul)',
+    'set.autoPhone': '📱 Téléphone détecté → envoi via la SIM.',
+    'set.autoPC': '💻 Ordinateur détecté → envoi via modem USB.',
+    'set.manual': 'Mode manuel. Choisissez « Auto » pour l’adapter à l’appareil.',
+    'set.theme': 'Apparence', 'theme.light': 'Blanc glacier', 'theme.dark': 'Émeraude', 'theme.neon': 'Néon turquoise', 'theme.cobalt': 'Bleu royal', 'theme.violet': 'Violet premium', 'theme.gold': 'Or premium', 'theme.carbon': 'Carbone',
+    'set.lang': 'Langue',
+    'set.operators': 'Opérateurs',
+    'op.ussd': 'Code USSD', 'op.pin': 'PIN', 'op.profit': 'Marge %',
+    'op.bal': 'Code de solde', 'op.sub': 'Code abonnement/offre', 'op.intl': 'Code international',
+    'op.port': 'SIM/Port', 'op.default': 'Par défaut',
+    'set.lowBal': 'Alerte si le solde de la ligne passe sous ({cur})',
+    'set.ussdHint': 'Dans le code USSD : {n} le numéro, {a} le montant, {pin} le code secret. « SIM/Port » permet une ligne (modem) dédiée par opérateur.',
+    'set.receipt': 'Reçu (imprimante thermique)',
+    'set.shopPhone': 'Téléphone de la boutique (sur le reçu — facultatif)', 'set.shopPhonePH': 'Ex : 0550 00 00 00',
+    'set.rwidth': 'Largeur d’impression', 'set.w58': '58 mm (le plus courant)', 'set.w80': '80 mm',
+    'set.rauto': 'Imprimer le reçu automatiquement après chaque opération « Effectuée »',
+    'set.rprofit': 'Afficher le bénéfice sur le reçu', 'set.rprofitNote': '(à masquer devant le client)',
+    'set.rprev': '🖨️ Aperçu / imprimer un reçu test',
+    'set.printerHint': 'L’imprimante thermique s’installe sous Windows comme une imprimante normale, puis se choisit à l’impression. Fonctionne aussi depuis le téléphone via une imprimante Bluetooth compatible navigateur.',
+    'set.installShare': 'Installation et partage',
+    'set.install': '📲 Installer l’application', 'set.share': '🔗 Partager le lien',
+    'set.dlBridge': '⬇ Télécharger le pont modem (PC)',
+    'set.bridgeHint': 'Le « pont modem » n’est requis que pour l’envoi via modem USB sur ordinateur. Inutile sur téléphone.',
+    'set.backup': 'Sauvegarde', 'set.save': '⬇ Enregistrer une copie', 'set.restore': '⬆ Restaurer une copie',
+    'set.reset': '🗑 Effacer toutes les données',
+    'set.ver': 'Al-Ostora GSM Flexy Pro GROS — version web bêta · hors ligne · vos données restent sur votre appareil.',
+    'toast.saved': 'Enregistré', 'toast.opSaved': 'Opérateur enregistré', 'toast.portSaved': 'Port enregistré',
+    'toast.restored': 'Restauration effectuée', 'toast.badFile': 'Fichier invalide',
+    'confirm.reset': 'Effacer définitivement toutes les données ? Enregistrez une copie d’abord.', 'toast.wiped': 'Tout a été effacé',
+    'install.ios': 'Sur iPhone : ouvrez dans Safari, appuyez sur Partager ⬆️ puis « Sur l’écran d’accueil ».',
+    'install.menu': 'Si l’option n’apparaît pas : ouvrez le menu du navigateur → « Installer l’application ».',
+    'toast.installed': 'Application installée ✅',
+    'theme.toggle': 'Changer de thème', 'lang.toggle': 'Changer de langue',
+    'lic.welcome': '🎉 Bienvenue ! Vous avez 2 jours Pro avec toutes les fonctions — essayez tout.',
+    'lic.trialLeft': '🎁 Essai Pro — {h} h restantes', 'lic.activateNow': 'Activer',
+    'lic.lockTitle': 'Essai gratuit terminé', 'lic.expiredTitle': 'Abonnement expiré',
+    'lic.lockMsg': 'Activez la version complète pour continuer — toutes vos données sont conservées.',
+    'lic.proFeatures': 'Version complète : envoi modem · rapports de bénéfices · reçu imprimé · soldes des lignes · file d’envoi · écran client · 3 langues.',
+    'lic.device': 'Code de votre appareil', 'lic.copyId': 'Copier',
+    'lic.enterCode': 'Saisissez le code d’activation', 'lic.activate': 'Activer',
+    'lic.order': '📲 Demander le code (WhatsApp)',
+    'lic.orderNote': 'Contactez le développeur via le WhatsApp officiel pour confirmer les conditions d’activation. Le bouton de commande préremplit le code de votre appareil.',
+    'lic.price1': '🚀 Offre de lancement : 2 900 DA la 1ʳᵉ année', 'lic.price2': '⭐ Abonnement annuel : 3 000 DA',
+    'lic.price3': '💎 À vie : 9 900 DA',
+    'lic.badCode': 'Code invalide', 'lic.deviceMismatch': 'Ce code est pour un autre appareil', 'lic.codeExpired': 'Ce code a expiré',
+    'lic.activated': 'Activé ✅ Merci de votre confiance', 'lic.activatedLife': 'Activé à vie ✅',
+    'lic.activeUntil': '✅ Activé jusqu’au {d}', 'lic.activeLife': '✅ Activé à vie',
+    'lic.statusLabel': 'État de la licence', 'lic.manage': 'Activation et abonnement',
+    'd.clients': 'Répertoire clients', 'd.name': 'Nom', 'd.phone': 'Téléphone', 'd.debt': 'Dette',
+    'd.phoneNum': 'Numéro de téléphone', 'd.amount': 'Montant', 'd.service': 'Service', 'd.credit': 'À crédit (dette)', 'd.send': 'Envoyer',
+    'd.modem': 'Modem / Port', 'd.detect': 'Détecter les modems', 'd.reset': 'Réinit. port', 'd.pin': 'Code PIN',
+    'd.signal': 'Qualité du signal', 'd.prevBal': 'Solde précédent', 'd.newBal': 'Nouveau solde', 'd.balance': 'SOLDE', 'd.setManual': 'Saisie manuelle', 'd.alert': 'Alerte sous ({cur})',
+    'd.time': 'Heure', 'd.client': 'Client', 'd.op': 'Opérateur', 'd.charged': 'Débité', 'd.status': 'Statut', 'd.reply': 'Réponse réseau', 'd.recent': 'Opérations récentes', 'd.contactDev': 'Contacter le développeur',
+  },
+
+  en: {
+    subtitle: 'Al-Ostora · Flexy shop manager',
+    'tab.charge': 'Top-up', 'tab.log': 'History', 'tab.customers': 'Customers',
+    'tab.debts': 'Debts', 'tab.reports': 'Reports', 'tab.settings': 'Settings',
+    install: '📲 Install',
+    'setup.ask': '✍️ Enter your shop name (it appears on the receipt):',
+    'setup.ph': 'e.g. An-Nour Phone Shop', 'setup.save': 'Save',
+    'charge.phonePH': 'Customer number', 'charge.amountPH': 'Amount', 'charge.unknown': 'Unknown',
+    'type.normal': 'Normal', 'type.sub': 'Plan/Offer', 'type.intl': 'International',
+    'charge.amountLabel': 'Amount ({cur})', 'charge.amountWrite': 'Enter amount',
+    'charge.customer': 'Customer (optional)', 'charge.noCustomer': '— No customer —',
+    'charge.tplMissing': '⚠ Add the “{t}” code for {op} in settings.',
+    'charge.sendCode': 'Send code:',
+    'charge.call': '📞 USSD call', 'charge.copy': '📋 Copy code', 'charge.display': '🖥️ Customer screen',
+    'charge.done': '✅ Simulate', 'charge.pending': '❔ Unconfirmed', 'charge.debt': '💳 Debt',
+    'hint.modem': 'Copy the code and paste it into the modem software on the computer.',
+    'hint.wallet': 'Simulation only: no funds are transferred.',
+    'hint.phone': 'Tap “USSD call” so your phone sends it, then record the result.',
+    'modem.checking': '… checking the bridge', 'modem.ok': '✅ Modem connected',
+    'modem.bridgeVer': ' (bridge v{v})', 'modem.sim': 'SIM (test)',
+    'modem.bad': '⚠ Bridge not connected', 'modem.recheck': 'Check',
+    'modem.sendingNow': '⏳ Sending now…', 'modem.inQueue': ' · in queue: {n}',
+    'modem.addQueue': '➕ Add to queue & send', 'modem.send': '📶 Send via modem',
+    'err.badPhone': 'Invalid number', 'err.noAmount': 'Enter the amount',
+    'err.noOp': 'Unknown operator', 'err.noOpPick': 'Unknown operator — choose in settings',
+    'err.addTypeCode': 'Add the code for this type in settings',
+    'confirm.dupSend': '⚠ An identical operation was just recorded. Confirm sending?',
+    'confirm.dupRec': '⚠ An identical operation was just recorded (same number and amount). Confirm it is a new operation?',
+    'toast.queued': 'Queued ({n})', 'toast.sending': 'Sending…',
+    'toast.requeued': 'Re-queued ({n})', 'toast.resending': 'Resending…',
+    'toast.failed': 'Failed', 'send.failPrefix': 'Send failed: ',
+    'toast.shopNameAsk': 'Enter the shop name', 'toast.shopSaved': 'Shop name saved ✅',
+    'toast.codeCopied': 'Code copied', 'toast.checking': 'Checking…',
+    'bal.readFail': 'Could not read balance: ', 'bal.low': '⚠ {op} balance low: {v}',
+    'bal.manual': 'Enter {op} balance manually ({cur}):',
+    'bal.check': 'Check {op} balance', 'bal.tap': 'Tap to check',
+    'disp.popup': 'Allow pop-ups to open the customer screen',
+    'disp.opened': 'Customer screen opened — move it to the second display',
+    'rec.debt': 'Recorded as debt', 'rec.pending': 'Recorded as unconfirmed', 'rec.done': 'Simulation recorded',
+    'f.day': 'Day', 'f.week': 'Week', 'f.month': 'Month', 'f.all': 'All',
+    'log.sum': '{n} ops · sales {s} · profit {p}', 'log.empty': 'No operations in this period.',
+    'b.done': 'Done', 'b.pending': 'Unconfirmed', 'b.debt': 'Debt', 'b.cancelled': 'Cancelled',
+    'row.confirm': 'Confirm', 'row.resend': '↻ Resend', 'row.print': 'Print receipt', 'row.del': 'Delete',
+    'confirm.delTxn': 'Delete this operation?', 'toast.confirmed': 'Confirmed',
+    'cust.namePH': 'Customer name', 'cust.phonePH': 'Phone (optional)', 'cust.add': 'Add',
+    'cust.debt': 'Debt {v}', 'cust.clear': 'Settled', 'cust.empty': 'No customers yet.',
+    'toast.nameAsk': 'Enter the name', 'toast.custAdded': 'Customer added',
+    'confirm.delCust': 'Delete the customer? (their operations stay in history)',
+    'debts.total': 'Total outstanding debts:', 'debts.pay': 'Settle',
+    'debts.empty': 'No debts. 👏', 'debts.hint': 'Debts are recorded automatically when choosing “Debt” with a customer selected.',
+    'debts.payPrompt': 'Settle debt of “{c}” (owed {bal} {cur}):', 'toast.paid': 'Payment recorded',
+    'rep.sales': 'Sales', 'rep.profit': 'Profit', 'rep.count': 'ops',
+    'rep.total': 'Grand total', 'rep.csv': '⬇ Export history (CSV)',
+    'set.shop': 'Shop name (shown on receipt)',
+    'set.sendMode': 'Send method',
+    'set.auto': 'Auto (by device)', 'set.phone': 'Phone (USSD call)',
+    'set.modem': 'Modem on computer', 'set.wallet': 'Distributor/wallet account (record only)',
+    'set.autoPhone': '📱 Phone detected → send via SIM.',
+    'set.autoPC': '💻 Computer detected → send via USB modem.',
+    'set.manual': 'Manual mode. Choose “Auto” to set by device.',
+    'set.theme': 'Appearance', 'theme.light': 'Glacier white', 'theme.dark': 'Emerald', 'theme.neon': 'Neon aqua', 'theme.cobalt': 'Royal blue', 'theme.violet': 'Premium violet', 'theme.gold': 'Luxury gold', 'theme.carbon': 'Carbon',
+    'set.lang': 'Language',
+    'set.operators': 'Operators',
+    'op.ussd': 'USSD code', 'op.pin': 'PIN', 'op.profit': 'Margin %',
+    'op.bal': 'Balance code', 'op.sub': 'Plan/offer code', 'op.intl': 'International code',
+    'op.port': 'SIM/Port', 'op.default': 'Default',
+    'set.lowBal': 'Alert when a line balance falls below ({cur})',
+    'set.ussdHint': 'In the USSD code: {n} number, {a} amount, {pin} secret code. “SIM/Port” allows a dedicated line (modem) per operator.',
+    'set.receipt': 'Receipt (thermal printer)',
+    'set.shopPhone': 'Shop phone (shown on receipt — optional)', 'set.shopPhonePH': 'e.g. 0550 00 00 00',
+    'set.rwidth': 'Print width', 'set.w58': '58 mm (most common)', 'set.w80': '80 mm',
+    'set.rauto': 'Print the receipt automatically after each “Done” operation',
+    'set.rprofit': 'Show profit on the receipt', 'set.rprofitNote': '(better hidden from the customer)',
+    'set.rprev': '🖨️ Preview / print a test receipt',
+    'set.printerHint': 'The thermal printer installs on Windows as a normal printer, then is chosen when printing. Also works from the phone via a browser-capable Bluetooth printer.',
+    'set.installShare': 'Install & share',
+    'set.install': '📲 Install the app', 'set.share': '🔗 Share the link',
+    'set.dlBridge': '⬇ Download the modem bridge (PC)',
+    'set.bridgeHint': 'The “modem bridge” is only needed for sending via USB modem on a computer. Not needed on phone.',
+    'set.backup': 'Backup', 'set.save': '⬇ Save a copy', 'set.restore': '⬆ Restore a copy',
+    'set.reset': '🗑 Erase all data',
+    'set.ver': 'Al-Ostora GSM Flexy Pro GROS — web beta · works offline · your data stays on your device.',
+    'toast.saved': 'Saved', 'toast.opSaved': 'Operator saved', 'toast.portSaved': 'Port saved',
+    'toast.restored': 'Restore complete', 'toast.badFile': 'Invalid file',
+    'confirm.reset': 'Permanently erase all data? Save a copy first.', 'toast.wiped': 'Everything erased',
+    'install.ios': 'On iPhone: open in Safari, tap Share ⬆️ then “Add to Home Screen”.',
+    'install.menu': 'If the install option does not appear: open the browser menu → “Install app”.',
+    'toast.installed': 'App installed ✅',
+    'theme.toggle': 'Switch theme', 'lang.toggle': 'Change language',
+    'lic.welcome': '🎉 Welcome! You have 2 Pro days with all features — try everything.',
+    'lic.trialLeft': '🎁 Pro trial — {h} h left', 'lic.activateNow': 'Activate',
+    'lic.lockTitle': 'Free trial ended', 'lic.expiredTitle': 'Subscription expired',
+    'lic.lockMsg': 'Activate the full version to keep working — all your data is safely kept.',
+    'lic.proFeatures': 'Full version: modem sending · profit reports · printed receipt · line balances · send queue · customer screen · 3 languages.',
+    'lic.device': 'Your device code', 'lic.copyId': 'Copy',
+    'lic.enterCode': 'Enter activation code', 'lic.activate': 'Activate',
+    'lic.order': '📲 Request the code (WhatsApp)',
+    'lic.orderNote': 'Contact the developer via official WhatsApp to confirm activation terms. The request button pre-fills your device code.',
+    'lic.price1': '🚀 Launch offer: 2,900 DA first year', 'lic.price2': '⭐ Yearly: 3,000 DA',
+    'lic.price3': '💎 Lifetime: 9,900 DA',
+    'lic.badCode': 'Invalid code', 'lic.deviceMismatch': 'This code is for another device', 'lic.codeExpired': 'This code has expired',
+    'lic.activated': 'Activated ✅ Thank you', 'lic.activatedLife': 'Lifetime activated ✅',
+    'lic.activeUntil': '✅ Active until {d}', 'lic.activeLife': '✅ Lifetime active',
+    'lic.statusLabel': 'License status', 'lic.manage': 'Activation & subscription',
+    'd.clients': 'Client directory', 'd.name': 'Name', 'd.phone': 'Phone', 'd.debt': 'Debt',
+    'd.phoneNum': 'Phone number', 'd.amount': 'Amount', 'd.service': 'Service', 'd.credit': 'On credit (debt)', 'd.send': 'Send',
+    'd.modem': 'Modem / Port', 'd.detect': 'Detect modems', 'd.reset': 'Reset port', 'd.pin': 'PIN code',
+    'd.signal': 'Signal quality', 'd.prevBal': 'Previous balance', 'd.newBal': 'New balance', 'd.balance': 'BALANCE', 'd.setManual': 'Set manually', 'd.alert': 'Alert below ({cur})',
+    'd.time': 'Time', 'd.client': 'Client', 'd.op': 'Operator', 'd.charged': 'Charged', 'd.status': 'Status', 'd.reply': 'Network reply', 'd.recent': 'Recent operations', 'd.contactDev': 'Contact the developer',
+  },
+};
+
+let lang = 'ar';
+
+function getLang() { return lang; }
+function setLang(l) { if (DICT[l]) lang = l; return lang; }
+function dirOf(l = lang) { return l === 'ar' ? 'rtl' : 'ltr'; }
+function localeTag(l = lang) { return l === 'ar' ? 'ar-DZ' : l === 'fr' ? 'fr-DZ' : 'en-GB'; }
+function currency(l = lang) { return l === 'ar' ? 'دج' : 'DA'; }
+
+// النص المترجم مع استبدال {name}. يعود للعربية ثم للمفتاح إن لم يوجد.
+function t(key, vars) {
+  let s = (DICT[lang] && DICT[lang][key]) ?? (DICT.ar[key]) ?? key;
+  if (vars) for (const k in vars) s = s.split('{' + k + '}').join(String(vars[k]));
+  return s;
+}
+
+// اسم المتعامل حسب اللغة: العربية بالاسم المخزّن، غيرها باللاتيني.
+function opLabel(key, storedName) {
+  if (lang === 'ar') return storedName || key;
+  return OP_LATIN[key] || storedName || key;
+}
+
+// تنسيق مبلغ بالعملة حسب اللغة.
+function money(n) {
+  return Number(n || 0).toLocaleString('en-US') + ' ' + currency();
+}
+
+return {LANGS,getLang,setLang,dirOf,localeTag,currency,t,opLabel,money};
+})();
+M["license"]=(()=>{
+// ترخيص GSM Flexy Pro — تجربة يومين بكل الصلاحيات ثم تفعيل بكود موقّع (ECDSA P-384).
+// المفتاح العامّ فقط مُضمَّن هنا (آمن للنشر). الأكواد تُولَّد بالمفتاح الخاصّ الذي يبقى لدى صاحب البرنامج وحده.
+// ملاحظة: هذا تحقّق من جهة العميل يكفي لسوق التجزئة؛ أمانه الحقيقي أنّ تزوير كود صالح دون المفتاح الخاصّ غير ممكن عمليًّا.
+
+const PUBKEY_JWK = { "kty": "EC", "crv": "P-384", "x": "aLxS3LaPtFfD8heFLIrSHHHtbiDOIUM3McOBLAj7ObMNCbSnTZ8kNpeeg9ZppRDY", "y": "fSkVVZoVeI_TcCsSaC6rE-oTnH-2nFVgZYxOnSZnHqyZWsAndUmIJ5uuv-tZIuhb" };
+
+// رقم واتساب الطلب (بصيغة دولية بلا +، مثل 213xxxxxxxxx). اتركه فارغًا لإخفاء زرّ الطلب.
+const ORDER_WA = '213655248301';
+const SUPPORT_PHONE = '0655 24 83 01';
+
+const LKEY = 'flexypro.retail.demo.lic';
+const TRIAL_MS = 2 * 24 * 60 * 60 * 1000; // يومان
+const DAY = 24 * 60 * 60 * 1000;
+
+function loadLic() { try { return JSON.parse(localStorage.getItem(LKEY)) || {}; } catch { return {}; } }
+function saveLic(l) { try { localStorage.setItem(LKEY, JSON.stringify(l)); } catch { /* */ } }
+
+function randId() {
+  const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // بلا أحرف ملتبسة
+  const u = new Uint8Array(8); (globalThis.crypto || crypto).getRandomValues(u);
+  let s = ''; for (let i = 0; i < 8; i++) s += A[u[i] % A.length];
+  return s.slice(0, 4) + '-' + s.slice(4);
+}
+function getDeviceId() {
+  const l = loadLic(); if (l.deviceId) return l.deviceId;
+  l.deviceId = randId(); saveLic(l); return l.deviceId;
+}
+
+function todayInt(d = new Date()) { return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); }
+function intToDate(n) { const y = Math.floor(n / 10000), m = Math.floor((n % 10000) / 100), d = n % 100; return new Date(y, m - 1, d, 23, 59, 59); }
+function daysUntil(expInt) { if (!expInt) return Infinity; return Math.ceil((intToDate(expInt).getTime() - Date.now()) / DAY); }
+function fmtExp(expInt) { if (!expInt) return ''; const d = intToDate(expInt); return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`; }
+
+function b64uDec(s) {
+  s = String(s).replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+  const bin = atob(s); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u;
+}
+
+let _pubKey = null;
+async function pub() {
+  if (_pubKey) return _pubKey;
+  _pubKey = await (globalThis.crypto || crypto).subtle.importKey('jwk', PUBKEY_JWK, { name: 'ECDSA', namedCurve: 'P-384' }, false, ['verify']);
+  return _pubKey;
+}
+
+// يتحقّق من توقيع الكود ويعيد { ok, payload }. لا يفحص المدّة ولا الجهاز هنا.
+async function verifyCode(code) {
+  try {
+    const s = String(code || '').trim();
+    if (!s.startsWith('FLEXY-')) return { ok: false };
+    const body = s.slice(6); const dot = body.indexOf('.');
+    if (dot < 1) return { ok: false };
+    const msg = b64uDec(body.slice(0, dot)); const sig = b64uDec(body.slice(dot + 1));
+    const ok = await (globalThis.crypto || crypto).subtle.verify({ name: 'ECDSA', hash: 'SHA-384' }, await pub(), sig, msg);
+    if (!ok) return { ok: false };
+    const payload = JSON.parse(new TextDecoder().decode(msg));
+    return { ok: true, payload };
+  } catch { return { ok: false }; }
+}
+
+// يفعّل بكود: يتحقّق من التوقيع ثم من الجهاز ثم من المدّة. يحفظ عند النجاح.
+async function activate(code) {
+  const r = await verifyCode(code);
+  if (!r.ok) return { ok: false, reason: 'bad' };
+  const p = r.payload;
+  if (p.d && p.d !== getDeviceId()) return { ok: false, reason: 'device' };
+  if (p.e && p.e !== 0 && p.e < todayInt()) return { ok: false, reason: 'expired' };
+  const l = loadLic(); l.code = String(code).trim(); l.exp = p.e || 0; l.plan = p.p || 'y'; l.activatedAt = Date.now(); saveLic(l);
+  _status = l.exp && l.exp !== 0 ? { state: 'active', plan: l.plan, exp: l.exp } : { state: 'active', plan: l.plan, exp: 0, lifetime: true };
+  return { ok: true, payload: p };
+}
+
+let _status = { state: 'loading' };
+function getStatus() { return _status; }
+function isPro() { return _status.state === 'active' || _status.state === 'trial'; }
+function trialHoursLeft() { return _status.state === 'trial' ? Math.max(1, Math.ceil((_status.msLeft || 0) / 3600000)) : 0; }
+
+// يُستدعى مرّة عند الإقلاع: يتحقّق من الترخيص المحفوظ (ويُسقط أي كود مزوّر) ويبدأ التجربة.
+async function init() {
+  getDeviceId();
+  const l = loadLic();
+  if (l.code) {
+    const r = await verifyCode(l.code);
+    const valid = r.ok && (!r.payload.d || r.payload.d === getDeviceId());
+    if (valid && (!r.payload.e || r.payload.e === 0 || r.payload.e >= todayInt())) {
+      _status = r.payload.e && r.payload.e !== 0 ? { state: 'active', plan: r.payload.p, exp: r.payload.e } : { state: 'active', plan: r.payload.p, exp: 0, lifetime: true };
+      return _status;
+    }
+    if (valid && r.payload.e && r.payload.e < todayInt()) { _status = { state: 'expired', plan: r.payload.p, exp: r.payload.e }; return _status; }
+    // كود غير صالح/مزوّر → احذفه وتابع للتجربة
+    delete l.code; delete l.exp; delete l.plan; saveLic(l);
+  }
+  let fresh = false;
+  if (!l.trialStart) { l.trialStart = Date.now(); saveLic(l); fresh = true; }
+  const left = loadLic().trialStart + TRIAL_MS - Date.now();
+  _status = left > 0 ? { state: 'trial', msLeft: left, fresh } : { state: 'locked' };
+  return _status;
+}
+
+return {ORDER_WA,SUPPORT_PHONE,getDeviceId,daysUntil,fmtExp,verifyCode,activate,getStatus,isPro,trialHoursLeft,init};
+})();
+M["bridge"]=(()=>{
+const BRIDGE_URL = ''; 
+async function bridgeStatus(){return {ok:false,ports:[],version:''};}
+async function bridgeSend(){return {ok:false,sim:true,text:'DEMO — no network operation'};}
+
+return {BRIDGE_URL,bridgeStatus,bridgeSend};
+})();
+M["gros-ui"]=(()=>{
+const G = M["gros-core"];
+const strings={
+ar:{title:'إدارة الجملة',subtitle:'الشرائح والحسابات والمخزون',sim:'الشرائح',supplier:'الموردون',stock:'المخزون',client:'حسابات الزبائن',service:'خدمات الإنترنت',audit:'التدقيق',report:'التقارير',name:'الاسم',phone:'الهاتف',op:'المتعامل',port:'المنفذ',balance:'الرصيد المتوقع (دج)',actual:'الرصيد المقاس (دج)',low:'حد التنبيه (دج)',success:'عبارة نجاح الشبكة المؤكدة (اختياري)',add:'إضافة',save:'حفظ',edit:'تعديل',on:'نشطة',off:'متوقفة',status:'الحالة',diff:'الفرق',test:'فحص بالمودم',manual:'رصيد مقاس يدويًا',adjust:'تصحيح الرصيد',reason:'السبب / المرجع',creditPurchase:'تسجيل شراء رصيد مؤكد',credit:'الرصيد المشترى (دج)',cost:'التكلفة (دج)',choose:'اختر',none:'—',supplierDebt:'ديون الموردين',payment:'تسديد',amount:'المبلغ (دج)',note:'ملاحظة',supplierHistory:'كشف حساب المورد',date:'التاريخ',type:'النوع',purchase:'شراء',pay:'تسديد',sku:'رمز المنتج',kind:'الفئة',min:'حد المخزون',voucher:'بطاقات بأكواد فريدة',quantity:'الكمية',unitCost:'تكلفة الوحدة (دج)',price:'سعر البيع للوحدة (دج)',codes:'الأكواد: كود في كل سطر',lot:'دفعة شراء',sale:'بيع FIFO',inventory:'قيمة المخزون',items:'عدد القطع',overflow:'مخزون منخفض',sales:'المبيعات',profit:'الربح الإجمالي',customer:'الزبون',cash:'نقدًا',debt:'على الحساب',margin:'هامش الفليكسي %',defaultMargin:'الهامش الافتراضي',statement:'كشف الحساب',records:'سجل الحركات',period:'الفترة',from:'من',to:'إلى',search:'بحث',download:'تصدير CSV',next:'التالي',prev:'السابق',empty:'لا توجد سجلات',reference:'مرجع العملية',serviceHint:'تسجيل خدمة إنترنت تم تأكيدها خارجيًا. هذا القسم لا يتصل بخدمة IDOOM أو SAMA تلقائيًا.',stockHint:'المخزون حسب الدفعات: الأقدم أولًا. الأكواد تحفظ محليًا؛ احمِ جهازك وملف النسخ الاحتياطي.',simHint:'حتى 100 تعريف شريحة حسب العتاد. المنفذ فريد والتصحيح يتطلب سببًا. الفحص يتطلب جسر المودم.',reasonHint:'تأكد من الرصيد الحقيقي قبل التصحيح.',verified:'تم الحفظ',reject:'تعذّر تنفيذ العملية',balanceCount:'شريحة مسجلة',actualRead:'ردّ الشبكة',unknown:'غير متحقق',history:'السجل',units:'وحدة',codesSold:'عرض أكواد البيع',details:'التفاصيل',value:'القيمة',total:'الإجمالي',pending:'معلقة تحتاج تحققًا',active:'متصلة',noBridge:'الجسر غير متصل؛ استخدم قراءة يدوية',manualOnly:'أدخل رصيدًا قرأته فعليًا من الشبكة',sensitive:'السجل المحلي قابل للتعديل خارج التطبيق؛ ليس شهادة محاسبية غير قابلة للتلاعب.',confirm:'تأكيد العملية؟',saveFail:'تعذر حفظ البيانات. حرّر مساحة أو صدّر نسخة احتياطية.',selectCustomer:'اختر زبونًا للدين',saleHistory:'عمليات البيع',payments:'الدفعات',balanceAfter:'الرصيد بعد الحركة',before:'قبل الحركة',after:'بعد الحركة',charge:'فتح شاشة الشحن',all:'الكل',notices:'تنبيهات',noSim:'لا توجد شريحة متاحة بالمبلغ المطلوب',supplierOptional:'مورد (اختياري إن كان الشراء نقدًا)',simDisabled:'لا تعدل منفذ شريحة أثناء الإرسال.',pinRequired:'أدخل PIN الشريحة الصحيح في الإعدادات قبل الإرسال.',},
+fr:{title:'Gestion GROS',subtitle:'SIM, comptes et stocks',sim:'Cartes SIM',supplier:'Fournisseurs',stock:'Stock',client:'Comptes clients',service:'Services internet',audit:'Journal',report:'Rapports',name:'Nom',phone:'Téléphone',op:'Opérateur',port:'Port',balance:'Solde prévu (DA)',actual:'Solde mesuré (DA)',low:'Seuil (DA)',success:'Phrase de succès confirmée (facultatif)',add:'Ajouter',save:'Enregistrer',edit:'Modifier',on:'Active',off:'Inactif',status:'Statut',diff:'Écart',test:'Tester modem',manual:'Solde mesuré manuel',adjust:'Corriger le solde',reason:'Motif / référence',creditPurchase:'Enregistrer achat confirmé de crédit',credit:'Crédit acheté (DA)',cost:'Coût (DA)',choose:'Choisir',none:'—',supplierDebt:'Dettes fournisseurs',payment:'Verser',amount:'Montant (DA)',note:'Note',supplierHistory:'Relevé fournisseur',date:'Date',type:'Type',purchase:'Achat',pay:'Versement',sku:'SKU',kind:'Catégorie',min:'Seuil du stock',voucher:'Cartes à codes uniques',quantity:'Quantité',unitCost:'Coût unitaire (DA)',price:'Prix unitaire (DA)',codes:'Codes : un par ligne',lot:'Lot achat',sale:'Vente FIFO',inventory:'Valeur du stock',items:'Quantité',overflow:'Stock faible',sales:'Ventes',profit:'Marge brute',customer:'Client',cash:'Comptant',debt:'À crédit',margin:'Marge Flexy %',defaultMargin:'Marge par défaut',statement:'Relevé',records:'Journal',period:'Période',from:'Du',to:'Au',search:'Rechercher',download:'Exporter CSV',next:'Suivant',prev:'Précédent',empty:'Aucun enregistrement',reference:'Référence',serviceHint:'Saisie de services confirmés hors application. Pas de liaison automatique IDOOM/SAMA.',stockHint:'FIFO par lot. Codes stockés localement : protégez votre appareil et vos sauvegardes.',simHint:'100 SIM configurables selon matériel, ports uniques. Test via le pont modem.',reasonHint:'Vérifiez le solde réel avant correction.',verified:'Enregistré',reject:'Opération refusée',balanceCount:'SIM configurées',actualRead:'Réponse réseau',unknown:'Non vérifié',history:'Historique',units:'unités',codesSold:'Afficher codes vendus',details:'Détails',value:'Valeur',total:'Total',pending:'À vérifier',active:'Connecté',noBridge:'Pont indisponible ; saisie manuelle',manualOnly:'Saisir le solde réellement vérifié',sensitive:'Journal local, non inviolable.',confirm:'Confirmer ?',saveFail:'Échec de sauvegarde. Libérez de l’espace.',selectCustomer:'Choisir un client pour crédit',saleHistory:'Ventes',payments:'Versements',balanceAfter:'Solde après',before:'Avant',after:'Après',charge:'Ouvrir transfert',all:'Tout',notices:'Alertes',noSim:'Aucune SIM disponible avec fonds suffisants',supplierOptional:'Fournisseur (facultatif si payé comptant)',simDisabled:'Ne modifiez pas un port pendant un envoi.',pinRequired:'Configurez le PIN de la SIM avant le transfert.'},
+en:{title:'Wholesale',subtitle:'SIMs, accounts and inventory',sim:'SIM cards',supplier:'Suppliers',stock:'Inventory',client:'Customer accounts',service:'Internet services',audit:'Audit log',report:'Reports',name:'Name',phone:'Phone',op:'Operator',port:'Port',balance:'Expected balance (DA)',actual:'Measured balance (DA)',low:'Alert level (DA)',success:'Verified network success phrase (optional)',add:'Add',save:'Save',edit:'Edit',on:'Active',off:'Disabled',status:'Status',diff:'Difference',test:'Test modem',manual:'Manual measured balance',adjust:'Correct balance',reason:'Reason / reference',creditPurchase:'Record confirmed credit purchase',credit:'Credit bought (DA)',cost:'Cost (DA)',choose:'Select',none:'—',supplierDebt:'Supplier debt',payment:'Pay',amount:'Amount (DA)',note:'Note',supplierHistory:'Supplier statement',date:'Date',type:'Type',purchase:'Purchase',pay:'Payment',sku:'Product SKU',kind:'Category',min:'Stock threshold',voucher:'Cards with unique vouchers',quantity:'Quantity',unitCost:'Unit cost (DA)',price:'Unit sale price (DA)',codes:'Codes: one per line',lot:'Purchase lot',sale:'FIFO sale',inventory:'Stock value',items:'Units',overflow:'Low stock',sales:'Sales',profit:'Gross profit',customer:'Customer',cash:'Cash',debt:'On credit',margin:'Flexy margin %',defaultMargin:'Default margin',statement:'Statement',records:'Journal',period:'Period',from:'From',to:'To',search:'Search',download:'Export CSV',next:'Next',prev:'Previous',empty:'No records',reference:'Reference',serviceHint:'Record services confirmed externally. No automated IDOOM/SAMA connection.',stockHint:'FIFO by lot. Voucher codes are stored locally; protect devices and backup files.',simHint:'Up to 100 configured SIMs depending on hardware; unique ports. Test through modem bridge.',reasonHint:'Check the real balance before adjustment.',verified:'Saved',reject:'Operation rejected',balanceCount:'Configured SIMs',actualRead:'Network reply',unknown:'Unverified',history:'History',units:'units',codesSold:'Show sold codes',details:'Details',value:'Value',total:'Total',pending:'Needs review',active:'Connected',noBridge:'Bridge unavailable; manual entry',manualOnly:'Enter the actual verified balance',sensitive:'Local audit log, not tamper-proof.',confirm:'Confirm operation?',saveFail:'Save failed. Free storage space.',selectCustomer:'Select a customer for credit',saleHistory:'Sales',payments:'Payments',balanceAfter:'Balance after',before:'Before',after:'After',charge:'Open transfer',all:'All',notices:'Alerts',noSim:'No available SIM with enough credit',supplierOptional:'Supplier (optional if paid in cash)',simDisabled:'Do not edit ports during transfers.',pinRequired:'Configure the SIM PIN in settings before sending.'}
+};
+const errors={stale:['تغيرت البيانات في نافذة أخرى؛ أعد المحاولة بعد مراجعتها','Données modifiées dans une autre fenêtre','Data changed in another tab; review before retrying'],money:['مبلغ غير صالح','Montant invalide','Invalid amount'],quantity:['كمية غير صالحة','Quantité invalide','Invalid quantity'],port:['منفذ مستعمل بالفعل','Port déjà attribué','Port already assigned'],limit:['الحد 100 شريحة','Limite 100 SIM','100 SIM limit'],sim:['تحقق من الاسم والمتعامل ومنفذ COM','SIM/port invalide','Invalid SIM or COM port'],missing:['العنصر غير موجود','Élément introuvable','Item not found'],reason:['يلزم سبب واضح','Motif requis','Reason required'],no_sim:['لا شريحة متاحة أو الرصيد غير كافٍ','Aucune SIM disponible','No available SIM or insufficient credit'],margin:['الهامش بين 0 و100','Marge 0–100','Margin must be 0–100'],name:['الاسم مطلوب','Nom requis','Name required'],overpay:['المبلغ يتجاوز الدين','Versement supérieur à la dette','Payment exceeds debt'],product:['بيانات المنتج غير صالحة','Produit invalide','Invalid product'],sku:['رمز المنتج مكرر','SKU déjà utilisé','Duplicate SKU'],codes:['عدد الأكواد لا يطابق الكمية','Nombre de codes incorrect','Code count mismatch'],codes_duplicate:['كود مكرر أو غير صالح','Code doublon ou invalide','Duplicate or invalid voucher code'],insufficient_stock:['المخزون غير كافٍ','Stock insuffisant','Insufficient stock'],corrupt_stock:['تعارض في المخزون','Incohérence de stock','Stock inconsistency'],service:['خدمة أو مرجع غير صالح','Service/référence invalide','Invalid service/reference'],already_settled:['تمت معالجة العملية سابقًا','Déjà validée','Already settled'],busy:['انتظر اكتمال الإرسال','Attendre le transfert','Wait for transfer to finish'],customer:['اختر الزبون أولًا','Choisir un client','Select a customer'],save:['تعذر حفظ البيانات','Échec de sauvegarde','Save failed']};
+const label=(lang,k)=>strings[lang]?.[k]||strings.en[k]||k;
+const errorLabel=(lang,e)=>errors[e?.message]?.[lang==='ar'?0:lang==='fr'?1:2]||label(lang,'reject');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeJson=v=>esc(JSON.stringify(v));
+const dt=t=>new Date(Number(t)).toLocaleString();
+let section='sim',query='',pageNo=0,chosen='',from='',to='',editId='';
+const tabs=['sim','supplier','stock','client','service','report','audit'];
+const kinds={sim_add:'SIM +',sim_edit:'SIM ✎',balance_check:'Balance ✓',balance_adjust:'Balance ±',credit_purchase:'Credit +',supplier_add:'Supplier +',supplier_pay:'Supplier −',product_add:'SKU +',lot_add:'FIFO +',stock_sale:'FIFO −',service_record:'Internet',margin:'Margin %',margin_default:'Margin ↺',transfer_done:'Flexy ✓',transfer_cancelled:'Flexy ×',sim_transfer:'SIM −',transfer_queued:'Flexy …',transfer_reply:'USSD',transfer_manual:'Flexy manual'};
+function renderGros(ctx){
+  const {root,state,lang}=ctx,g=state.gros, tr=k=>esc(label(lang,k)),fmt=n=>esc(ctx.money(G.da(n))),money=n=>esc(ctx.money(n)),x=esc;
+  const source=()=>g.suppliers.map(s=>[s.id,s.name]),customers=()=>state.customers.map(c=>[c.id,c.name]),products=()=>g.products.map(p=>[p.id,p.name+' · '+p.sku]);
+  const opt=(pairs,selected='',placeholder=true)=> (placeholder?'<option value="">'+tr('choose')+'</option>':'')+pairs.map(([k,n])=>'<option value="'+x(k)+'" '+(k===selected?'selected':'')+'>'+x(n)+'</option>').join('');
+  const field=(name,lab,type='text',val='',req=true,extra='')=>'<label class="gfield">'+tr(lab)+'<input name="'+name+'" type="'+type+'" value="'+x(val)+'" '+(req?'required ':'')+extra+'></label>';
+  const select=(name,lab,pairs,v='',required=true,placeholder=true)=>'<label class="gfield">'+tr(lab)+'<select name="'+name+'" '+(required?'required':'')+'>'+opt(pairs,v,placeholder)+'</select></label>';
+  const checkbox=(name,lab,checked=false)=>'<label class="gcheck"><input type="checkbox" name="'+name+'" '+(checked?'checked':'')+'>'+tr(lab)+'</label>';
+  const amount=(n,l,v='',zero=false)=>field(n,l,'number',v,true,'min="'+(zero?'0':'0.01')+'" max="9999999999" step="0.01"');
+  const count=(n,l,v='',min=1)=>field(n,l,'number',v,true,'min="'+min+'" max="100000" step="1"');
+  const form=(act,title,fields,button='save')=>'<form class="gform" data-gform="'+act+'"><h3>'+tr(title)+'</h3><div class="gfields">'+fields+'</div><button class="btn main" type="submit">'+tr(button)+'</button></form>';
+  const button=(act,k,txt,cls='mini')=>'<button type="button" class="'+cls+'" data-gact="'+act+'" data-key="'+x(k)+'">'+tr(txt)+'</button>';
+  const hidden=(name,v)=>'<input type="hidden" name="'+name+'" value="'+x(v)+'">';
+  const metric=(k,v)=>'<article class="gmetric"><small>'+tr(k)+'</small><strong>'+v+'</strong></article>';
+  const list=(arr,row)=>{const p=G.page(arr,pageNo,50);pageNo=p.p;return (p.items.length?p.items.map(row).join(''):'<p class="empty">'+tr('empty')+'</p>')+'<div class="gpage">'+button('prev','','prev')+'<b>'+(p.p+1)+' / '+p.n+' · '+p.total+'</b>'+button('next','','next')+'</div>';};
+  const matches=(...values)=>!query||values.some(v=>String(v??'').toLowerCase().includes(query.toLowerCase()));
+  const minDate=from?new Date(from+'T00:00:00').getTime():0,maxDate=to?new Date(to+'T23:59:59.999').getTime():Infinity;
+  const dateFilter=e=>e.ts>=minDate&&e.ts<=maxDate;
+  const controls=(dates=false,selector='')=>'<form class="gfilters" data-gform="filter"><input name="q" value="'+x(query)+'" placeholder="'+tr('search')+'">'+(selector||'')+(dates?'<label>'+tr('from')+'<input type="date" name="from" value="'+x(from)+'"></label><label>'+tr('to')+'<input type="date" name="to" value="'+x(to)+'"></label>':'')+'<button class="btn alt" type="submit">'+tr('search')+'</button></form>';
+  const supplierDebt=G.supplierTotals(g),stock=G.stockTotals(g),debt=G.debtIndex(state.ledger);
+  let html='';
+  if(section==='sim'){
+    const selected=g.sims.find(a=>a.id===editId);
+    const opairs=['mobilis','djezzy','ooredoo'].map(k=>[k,ctx.opName(k)]);
+    const simOpt=g.sims.map(s=>[s.id,s.label+' · '+s.port]);
+    const editForm=selected?form('sim_edit','edit',hidden('id',selected.id)+field('label','name','text',selected.label)+field('port','port','text',selected.port)+amount('low','low',G.da(selected.low),true)+field('success','success','text',selected.success,false)+checkbox('enabled','on',selected.enabled)):form('sim_add','add',field('label','name')+select('op','op',opairs)+field('port','port','text','COM3')+amount('balance','balance','0',true)+amount('low','low','2000',true)+field('success','success','text','',false),'add');
+    html='<div class="gmetrics">'+metric('balanceCount',g.sims.length+' / 100')+metric('balance',fmt(g.sims.reduce((n,s)=>n+s.expected,0)))+metric('notices',g.sims.filter(s=>s.expected<s.low||s.actual!=null&&s.expected!==s.actual).length)+'</div><p class="hint">'+tr('simHint')+'</p>'+editForm+controls()+list(g.sims.filter(s=>matches(s.label,s.port,ctx.opName(s.op))),s=>'<article class="grow"><div><h4>'+x(s.label)+' <small>'+x(s.port)+' · '+x(ctx.opName(s.op))+'</small></h4><span class="gstate '+(s.enabled?'':'warn')+'">'+tr(s.enabled?'on':'off')+'</span></div><div><small>'+tr('balance')+'</small><b>'+fmt(s.expected)+'</b></div><div><small>'+tr('actual')+'</small><b>'+ (s.actual==null?tr('unknown'):fmt(s.actual))+'</b></div><div><small>'+tr('diff')+'</small><b class="'+(s.actual!=null&&s.actual!==s.expected?'gwarn':'')+'">'+ (s.actual==null?'—':fmt(s.actual-s.expected))+'</b></div><div class="gactions">'+button('edit_sim',s.id,'edit')+button('test_sim',s.id,'test')+button('charge',s.id,'charge')+'</div></article>')+'<div class="gpair">'+form('sim_measure','manual',select('id','sim',simOpt)+amount('actual','actual','',true))+form('sim_adjust','adjust',select('id','sim',simOpt)+amount('balance','balance','',true)+field('reason','reason'))+'</div>'+form('credit_purchase','creditPurchase',select('id','sim',simOpt)+select('supplierId','supplierOptional',source(),'',false)+amount('creditAmount','credit')+amount('cost','cost')+field('note','reference'));
+  }else if(section==='supplier'){
+    const selected=g.suppliers.find(s=>s.id===chosen);
+    const rows=g.supplierLedger.filter(e=>(!chosen||e.supplierId===chosen)&&dateFilter(e)&&matches(e.note,g.suppliers.find(s=>s.id===e.supplierId)?.name));
+    const ordered=[...g.supplierLedger].reverse(),running=new Map(),after=new Map();for(const e of ordered){const n=(running.get(e.supplierId)||0)+(e.type==='purchase'?e.amount:-e.amount);running.set(e.supplierId,n);after.set(e.id,n);}
+    html='<div class="gmetrics">'+metric('supplierDebt',fmt([...supplierDebt.values()].reduce((s,v)=>s+v,0)))+metric('supplier',g.suppliers.length)+'</div><div class="gpair">'+form('supplier_add','add',field('name','name')+field('phone','phone','tel','',false),'add')+form('supplier_pay','payment',select('id','supplier',source())+amount('amount','amount')+field('note','note','text','',false))+'</div><div class="gcardlist">'+g.suppliers.slice(0,100).map(s=>'<button type="button" data-gact="choose" data-key="'+x(s.id)+'" class="gchoice '+(chosen===s.id?'chosen':'')+'"><b>'+x(s.name)+'</b><span>'+fmt(supplierDebt.get(s.id)||0)+'</span></button>').join('')+'</div><h3>'+tr('supplierHistory')+'</h3>'+controls(true,select('chosen','supplier',source(),chosen,false))+button('csv_supplier','','download')+list(rows,e=>'<div class="grow"><div><b>'+x(g.suppliers.find(s=>s.id===e.supplierId)?.name)+'</b><small>'+x(dt(e.ts))+'</small></div><div>'+tr(e.type)+'</div><div><b>'+fmt(e.amount)+'</b></div><div><small>'+tr('balanceAfter')+'</small><b>'+fmt(after.get(e.id))+'</b></div><div>'+x(e.note)+'</div></div>');
+  }else if(section==='stock'){
+    const value=[...stock.values()].reduce((a,v)=>a+v.value,0),total=[...stock.values()].reduce((a,v)=>a+v.qty,0);
+    html='<div class="gmetrics">'+metric('inventory',fmt(value))+metric('items',total)+metric('overflow',g.products.filter(p=>(stock.get(p.id)?.qty||0)<=p.min).length)+'</div><p class="hint">'+tr('stockHint')+'</p>'+form('product_add','add',field('name','name')+field('sku','sku')+select('kind','kind',G.CATEGORIES.map(k=>[k,k]))+count('min','min',0,0)+checkbox('voucher','voucher'),'add')+controls()+list(g.products.filter(p=>matches(p.name,p.sku,p.kind)),p=>{const a=stock.get(p.id)||{qty:0,value:0};return '<div class="grow"><div><b>'+x(p.name)+'</b><small>'+x(p.sku)+' · '+x(p.kind)+'</small></div><div><b>'+a.qty+'</b><small>'+tr('units')+'</small></div><div><b>'+fmt(a.value)+'</b></div><div>'+(a.qty<=p.min?'<span class="gstate warn">'+tr('overflow')+'</span>':'')+'</div><div><small>'+g.lots.filter(l=>l.productId===p.id&&l.remaining>0).length+' FIFO</small></div></div>';})+'<div class="gpair">'+form('lot_add','lot',select('productId','sku',products())+select('supplierId','supplierOptional',source(),'',false)+count('qty','quantity')+amount('cost','unitCost','',true)+'<label class="gfield gspan">'+tr('codes')+'<textarea name="codes" rows="3"></textarea></label>')+form('sale','sale',select('productId','sku',products())+count('qty','quantity')+amount('price','price')+select('customerId','customer',customers(),'',false)+checkbox('credit','debt'))+'</div><h3>'+tr('saleHistory')+'</h3>'+g.sales.slice(0,25).map(s=>'<div class="grow"><div><b>'+x(g.products.find(p=>p.id===s.productId)?.name)+'</b><small>'+x(dt(s.ts))+'</small></div><div>'+s.qty+' × '+fmt(s.unitPrice)+'</div><div>'+fmt(s.total)+'</div><div>'+fmt(s.profit)+'</div><div>'+ (g.products.find(p=>p.id===s.productId)?.voucher?button('codes',s.id,'codesSold'):'')+'</div></div>').join('');
+  }else if(section==='client'){
+    const selected=state.customers.find(c=>c.id===chosen),stats=G.customerStats(state.txns,g,minDate,maxDate);
+    const clientHistory=new Map();let runningBalance=0;if(selected)for(const e of [...state.ledger].reverse().filter(e=>e.customerId===chosen)){const before=runningBalance;runningBalance+=e.type==='debt'?Number(e.amount):-Number(e.amount);clientHistory.set(e.id,{before,after:runningBalance});}
+    const records=selected?[...state.txns.filter(t=>t.customerId===chosen).map(t=>({ts:t.ts,type:'Flexy '+t.status,amount:Number(t.amount),note:t.phone})),...state.ledger.filter(t=>t.customerId===chosen).map(t=>({ts:t.ts,type:t.type==='debt'?label(lang,'debt'):label(lang,'pay'),amount:Number(t.amount),note:t.note,...clientHistory.get(t.id)})),...g.sales.filter(t=>t.customerId===chosen).map(t=>({ts:t.ts,type:'FIFO',amount:G.da(t.total),note:''})),...g.services.filter(t=>t.customerId===chosen).map(t=>({ts:t.ts,type:t.kind,amount:G.da(t.total),note:t.reference}))].filter(dateFilter).sort((a,b)=>b.ts-a.ts):[];
+    html=controls(true,select('chosen','customer',customers(),chosen,false))+'<div class="gmetrics">'+metric('client',state.customers.length)+metric('debt',money([...debt.values()].reduce((s,v)=>s+Math.max(0,v),0)))+'</div>'+(!selected?list(state.customers.filter(c=>matches(c.name,c.phone)),c=>'<div class="grow"><div><b>'+x(c.name)+'</b><small dir="ltr">'+x(c.phone)+'</small></div><div><small>'+tr('balance')+'</small><b>'+money(debt.get(c.id)||0)+'</b></div><div><small>'+tr('profit')+'</small><b>'+money(stats.get(c.id)?.profit||0)+'</b></div><div>'+x(g.margins[c.id]??'—')+' %</div><div>'+button('choose',c.id,'statement')+'</div></div>'):'<h3>'+x(selected.name)+'</h3><div class="gmetrics">'+metric('debt',money(debt.get(chosen)||0))+metric('sales',money(stats.get(chosen)?.sales||0))+metric('profit',money(stats.get(chosen)?.profit||0))+'</div>'+form('margin','margin',hidden('id',chosen)+field('pct','margin','number',g.margins[chosen]??'',true,'min="0" max="100" step="0.01"'))+button('default_margin',chosen,'defaultMargin')+form('client_pay','payment',hidden('id',chosen)+amount('amount','amount')+field('note','note','text','',false))+button('csv_client',chosen,'download')+list(records.filter(r=>matches(r.type,r.note)),r=>'<div class="grow"><div>'+x(dt(r.ts))+'</div><div>'+x(r.type)+'</div><div>'+money(r.amount)+'</div><div>'+(r.before!=null?'<small>'+tr('before')+' '+money(r.before)+' · '+tr('after')+' '+money(r.after)+'</small>':'')+x(r.note)+'</div></div>'));
+  }else if(section==='service'){
+    html='<p class="hint">'+tr('serviceHint')+'</p>'+form('service','service',select('kind','kind',G.CATEGORIES.filter(k=>k!=='ARTICLE').map(k=>[k,k]))+field('reference','reference')+amount('amount','amount')+amount('cost','cost','',true)+select('customerId','customer',customers(),'',false)+checkbox('credit','debt')+field('note','note','text','',false))+controls(true)+list(g.services.filter(e=>dateFilter(e)&&matches(e.reference,e.kind,e.note)),e=>'<div class="grow"><div><b>'+x(e.kind)+'</b><small>'+x(dt(e.ts))+'</small></div><div>'+x(e.reference)+'</div><div>'+fmt(e.total)+'</div><div>'+fmt(e.profit)+'</div><div>'+x(e.note)+'</div></div>');
+  }else if(section==='report'){
+    const stats=G.customerStats(state.txns,g,minDate,maxDate);const totals=[...stats.values()].reduce((a,b)=>({count:a.count+b.count,sales:a.sales+b.sales,profit:a.profit+b.profit}),{count:0,sales:0,profit:0});
+    const ordered=state.customers.map(c=>({c,r:stats.get(c.id)||{sales:0,profit:0,count:0}})).filter(a=>matches(a.c.name,a.c.phone)).sort((a,b)=>b.r.profit-a.r.profit);
+    html=controls(true)+'<div class="gmetrics">'+metric('sales',money(totals.sales))+metric('profit',money(totals.profit))+metric('records',totals.count)+metric('pending',state.txns.filter(t=>t.status==='pending'&&dateFilter(t)).length)+'</div>'+button('csv_report','','download')+'<h3>'+tr('client')+'</h3>'+list(ordered,a=>'<div class="grow"><div><b>'+x(a.c.name)+'</b></div><div>'+money(a.r.sales)+'</div><div>'+money(a.r.profit)+'</div><div>'+a.r.count+'</div><div>'+money(debt.get(a.c.id)||0)+'</div></div>')+'<h3>'+tr('diff')+'</h3>'+g.sims.map(s=>'<div class="grow"><div>'+x(s.label)+'</div><div>'+fmt(s.expected)+'</div><div>'+(s.actual==null?'—':fmt(s.actual))+'</div><div>'+(s.actual==null?'—':fmt(s.actual-s.expected))+'</div></div>').join('');
+  }else{
+    const rows=g.audit.filter(e=>dateFilter(e)&&matches(e.kind,e.entity,JSON.stringify(e.detail)));
+    html='<p class="hint">'+tr('sensitive')+'</p>'+controls(true)+button('csv_audit','','download')+list(rows,e=>'<div class="grow gaudit"><div><b>'+x(kinds[e.kind]||e.kind)+'</b><small>'+x(dt(e.ts))+'</small></div><div class="gdetails">'+safeJson(e.detail)+'</div></div>');
+  }
+  root.innerHTML='<section class="pad gros"><div class="gtitle"><div><h2>'+tr('title')+'</h2><p>'+tr('subtitle')+'</p></div></div><div class="gtabs">'+tabs.map(k=>'<button type="button" data-gact="section" data-key="'+k+'" class="'+(section===k?'on':'')+'">'+tr(k)+'</button>').join('')+'</div>'+html+'</section>';
+  const commit=()=>{ctx.save();ctx.render();ctx.toast(label(lang,'verified'));};
+  const mutate=(fn)=>{try{ctx.mutate(fn);ctx.render();ctx.toast(label(lang,'verified'));}catch(e){ctx.render();ctx.toast(errorLabel(lang,e),'err');}};
+  root.onsubmit=(event)=>{
+    const f=event.target.closest('form[data-gform]');if(!f)return;event.preventDefault();const d=Object.fromEntries(new FormData(f));d.credit=!!d.credit;d.enabled=!!d.enabled;d.voucher=!!d.voucher;
+    if(f.dataset.gform==='filter'){query=d.q||'';chosen=d.chosen||'';from=d.from||'';to=d.to||'';pageNo=0;ctx.render();return;}
+    const op=f.dataset.gform;
+    mutate(()=>{
+      const validCustomer=()=>{if(d.credit&&(!d.customerId||!state.customers.some(c=>c.id===d.customerId)))throw Error('customer');};
+      const createDebt=(v,ref)=>{if(d.credit)state.ledger.unshift({id:G.id(),ts:Date.now(),customerId:d.customerId,type:'debt',amount:G.da(v),note:ref});};
+      switch(op){
+        case 'sim_add':G.addSim(g,d);break;
+        case 'sim_edit':if(ctx.busy(d.id))throw Error('busy');G.editSim(g,d.id,d);editId='';break;
+        case 'sim_measure':G.setActual(g,d.id,d.actual);break;
+        case 'sim_adjust':if(ctx.busy(d.id))throw Error('busy');G.adjustSim(g,d.id,d.balance,d.reason);break;
+        case 'credit_purchase':if(ctx.busy(d.id))throw Error('busy');G.receiveCredit(g,d.id,d.supplierId,d.creditAmount,d.cost,d.note);break;
+        case 'supplier_add':G.addSupplier(g,d.name,d.phone);break;
+        case 'supplier_pay':G.supplierPayment(g,d.id,d.amount,d.note);break;
+        case 'product_add':G.addProduct(g,d);break;
+        case 'lot_add':G.addLot(g,d);break;
+        case 'sale':{validCustomer();const s=G.sell(g,d);createDebt(s.total,'FIFO '+s.id);break;}
+        case 'margin':G.setMargin(g,d.id,d.pct);break;
+        case 'client_pay':{const n=G.cents(d.amount);if(n>Math.round((G.debtIndex(state.ledger).get(d.id)||0)*100))throw Error('overpay');state.ledger.unshift({id:G.id(),ts:Date.now(),customerId:d.id,type:'pay',amount:G.da(n),note:d.note||'GROS'});G.audit(g,'client_pay',d.id,{amount:n});break;}
+        case 'service':{validCustomer();const s=G.addService(g,d);createDebt(s.total,s.kind+' '+s.id);break;}
+      }
+    });
+  };
+  root.onclick=async(event)=>{
+    const b=event.target.closest('button[data-gact]');if(!b)return;const a=b.dataset.gact,k=b.dataset.key;
+    if(a==='section'){section=k;query='';pageNo=0;chosen='';editId='';from='';to='';ctx.render();}
+    else if(a==='prev'){pageNo=Math.max(0,pageNo-1);ctx.render();}
+    else if(a==='next'){pageNo++;ctx.render();}
+    else if(a==='edit_sim'){editId=k;ctx.render();root.querySelector('[data-gform="sim_edit"]')?.scrollIntoView({block:'start',behavior:'smooth'});}
+    else if(a==='choose'){chosen=k;query='';pageNo=0;ctx.render();}
+    else if(a==='charge'){ctx.charge(k);}
+    else if(a==='test_sim'){b.disabled=true;try{await ctx.testSim(k);ctx.render();}catch(e){ctx.toast(errorLabel(lang,e),'err');b.disabled=false;}}
+    else if(a==='default_margin')mutate(()=>G.clearMargin(g,k));
+    else if(a==='codes'){const vals=G.soldCodes(g,k);if(vals.length){const msg=vals.join('\n');if(confirm(label(lang,'codesSold')+'?'))alert(msg);}}
+    else if(a.startsWith('csv_')){
+      let rows=[];
+      if(a==='csv_supplier'){rows=[[label(lang,'date'),label(lang,'supplier'),label(lang,'type'),label(lang,'amount'),label(lang,'note')],...g.supplierLedger.filter(e=>(!chosen||e.supplierId===chosen)&&dateFilter(e)&&matches(e.note,g.suppliers.find(s=>s.id===e.supplierId)?.name)).map(e=>[dt(e.ts),g.suppliers.find(s=>s.id===e.supplierId)?.name,e.type,G.da(e.amount),e.note])];}
+      if(a==='csv_report'){rows=[[label(lang,'customer'),label(lang,'sales'),label(lang,'profit'),label(lang,'records')],...[...G.customerStats(state.txns,g,minDate,maxDate)].map(([i,r])=>[state.customers.find(c=>c.id===i)?.name||'—',r.sales,r.profit,r.count])];}
+      if(a==='csv_audit'){rows=[['Date','Type','Ref','Detail'],...g.audit.filter(e=>dateFilter(e)&&matches(e.kind,e.entity,JSON.stringify(e.detail))).map(e=>[dt(e.ts),e.kind,e.entity,JSON.stringify(e.detail)])];}
+      if(a==='csv_client'){rows=[[label(lang,'date'),label(lang,'type'),label(lang,'amount'),label(lang,'note')],...state.txns.filter(t=>t.customerId===k&&dateFilter(t)&&matches('Flexy '+t.status,t.phone)).map(t=>[dt(t.ts),'Flexy '+t.status,t.amount,t.phone]),...state.ledger.filter(e=>e.customerId===k&&dateFilter(e)&&matches(e.type,e.note)).map(e=>[dt(e.ts),e.type,e.amount,e.note]),...g.sales.filter(e=>e.customerId===k&&dateFilter(e)).map(e=>[dt(e.ts),'FIFO',G.da(e.total),e.id]),...g.services.filter(e=>e.customerId===k&&dateFilter(e)).map(e=>[dt(e.ts),e.kind,G.da(e.total),e.reference])];}
+      ctx.download('alostora-'+a.slice(4)+'.csv','\uFEFF'+G.csv(rows),'text/csv;charset=utf-8');
+    }
+  };
+}
+
+return {label,errorLabel,renderGros};
+})();
+M["app"]=(()=>{
+// واجهة GSM Flexy Pro — تطبيق صفحة واحدة يعمل دون إنترنت. متعدّد اللغات (عربي/فرنسي/إنجليزي).
+const L = M["logic"];
+const S = M["store"];
+const B = M["bridge"];
+const R = M["receipt"];
+const I = M["i18n"];
+const Lic = M["license"];
+const G = M["gros-core"];
+const {renderGros,label: glabel,errorLabel: gerror} = M["gros-ui"];
+const t = I.t;
+let state = S.load();
+I.setLang(state.settings.lang || 'ar');
+
+// ---- اكتشاف الجهاز وضبط طريقة الإرسال تلقائيًّا ----
+const isMobileDevice = () =>
+  /Android|iPhone|iPad|iPod|Mobile|Silk|KFAPWI/i.test(navigator.userAgent) ||
+  (navigator.maxTouchPoints > 1 && matchMedia('(pointer:coarse)').matches);
+const autoSendMode = () => 'wallet'; state.settings.sendMode = 'wallet'; state.settings.sendModeAuto = false;
+// شاشة عريضة (كمبيوتر) ⇐ قالب سطح المكتب بثلاثة أعمدة وتبويبات علوية
+const isWide = () => matchMedia('(min-width:980px)').matches;
+if (state.settings.sendModeAuto !== false) {
+  const m = autoSendMode();
+  if (state.settings.sendMode !== m) { state.settings.sendMode = m; S.save(state); }
+}
+
+let bridge = { checked: false, ok: false, ports: [], ver: '' };
+let sending = false;
+let sendQ = [];
+let balBusy = '';
+let currentSendId = '';
+let preferredSim = '';
+let chargeCustomerSearch = '';
+let logPage=0,logSearch='';
+let debtMemo=null,debtMemoLength=-1,debtMemoMap=new Map();
+function debts(){if(debtMemo!==state.ledger||debtMemoLength!==state.ledger.length){debtMemo=state.ledger;debtMemoLength=state.ledger.length;debtMemoMap=G.debtIndex(state.ledger);}return debtMemoMap;}
+const customerDebt=id=>debts().get(id)||0;
+const gl=k=>glabel(I.getLang(),k);
+const busySim=id=>!!(balBusy||sending||sendQ.length||state.txns.some(t=>t.simId===id&&t.status==='pending'));
+function mutate(fn){const old=structuredClone(state);try{fn();S.save(state);}catch(e){state=e.message==='stale'?S.load():old;debtMemo=null;throw e;}}
+function saveOrWarn(){try{S.save(state);return true}catch{toast(gl('saveFail'),'err');return false}}
+const opPort = (op) => state.settings.opPorts[op] || state.settings.modemPort || bridge.ports[0] || 'SIM';
+async function checkBridge() {
+  const s = await B.bridgeStatus();
+  bridge = { checked: true, ok: !!s.ok && Number(s.version) >= 1.1, ports: s.ports || [], ver: s.version || '' };
+  if (!state.settings.modemPort && bridge.ports.length) { state.settings.modemPort = bridge.ports[0]; S.save(state); }
+  if (tab === 'charge' || tab === 'settings') render();
+}
+const $ = (s, r = document) => r.querySelector(s);
+const app = $('#app');
+const nav = $('#nav');
+
+// ---- أدوات مساعدة ----
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const dz = (n) => I.money(n);
+const opName = (k) => I.opLabel(k, (state.settings.operators[k] || {}).name);
+const opColor = (k) => (state.settings.operators[k] || {}).color || '#777';
+const fmtTime = (ts) => new Date(ts).toLocaleString(I.localeTag(), { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+const commit = () => { try{S.save(state);render();}catch(e){state=S.load();render();toast(e.message==='stale'?gerror(I.getLang(),e):gl('saveFail'),'err');} };
+
+let toastT;
+function toast(msg, kind = 'ok') {
+  let el = $('#toast');
+  if (!el) { el = document.createElement('div'); el.id = 'toast'; document.body.appendChild(el); }
+  el.className = 'show ' + kind; el.textContent = msg;
+  clearTimeout(toastT); toastT = setTimeout(() => (el.className = ''), 2600);
+}
+
+// ---- واجهة الرأس: اللغة + الثيم + التثبيت ----
+const THEMES = ['neon','cobalt','violet','gold','carbon','dark','light'];
+const THEME_COLOR = {neon:'#071824',cobalt:'#101c36',violet:'#211630',gold:'#292015',carbon:'#171a20',dark:'#0f1713',light:'#e9f2f7'};
+const THEME_SWATCH = {neon:'#10d9b5',cobalt:'#73a9ff',violet:'#c4a1ff',gold:'#f2be64',carbon:'#d3d8e2',dark:'#75d7a1',light:'#176681'};
+const selectedTheme = () => THEMES.includes(state.settings.theme) ? state.settings.theme : 'neon';
+function supportLink() { return 'https://wa.me/' + Lic.ORDER_WA + '?text=' + encodeURIComponent('مرحباً أستاذ بن شريف، أريد الاستفسار عن ALOSTORA GSM FLEXY PRO.'); }
+function themeOptions() { return THEMES.map(k => `<option value="${k}" ${selectedTheme() === k ? 'selected' : ''}>${t('theme.' + k)}</option>`).join(''); }
+function themeCards() { return THEMES.map(k => `<button type="button" class="theme-card ${selectedTheme() === k ? 'chosen' : ''}" data-theme-choice="${k}" aria-pressed="${selectedTheme() === k}"><span class="theme-swatch" style="--swatch:${THEME_SWATCH[k]};--sample:${THEME_COLOR[k]}"></span><span>${t('theme.' + k)}</span></button>`).join(''); }
+function syncThemeFields() { const sel = $('#theme'); if (sel) sel.value = selectedTheme(); document.querySelectorAll('[data-theme-choice]').forEach(b => { const on = b.dataset.themeChoice === selectedTheme(); b.classList.toggle('chosen',on); b.setAttribute('aria-pressed', String(on)); }); }
+function summaryCards() { const today = L.report(state.txns, 'day'); return `<div class="dashboardStrip"><article class="dashstat"><span class="stat-icon" aria-hidden="true">◈</span><div><small>${t('f.day')} · ${t('rep.sales')}</small><b>${dz(today.sales)}</b></div></article><article class="dashstat"><span class="stat-icon" aria-hidden="true">▤</span><div><small>${t('f.day')} · ${t('b.done')}</small><b>${today.count}</b></div></article><article class="dashstat"><span class="stat-icon" aria-hidden="true">◎</span><div><small>${t('tab.customers')}</small><b>${state.customers.length}</b></div></article></div>`; }
+
+function applyChrome() {
+  const html = document.documentElement;
+  html.lang = I.getLang();
+  html.dir = I.dirOf();
+  html.dataset.theme = selectedTheme();
+  document.body.classList.toggle('desk', isWide());
+  const sub = $('#subtitle'); if (sub) sub.textContent = t('subtitle');
+  const lb = $('#langBtn'); if (lb) { lb.textContent = ({ ar: 'ع', fr: 'FR', en: 'EN' })[I.getLang()]; lb.title = t('lang.toggle'); }
+  const tb = $('#themeBtn'); if (tb) { tb.textContent = '◐'; tb.title = t('theme.toggle') + ' · ' + t('theme.' + selectedTheme()); tb.setAttribute('aria-label', tb.title); }
+  const wa = $('#waHelp'); if (wa) { wa.href = supportLink(); wa.title = t('d.contactDev') + ' · ' + Lic.SUPPORT_PHONE; wa.setAttribute('aria-label', wa.title); }
+  syncThemeFields();
+  const ib = $('#installBtn'); if (ib) ib.textContent = t('install');
+  const as = $('#actStatus'); if (as) { const txt = actStatusText(); as.textContent = txt; as.hidden = !txt; }
+  const mc = document.querySelector('meta[name="theme-color"]'); if (mc) mc.content = THEME_COLOR[selectedTheme()];
+}
+// نصّ حالة التفعيل في الرأس (لعرض سطح المكتب)
+function actStatusText() {
+  const s = Lic.getStatus();
+  if (s.state === 'active') return s.lifetime ? t('lic.activeLife') : t('lic.activeUntil', { d: Lic.fmtExp(s.exp) });
+  if (s.state === 'trial') return t('lic.trialLeft', { h: Lic.trialHoursLeft() });
+  if (s.state === 'expired') return t('lic.expiredTitle');
+  return t('lic.lockTitle');
+}
+function setTheme(th) { if (!THEMES.includes(th)) return; state.settings.theme = th; S.save(state); applyChrome(); }
+function cycleLang() {
+  const order = ['ar', 'fr', 'en'];
+  const next = order[(order.indexOf(I.getLang()) + 1) % order.length];
+  I.setLang(next); state.settings.lang = next; S.save(state); render();
+}
+
+// ---- التوجيه ----
+const TAB_KEYS = ['charge', 'log', 'customers', 'debts', 'reports', 'settings'];
+const TAB_ICON = { charge: '⌂', log: '▤', customers: '◎', debts: '◈', reports: '▥', gros:'▣', settings: '⚙' };
+let tab = 'charge';
+const views = { charge: vCharge, log: vLog, customers: vCustomers, debts: vDebts, reports: vReports, gros:vGros, settings: vSettings };
+
+let showAct = false; // فتح شاشة التفعيل يدويًّا أثناء التجربة
+function render() {
+  applyChrome();
+  const g = 'trial';
+  const gated = g === 'locked' || g === 'expired';
+  nav.innerHTML = TAB_KEYS.map((k) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}"><span>${TAB_ICON[k]}</span>${k==='gros'?esc(gl('title')):t('tab.' + k)}</button>`).join('');
+  nav.style.display = gated ? 'none' : '';
+  /* trial display is explicit in persistent demo banner */
+  app.innerHTML = ''; app.onclick=null; app.onsubmit=null;
+  if (gated || showAct) vLock(gated ? g : 'trial');
+  else if (tab === 'charge') drawCharge();
+  else views[tab]();
+}
+
+// شريط التجربة أعلى الشاشة
+function trialBar() {
+  const s = Lic.getStatus();
+  let el = document.getElementById('trialbar');
+  if (s.state === 'trial' && !showAct) {
+    if (!el) { el = document.createElement('div'); el.id = 'trialbar'; document.body.insertBefore(el, app); }
+    el.innerHTML = `<span>${t('lic.trialLeft', { h: Lic.trialHoursLeft() })}</span><button id="trialAct">${t('lic.activateNow')}</button>`;
+    const ta = document.getElementById('trialAct'); if (ta) ta.onclick = () => { showAct = true; render(); };
+  } else if (el) { el.remove(); }
+}
+
+function waLink() {
+  const msg = 'أريد تفعيل Alostora GSM FLEXY PRO — رمز جهازي: ' + Lic.getDeviceId();
+  return 'https://wa.me/' + Lic.ORDER_WA + '?text=' + encodeURIComponent(msg);
+}
+
+// شاشة القفل/التفعيل
+function vLock(mode) {
+  const hard = mode === 'locked' || mode === 'expired';
+  const isExp = mode === 'expired';
+  app.innerHTML = `
+  <section class="pad lockwrap">
+    <div class="lockcard">
+      <div class="locklogo">${hard ? '🔒' : '⭐'}</div>
+      <h2>${isExp ? t('lic.expiredTitle') : hard ? t('lic.lockTitle') : t('lic.manage')}</h2>
+      <p class="lockmsg">${t('lic.lockMsg')}</p>
+      <div class="prices">
+        <div class="price hot">${t('lic.price1')}</div>
+        <div class="price">${t('lic.price2')}</div>
+        <div class="price">${t('lic.price3')}</div>
+      </div>
+      <p class="pfeat">${t('lic.proFeatures')}</p>
+      <div class="devbox"><span class="dlab">${t('lic.device')}</span> <code id="devId" dir="ltr">${esc(Lic.getDeviceId())}</code> <button class="mini" id="copyDev">${t('lic.copyId')}</button></div>
+      <div class="field actf"><input id="actCode" placeholder="FLEXY-..." dir="ltr" autocapitalize="off" autocomplete="off" spellcheck="false"></div>
+      <button class="btn ok" id="doAct">${t('lic.activate')}</button>
+      ${Lic.ORDER_WA ? `<a class="btn main wa-action" href="${waLink()}" target="_blank" rel="noopener noreferrer">${t('lic.order')} · <span dir="ltr">${Lic.SUPPORT_PHONE}</span></a><a class="btn alt" href="${supportLink()}" target="_blank" rel="noopener noreferrer">${t('d.contactDev')}</a>` : ''}
+      <p class="hint">${t('lic.orderNote')}</p>
+      ${!hard ? `<button class="btn alt" id="backApp">←</button>` : ''}
+    </div>
+  </section>`;
+  const cd = document.getElementById('copyDev'); if (cd) cd.onclick = () => { navigator.clipboard?.writeText(Lic.getDeviceId()); toast(t('toast.codeCopied')); };
+  const ba = document.getElementById('backApp'); if (ba) ba.onclick = () => { showAct = false; render(); };
+  document.getElementById('doAct').onclick = async () => {
+    const code = document.getElementById('actCode').value;
+    const r = await Lic.activate(code);
+    if (!r.ok) return toast(t(r.reason === 'device' ? 'lic.deviceMismatch' : r.reason === 'expired' ? 'lic.codeExpired' : 'lic.badCode'), 'err');
+    showAct = false;
+    toast(r.payload.e ? t('lic.activated') : t('lic.activatedLife'));
+    render();
+  };
+}
+
+// ===================== شحن =====================
+let charge = { phone: '', amount: '', op: '', customerId: '', type: 'normal', credit:false };
+const SEND_TYPES = ['normal', 'sub', 'intl'];
+function typeLabelOf(type) { return type === 'normal' ? '' : (type === 'sub' ? t('type.sub') : t('type.intl')); }
+function vCharge() {
+  const op = charge.op || L.detectOperator(charge.phone, state.settings.operators);
+  const valid = L.isValidPhone(charge.phone);
+  const amt = Number(charge.amount) || 0;
+  const type = charge.type || 'normal';
+  const tplMissing = op && type !== 'normal' && !L.templateFor(state.settings.operators[op], type);
+  const ussd = false && op && valid && amt > 0 && !tplMissing && L.hasRequiredPin(state.settings.operators[op],type) ? L.buildUssd(op, charge.phone, amt, state.settings.operators, type) : '';
+  postDisplay();
+  const mode = 'wallet';
+  if (mode === 'modem' && !bridge.checked) setTimeout(checkBridge, 0);
+  const quick = [100, 200, 500, 1000, 2000];
+  app.innerHTML = `
+  <section class="pad">
+    ${!state.settings.shop ? `<div class="setupbar">${t('setup.ask')}
+      <input id="shopQuick" placeholder="${esc(t('setup.ph'))}" value=""><button class="mini save" id="shopQuickSave">${t('setup.save')}</button></div>` : ''}
+    ${summaryCards()}
+    ${mode === 'modem' ? balanceStrip() : ''}
+    <div class="screen">
+      <div class="num">${charge.phone ? esc(charge.phone) : `<span class="ph">${t('charge.phonePH')}</span>`}
+        ${op ? `<span class="chip" style="background:${opColor(op)}">${opName(op)}</span>` : (charge.phone && valid ? `<span class="chip warn">${t('charge.unknown')}</span>` : '')}</div>
+      <div class="amt">${amt ? dz(amt) : `<span class="ph">${t('charge.amountPH')}</span>`}</div>
+    </div>
+    <div class="tabs2 stypes">${SEND_TYPES.map((k) => `<button data-stype="${k}" class="${type === k ? 'on' : ''}">${t('type.' + k)}</button>`).join('')}</div>
+    <div class="quick">${quick.map((q) => `<button data-amt="${q}" class="q ${amt === q ? 'on' : ''}">${q}</button>`).join('')}</div>
+    <div class="keys">
+      ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => `<button data-k="${d}">${d}</button>`).join('')}
+      <button data-k="back">⌫</button><button data-k="0">0</button><button data-k="clear" class="clr">C</button>
+    </div>
+    <div class="field"><label>${t('charge.amountLabel', { cur: I.currency() })}</label><input id="amtIn" inputmode="numeric" value="${charge.amount}" placeholder="${esc(t('charge.amountWrite'))}"></div>
+    <div class="field"><label>${t('charge.customer')}</label><input id="customerSearchMobile" placeholder="${esc(gl('search'))}" value="${esc(chargeCustomerSearch)}">
+      <select id="custSel"><option value="">${t('charge.noCustomer')}</option>${[...state.customers.filter(c=>c.id===charge.customerId),...state.customers.filter(c=>c.id!==charge.customerId&&(!chargeCustomerSearch||c.name.toLowerCase().includes(chargeCustomerSearch.toLowerCase())||String(c.phone).includes(chargeCustomerSearch))).slice(0,80)].map(c=>`<option value="${esc(c.id)}" ${c.id===charge.customerId?'selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
+    ${tplMissing ? `<div class="ussd warnmsg">${t('charge.tplMissing', { t: typeLabelOf(type), op: opName(op) })}</div>` : ''}
+      ${op&&valid&&amt>0&&!L.hasRequiredPin(state.settings.operators[op],type)?`<div class="ussd warnmsg">${esc(gl('pinRequired'))}</div>`:''}
+    ${ussd ? `<div class="ussd"><b>${t('charge.sendCode')}</b> <code>${esc(ussd)}</code></div>` : ''}
+    ${mode === 'modem' ? modemBlock(ussd) : ''}
+    <div class="send">
+      ${mode === 'phone' && ussd ? `<a class="btn main" href="${L.telUri(ussd)}">${t('charge.call')}</a>` : ''}
+      ${ussd ? `<button class="btn alt" data-act="copy" data-v="${esc(ussd)}">${t('charge.copy')}</button>` : ''}
+      <button class="btn alt" data-act="display">${t('charge.display')}</button>
+    </div>
+    <div class="save">
+      <button class="btn ok" data-act="rec" data-status="done" ${valid && amt ? '' : 'disabled'}>${t('charge.done')}</button>
+      <button class="btn warnb" data-act="rec" data-status="pending" ${valid && amt ? '' : 'disabled'}>${t('charge.pending')}</button>
+      <button class="btn debtb" data-act="rec" data-status="debt" ${valid && amt && charge.customerId ? '' : 'disabled'}>${t('charge.debt')}</button>
+    </div>
+    <p class="hint">${mode === 'modem' ? t('hint.modem') : mode === 'wallet' ? t('hint.wallet') : t('hint.phone')}</p>
+  </section>`;
+
+  bindCharge();
+}
+// ربط حقول ومعالِجات نقر شاشة الشحن (مشتركة بين عرض الهاتف وعرض سطح المكتب)
+function bindCharge() {
+  const amtIn = $('#amtIn'); if (amtIn) amtIn.oninput = (e) => { charge.amount = e.target.value.replace(/\D/g, ''); liveScreen(); };
+  const cs = $('#custSel'); if(cs)cs.onchange=e=>{charge.customerId=e.target.value;if(!charge.customerId)charge.credit=false;drawCharge();};
+  const csm=$('#customerSearchMobile');if(csm)csm.oninput=e=>{chargeCustomerSearch=e.target.value;drawCharge();const el=$('#customerSearchMobile');el?.focus();el?.setSelectionRange(el.value.length,el.value.length);};
+  const cc=$('#chargeCredit');if(cc)cc.onchange=e=>{charge.credit=!!e.target.checked;};
+  const svc = $('#svcSel'); if (svc) svc.onchange = (e) => { charge.type = e.target.value; drawCharge(); };
+  const portSel = $('#portSel'); if (portSel) portSel.onchange = (e) => { state.settings.modemPort = e.target.value; S.save(state); };
+  const sqBtn = $('#shopQuickSave'); if (sqBtn) sqBtn.onclick = () => { const v = $('#shopQuick').value.trim(); if (!v) return toast(t('toast.shopNameAsk'), 'err'); state.settings.shop = v; commit(); toast(t('toast.shopSaved')); };
+  const s=$('#managedSim'); if(s)s.onchange=e=>{preferredSim=e.target.value;drawCharge();};
+  app.onclick = chargeClick;
+}
+function chargeClick(e) {
+  const b = e.target.closest('button,a'); if (!b) return;
+  if (b.dataset.k) { keypad(b.dataset.k); liveScreen(); }
+  else if (b.dataset.stype) { charge.type = b.dataset.stype; drawCharge(); }
+  else if (b.dataset.pop !== undefined) { charge.op = charge.op === b.dataset.pop ? '' : b.dataset.pop; drawCharge(); }
+  else if (b.dataset.pickc !== undefined) { charge.customerId = charge.customerId === b.dataset.pickc ? '' : b.dataset.pickc; if(!charge.customerId)charge.credit=false;drawCharge(); }
+  else if (b.dataset.act === 'display') { openDisplay(); }
+  else if (b.dataset.amt) { charge.amount = b.dataset.amt; liveScreen(); }
+  else if (b.dataset.act === 'copy') { navigator.clipboard?.writeText(b.dataset.v); toast(t('toast.codeCopied')); }
+  else if (b.dataset.act === 'recheck') { bridge.checked = false; toast(t('toast.checking')); checkBridge(); }
+  else if (b.dataset.act === 'modemsend') sendViaModem();
+  else if (b.dataset.bal) checkBalance(b.dataset.bal);
+  else if (b.dataset.act === 'rec') recordCharge(b.dataset.status);
+}
+// يرسم شاشة الشحن بالعرض المناسب للجهاز
+function drawCharge() { if (isWide()) vChargeDesktop(); else vCharge(); }
+
+// ===================== شحن — قالب سطح المكتب (٣ أعمدة) =====================
+function vChargeDesktop() {
+  const op = charge.op || L.detectOperator(charge.phone, state.settings.operators);
+  const valid = L.isValidPhone(charge.phone);
+  const amt = Number(charge.amount) || 0;
+  const type = charge.type || 'normal';
+  const tplMissing = op && type !== 'normal' && !L.templateFor(state.settings.operators[op], type);
+  const ussd = false && op && valid && amt > 0 && !tplMissing && L.hasRequiredPin(state.settings.operators[op],type) ? L.buildUssd(op, charge.phone, amt, state.settings.operators, type) : '';
+  postDisplay();
+  const mode = 'wallet';
+  if (mode === 'modem' && !bridge.checked) setTimeout(checkBridge, 0);
+  const quick = [100, 200, 500, 1000, 2000];
+  const pinVal = op ? (state.settings.operators[op].pin || '') : '';
+  const bal = op ? state.balances[op] : null;
+
+  // عمود الزبائن (يسار)
+  const matchedClients=state.customers.filter(c=>!chargeCustomerSearch||String(c.name).toLowerCase().includes(chargeCustomerSearch.toLowerCase())||String(c.phone).includes(chargeCustomerSearch));
+  const clientRows = matchedClients.length ? matchedClients.slice(0,60).map((c) => {
+    const d = customerDebt(c.id);
+    return `<button class="dcrow ${c.id === charge.customerId ? 'on' : ''}" data-pickc="${c.id}">
+      <span class="cn">${esc(c.name)}</span><span class="cp" dir="ltr">${esc(c.phone || '')}</span>
+      <span class="cd ${d > 0 ? 'debtc' : ''}">${d > 0 ? dz(d) : '—'}</span></button>`;
+  }).join('') : `<p class="empty sm">${t('cust.empty')}</p>`;
+
+  // عمود المودم/المتعامل (يمين)
+  const opTabs = L.OP_KEYS.map((k) => `<button class="doptab ${op === k ? 'on' : ''}" data-pop="${k}" style="--oc:${opColor(k)}"><span class="odot" style="background:${opColor(k)}"></span>${esc(opName(k))}</button>`).join('');
+
+  app.innerHTML = `
+  ${!state.settings.shop ? `<div class="setupbar">${t('setup.ask')}
+    <input id="shopQuick" placeholder="${esc(t('setup.ph'))}" value=""><button class="mini save" id="shopQuickSave">${t('setup.save')}</button></div>` : ''}
+  ${summaryCards()}
+  <div class="deskwrap">
+    <aside class="dpanel dclients">
+      <h4>${t('d.clients')}</h4><input class="dfld" id="customerSearch" placeholder="${esc(gl('search'))}" value="${esc(chargeCustomerSearch)}"><small>${Math.min(60,matchedClients.length)} / ${matchedClients.length}</small>
+      <div class="dctbl">
+        <div class="dcrow dhead"><span class="cn">${t('d.name')}</span><span class="cp">${t('d.phone')}</span><span class="cd">${t('d.debt')}</span></div>
+        ${clientRows}
+      </div>
+    </aside>
+
+    <section class="dpanel dcenter">
+      <div class="screen">
+        <div class="num">${charge.phone ? esc(charge.phone) : `<span class="ph">${t('charge.phonePH')}</span>`}
+          ${op ? `<span class="chip" style="background:${opColor(op)}">${opName(op)}</span>` : (charge.phone && valid ? `<span class="chip warn">${t('charge.unknown')}</span>` : '')}</div>
+        <div class="amt">${amt ? dz(amt) : `<span class="ph">${t('charge.amountPH')}</span>`}</div>
+      </div>
+      <div class="dkeyrow">
+        <div class="keys">
+          ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => `<button data-k="${d}">${d}</button>`).join('')}
+          <button data-k="clear" class="clr">C</button><button data-k="0">0</button><button data-k="back">⌫</button>
+        </div>
+        <div class="dsendcol">
+          <button class="dsendbtn" data-act="rec" data-status="done" ${valid && amt ? '' : 'disabled'}>✓<span>${t('charge.done')}</span></button>
+          <div class="dquick">${quick.map((q) => `<button data-amt="${q}" class="q ${amt === q ? 'on' : ''}">${q}</button>`).join('')}</div>
+        </div>
+      </div>
+      <div class="drow2">
+        <div class="field"><label>${t('d.amount')} (${I.currency()})</label><input id="amtIn" inputmode="numeric" value="${charge.amount}" placeholder="${esc(t('charge.amountWrite'))}"></div>
+        <div class="field"><label>${t('d.service')}</label>
+          <select id="svcSel">${SEND_TYPES.map((k) => `<option value="${k}" ${type === k ? 'selected' : ''}>${t('type.' + k)}</option>`).join('')}</select></div>
+      </div>
+      ${tplMissing ? `<div class="ussd warnmsg">${t('charge.tplMissing', { t: typeLabelOf(type), op: opName(op) })}</div>` : ''}
+      ${op&&valid&&amt>0&&!L.hasRequiredPin(state.settings.operators[op],type)?`<div class="ussd warnmsg">${esc(gl('pinRequired'))}</div>`:''}
+      ${ussd ? `<div class="ussd"><b>${t('charge.sendCode')}</b> <code>${esc(ussd)}</code></div>` : ''}
+      <div class="save">
+        ${mode === 'modem' && bridge.ok && ussd ? `<button class="btn main" data-act="modemsend">${sending ? t('modem.addQueue') : t('modem.send')}</button>` : ''}
+        ${mode === 'phone' && ussd ? `<a class="btn main" href="${L.telUri(ussd)}">${t('charge.call')}</a>` : ''}
+        <button class="btn warnb" data-act="rec" data-status="pending" ${valid && amt ? '' : 'disabled'}>${t('charge.pending')}</button>
+        <button class="btn debtb" data-act="rec" data-status="debt" ${valid && amt && charge.customerId ? '' : 'disabled'}>${t('charge.debt')}</button>
+        ${ussd ? `<button class="btn alt" data-act="copy" data-v="${esc(ussd)}">${t('charge.copy')}</button>` : ''}
+        <button class="btn alt" data-act="display">${t('charge.display')}</button>
+      </div>
+    </section>
+
+    <aside class="dpanel dmodem">
+      <div class="doptabs">${opTabs}</div>
+      <label class="dlab">${t('d.modem')}</label>
+      ${mode === 'modem' ? modemBlock(ussd) : `<p class="hint sm">${mode === 'phone' ? t('hint.phone') : t('hint.wallet')}</p>`}
+      <label class="dlab">${t('d.pin')}</label>
+      <input type="password" class="dfld" id="pinView" value="${esc(pinVal)}" dir="ltr" readonly>
+      <label class="dlab">${t('d.signal')}</label>
+      ${balanceStrip()}
+      <div class="dbalbox"><span>${t('d.newBal')}</span><b>${bal && bal.amount != null ? dz(bal.amount) : '—'}</b></div>
+      <div class="save">
+        ${op ? `<button class="btn main" data-bal="${op}">💳 ${t('d.balance')}</button>` : ''}
+      </div>
+      <label class="dlab">${t('d.alert', { cur: I.currency() })}</label>
+      <input class="dfld" id="lowBalD" inputmode="numeric" value="${esc(state.settings.lowBalance)}">
+    </aside>
+  </div>
+  <div class="dpanel dlog">
+    <h4>${t('d.recent')}</h4>
+    <div class="dltbl">
+      <div class="dlrow dhead"><span>${t('d.time')}</span><span>${t('d.client')}</span><span dir="ltr">${t('d.phoneNum')}</span><span>${t('d.op')}</span><span>${t('d.charged')}</span><span>${t('d.status')}</span></div>
+      ${state.txns.slice(0, 8).map((tx) => {
+    const c = state.customers.find((x) => x.id === tx.customerId);
+    const stLabel = { done: t('b.done'), pending: t('b.pending'), debt: t('b.debt'), cancelled: t('b.cancelled') }[tx.status] || '';
+    return `<div class="dlrow"><span>${fmtTime(tx.ts)}</span><span>${esc(c ? c.name : '—')}</span><span dir="ltr">${esc(tx.phone)}</span><span><span class="odot" style="background:${opColor(tx.op)}"></span>${esc(opName(tx.op))}</span><span>${dz(tx.amount)}</span><span class="st-${tx.status}">${stLabel}</span></div>`;
+  }).join('') || `<p class="empty sm">${t('log.empty')}</p>`}
+    </div>
+  </div>`;
+
+  bindCharge();
+  const cs=$('#customerSearch'); if(cs) cs.oninput=e=>{chargeCustomerSearch=e.target.value;drawCharge();const el=$('#customerSearch');el?.focus();el?.setSelectionRange(el.value.length,el.value.length);};
+  const lb = $('#lowBalD'); if (lb) lb.onchange = (e) => { state.settings.lowBalance = Number(String(e.target.value).replace(/\D/g, '')) || 0; S.save(state); };
+}
+function creditChoice(){return charge.customerId?`<label class="gcheck"><input type="checkbox" id="chargeCredit" ${charge.credit?'checked':''}> ${esc(gl('debt'))} · ${esc(state.customers.find(c=>c.id===charge.customerId)?.name||'')}</label>`:'';}
+function modemBlock(ussd) {
+  let status;
+  if (!bridge.checked) status = `<span class="muted">${t('modem.checking')}</span>`;
+  else if (bridge.ok) {
+    const ports = [...bridge.ports, 'SIM'];
+    status = `<span class="bok">${t('modem.ok')}${bridge.ver ? t('modem.bridgeVer', { v: esc(bridge.ver) }) : ''}</span>
+      <select id="portSel">${ports.map((p) => `<option value="${esc(p)}" ${p === state.settings.modemPort ? 'selected' : ''}>${p === 'SIM' ? t('modem.sim') : esc(p)}</option>`).join('')}</select>`;
+  } else status = `<span class="bbad">${t('modem.bad')}</span> <a class="mini" href="bridge/flexy-modem-bridge.zip" download>Bridge 1.1 ↓</a> <button class="mini" data-act="recheck">${t('modem.recheck')}</button>`;
+  const op=charge.op||L.detectOperator(charge.phone,state.settings.operators);
+  const cards=state.gros.sims.filter(s=>s.op===op&&s.enabled);
+  const managed=cards.length?'<label class="gfield">'+esc(gl('sim'))+'<select id="managedSim"><option value="">AUTO</option>'+cards.map(s=>'<option value="'+esc(s.id)+'" '+(preferredSim===s.id?'selected':'')+'>'+esc(s.label)+' · '+esc(s.port)+' · '+esc(dz(G.da(s.expected)))+'</option>').join('')+'</select></label>':'';
+  const q = (sending ? 1 : 0) + sendQ.length;
+  const qline = q ? `<div class="qline">${sending ? t('modem.sendingNow') : ''}${sendQ.length ? t('modem.inQueue', { n: `<b>${sendQ.length}</b>` }) : ''}</div>` : '';
+  return `<div class="bridge">${status}</div>${managed}${creditChoice()}${qline}
+    ${bridge.ok && ussd ? `<button class="btn main" data-act="modemsend">${sending ? t('modem.addQueue') : t('modem.send')}</button>` : ''}`;
+}
+function reservedCredits(excludeId='') {
+  const m=new Map();for(const t of state.txns){if(t.id!==excludeId&&t.simId&&t.status==='pending')m.set(t.simId,(m.get(t.simId)||0)+G.cents(t.amount));}return m;
+}
+function prepareSend(phone,op,amount,customerId,type,creditSale=false,existing=null){
+  if(creditSale&&!state.customers.some(c=>c.id===customerId))throw Error('customer');
+  if(!bridge.ok||!L.isValidPhone(phone)||!Number.isSafeInteger(amount)||amount<=0||amount>9999999999)throw Error('no_sim');
+  const wanted=state.gros.sims.some(x=>x.id===preferredSim&&x.op===op)?preferredSim:'';
+  const pick=G.pickSim(state.gros,op,G.cents(amount),{preferred:wanted,ports:bridge.ports,reserved:reservedCredits(existing?.id)});
+  const sim=pick.sim,port=sim?.port||opPort(op);
+  if(port!=='SIM'&&!bridge.ports.includes(port))throw Error('no_sim');
+  const tx=existing||{id:G.id(),ts:Date.now(),phone,op,amount,profit:G.customerProfit(state.gros,customerId,amount,state.settings.operators[op]?.profit),customerId,type,creditSale,status:'pending'};
+  mutate(()=>{Object.assign(tx,{simId:sim?.id||'',port,queueState:'queued',note:'Awaiting network response'});if(!existing)state.txns.unshift(tx);G.audit(state.gros,'transfer_queued',tx.id,{port,simId:tx.simId,amount});});
+  sendQ.push(tx.id);return tx;
+}
+function sendViaModem() {
+  if(!L.isValidPhone(charge.phone)) return toast(t('err.badPhone'),'err');
+  const amount=Number(charge.amount);if(!Number.isSafeInteger(amount)||amount<=0||amount>9999999999)return toast(t('err.noAmount'),'err');
+  const op=charge.op||L.detectOperator(charge.phone,state.settings.operators);if(!op)return toast(t('err.noOp'),'err');
+  const type=charge.type||'normal';if(!L.hasRequiredPin(state.settings.operators[op],type))return toast(gl('pinRequired'),'err');if(type!=='normal'&&!L.templateFor(state.settings.operators[op],type))return toast(t('err.addTypeCode'),'err');
+  const phone=L.normalizePhone(charge.phone);
+  // Unresolved duplicate is blocked regardless of age. Recent finished duplicate requires explicit consent.
+  if(state.txns.some(v=>v.status==='pending'&&v.phone===phone&&Number(v.amount)===amount))return toast(gl('pending'),'err');
+  if(L.isDuplicate(state.txns,phone,amount)&&!confirm(t('confirm.dupSend')))return;
+  try{prepareSend(phone,op,amount,charge.customerId||'',type,!!charge.credit);}
+  catch(e){return toast(gerror(I.getLang(),e),'err');}
+  charge={phone:'',amount:'',op:'',customerId:'',type:'normal',credit:false};
+  toast(sending?t('toast.queued',{n:sendQ.length}):t('toast.sending'));drawCharge();drainQ();
+}
+async function drainQ() {
+  if(sending||balBusy||!sendQ.length)return;
+  const txId=sendQ.shift(),item=state.txns.find(x=>x.id===txId&&x.status==='pending'&&x.queueState==='queued');
+  if(!item){drainQ();return;}
+  // Persist in-flight status before sending, never retry after crash/timeout automatically.
+  try{mutate(()=>{item.queueState='inflight';G.audit(state.gros,'transfer_inflight',item.id,{port:item.port});});}
+  catch{toast(gl('saveFail'),'err');return;}
+  sending=true;currentSendId=item.id;if(tab==='charge')drawCharge();
+  let r;
+  try{const ussd=L.buildUssd(item.op,item.phone,item.amount,state.settings.operators,item.type||'normal');r=await B.bridgeSend(ussd,item.port);}
+  catch{r={ok:false,text:'Network unavailable'};}
+  let done=false;
+  try{
+    mutate(()=>{
+      item.queueState='review';item.note=String(r.sim?'SIMULATION — no transfer made':r.text||'').slice(0,300);
+      G.audit(state.gros,'transfer_reply',item.id,{simId:item.simId,received:!!r.ok,simulation:!!r.sim});
+      const phrase=state.gros.sims.find(s=>s.id===item.simId)?.success||state.settings.operators[item.op]?.successPhrase||'';
+      if(G.verifiedReply(r,phrase)){settleWithLedger(item,'done','Verified operator response');done=true;}
+    });
+  }catch{toast(gl('saveFail'),'err');}
+  sending=false;currentSendId='';toast(done?t('toast.confirmed'):gl('pending'),done?'ok':'err');render();
+  if(done&&state.settings.receiptAuto)printReceipt(item.id);if(sendQ.length)drainQ();
+}
+function settleWithLedger(tx,status,reason){
+  G.settleTransfer(state.gros,tx,status,reason);
+  if(status==='done'&&tx.creditSale){if(!state.customers.some(c=>c.id===tx.customerId))throw Error('customer');if(!state.ledger.some(e=>e.txId===tx.id))state.ledger.unshift({id:G.id(),txId:tx.id,ts:Date.now(),customerId:tx.customerId,type:'debt',amount:Number(tx.amount),note:'GROS Flexy '+tx.id});}
+}
+function settlePending(id,status){
+  const tx=state.txns.find(x=>x.id===id);
+  if(!tx||tx.status!=='pending'||tx.queueState==='inflight'&&sending||sendQ.includes(id)||currentSendId===id)return toast(gl('pending'),'err');
+  if(status==='done'&&String(tx.note).startsWith('SIMULATION'))return toast(gl('reject'),'err');
+  const ask=I.getLang()==='ar'?(status==='done'?'بعد التحقق من الشبكة: أدخل مرجع نجاح العملية الحقيقي':'بعد التأكد من عدم تنفيذ الشحن: أدخل سبب الإلغاء'):(status==='done'?'Verified successful network reference':'Reason after verifying transfer was not sent');
+  const reason=prompt(ask,'');if(reason==null)return;
+  try{mutate(()=>settleWithLedger(tx,status,reason));render();if(status==='done'&&state.settings.receiptAuto)printReceipt(id);}
+  catch(e){toast(gerror(I.getLang(),e),'err');}
+}
+function resend(id) {
+  // Do not repeat a possibly completed financial operation.
+  const tx=state.txns.find((x)=>x.id===id);if(!tx||tx.status!=='pending')return;
+  toast(I.getLang()==='ar'?'تحقق من الشبكة أولًا: أكّد العملية أو ألغها قبل إنشاء شحن جديد.':'Verify the network, then confirm or cancel before creating a new transfer.','err');
+}
+function strictBalance(r){if(!r?.ok||r.sim)return null;const s=String(r.text||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));const m=s.match(/(\d[\d., ]*)\s*(?:DZD|DA|دج|دينار)(?![A-Za-z])/i)||s.match(/(?:solde|رصيد|balance|crédit)[^\d]{0,12}(\d[\d., ]*)/i);return m?L.parseBalance(m[1].trim()+' DA'):null;}
+async function testManagedSim(id){
+  const sim=state.gros.sims.find(s=>s.id===id);if(!sim||!sim.enabled)throw Error('missing');
+  if(sending||sendQ.length||balBusy)throw Error('busy');
+  if(!bridge.checked)await checkBridge();if(sending||sendQ.length||balBusy)throw Error('busy');if(!bridge.ok||!bridge.ports.includes(sim.port))throw Error('no_sim');
+  const code=state.settings.operators[sim.op]?.balUssd;if(!code)throw Error('sim');
+  balBusy=sim.id;
+  try{const r=await B.bridgeSend(code,sim.port);const amount=strictBalance(r);if(amount==null)throw Error('no_sim');mutate(()=>G.setActual(state.gros,sim.id,amount,'network'));}
+  finally{balBusy='';if(sendQ.length)drainQ();}
+}
+function vGros(){
+  renderGros({root:app,state,lang:I.getLang(),money:dz,opName,render,toast,mutate,busy:busySim,testSim:testManagedSim,download:downloadFile,charge:(id)=>{const s=state.gros.sims.find(v=>v.id===id);if(!s?.enabled)return toast(gl('reject'),'err');preferredSim=id;charge.op=s.op;tab='charge';render();}});
+}
+async function checkBalance(op) {
+  const o = state.settings.operators[op]; if (!o) return;
+  if (state.settings.sendMode === 'modem' && bridge.ok && o.balUssd) {
+    if (balBusy || sending || sendQ.length) return toast(gl('pending'),'err');
+    balBusy = op; render();
+    let r; try { r = await B.bridgeSend(o.balUssd, opPort(op)); } catch (e) { r = { ok: false, text: String(e && e.message || e) }; }
+    balBusy = '';
+    const amount = strictBalance(r);
+    if(amount!==null)state.balances[op] = { amount, ts: Date.now(), text: String(r.text).slice(0,300) };
+    S.save(state); render();
+    if (amount == null) toast(t('bal.readFail') + r.text, 'err');
+    else if (amount < Number(state.settings.lowBalance || 0)) toast(t('bal.low', { op: opName(op), v: dz(amount) }), 'err');
+    else toast(`${opName(op)}: ${dz(amount)}`);
+  } else {
+    const v = prompt(t('bal.manual', { op: opName(op), cur: I.currency() }), state.balances[op]?.amount != null ? String(state.balances[op].amount) : '');
+    if (v == null) return; const amount = Number(String(v).replace(/[^\d.]/g, '')); if (!Number.isFinite(amount)) return;
+    state.balances[op] = { amount, ts: Date.now(), text: 'manual' }; commit();
+  }
+}
+function balanceStrip() {
+  const low = Number(state.settings.lowBalance || 0);
+  const chips = L.OP_KEYS.map((k) => {
+    const b = state.balances[k]; const o = state.settings.operators[k];
+    const has = b && b.amount != null;
+    const isLow = has && b.amount < low;
+    const busy = balBusy === k;
+    return `<button class="balchip ${isLow ? 'low' : ''}" data-bal="${k}" style="border-color:${o.color}" title="${esc(t('bal.check', { op: opName(k) }))}">
+      <span class="bn" style="background:${o.color}">${esc(opName(k))}</span>
+      <span class="bv">${busy ? '…' : has ? dz(b.amount) : t('bal.tap')}</span>${isLow ? ' ⚠' : ''} 🔄</button>`;
+  }).join('');
+  return `<div class="balstrip">${chips}</div>`;
+}
+// ---- الشاشة المزدوجة (شاشة الزبون) ----
+const disp = 'BroadcastChannel' in window ? new BroadcastChannel('flexy-retail-demo-display') : null;
+if (disp) disp.onmessage = (e) => { if (e.data && e.data.t === 'hello') postDisplay(); };
+function dispPayload(extra = {}) {
+  const op = charge.op || L.detectOperator(charge.phone, state.settings.operators);
+  const o = op ? state.settings.operators[op] : null;
+  return {
+    shop: state.settings.shop || '', phone: charge.phone || '', amount: Number(charge.amount) || 0,
+    op: op ? opName(op) : '', color: o ? o.color : '#1f6f4a', typeLabel: typeLabelOf(charge.type || 'normal'),
+    lang: I.getLang(), dir: I.dirOf(), cur: I.currency(), ...extra,
+  };
+}
+function postDisplay() { if (disp) { try { disp.postMessage({ t: 'live', ...dispPayload() }); } catch { /* */ } } }
+function displayDone(status) { if (disp) { try { disp.postMessage({ t: 'done', status, ...dispPayload() }); } catch { /* */ } } }
+function openDisplay() {
+  const w = window.open('', 'flexyRetailDemoCustomer', 'width=720,height=900'); if(w){w.document.open();w.document.write("<!doctype html>\n<html lang=\"ar\" dir=\"rtl\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<title>شاشة الزبون — GSM Flexy Pro<\/title>\n<style>\n  :root { --green:#27e4c0; --gold:#7cf5db; }\n  * { margin:0; box-sizing:border-box; -webkit-user-select:none; user-select:none; }\n  html,body { height:100%; }\n  body { background:radial-gradient(ellipse at 75% 0%,#15495a,#071824 62%); color:#fff; font-family:'Tahoma','Arial',sans-serif; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:24px; }\n  .shop { font-size:clamp(20px,4vw,34px); font-weight:800; color:var(--gold); margin-bottom:8px; }\n  .hello { font-size:clamp(16px,2.5vw,22px); opacity:.8; margin-bottom:28px; }\n  .card { background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12); border-radius:28px; padding:clamp(24px,4vw,48px); width:min(1020px,94vw); }\n  .label { font-size:clamp(14px,2vw,18px); opacity:.65; margin-bottom:6px; }\n  .num { font-size:clamp(28px,10vw,124px); font-weight:800; letter-spacing:2px; direction:ltr; line-height:1.1; white-space:nowrap;letter-spacing:0.01em; }\n  .op { display:inline-block; margin-top:14px; padding:6px 20px; border-radius:999px; font-size:clamp(16px,2.5vw,24px); font-weight:700; }\n  .amt { font-size:clamp(44px,12vw,100px); font-weight:800; color:#27e4c0; margin-top:22px; }\n  .amt small { font-size:.4em; opacity:.8; }\n  .type { margin-top:10px; font-size:clamp(15px,2.2vw,20px); color:var(--gold); font-weight:700; }\n  .check { margin-top:26px; font-size:clamp(15px,2.2vw,20px); opacity:.85; }\n  .done { color:#27e4c0; font-weight:800; font-size:clamp(28px,6vw,56px); margin-top:20px; }\n  .done.bad { color:#ff9c8a; }\n  .ph { opacity:.4; }\n  .foot { margin-top:14px; font-size:12px; opacity:.7; }\n  .credit { margin-top:5px;border:1px solid #ed6873;border-radius:6px;padding:5px 12px;color:#ff9aa3;font-size:12px; }\n  @media(max-width:500px){body{padding:10px}.card{padding:18px 10px}.num{font-size:clamp(24px,8vw,46px)}.hello{margin-bottom:14px}.check{margin-top:15px}}\n<\/style>\n<\/head>\n<body><div style='position:fixed;z-index:100;top:0;left:0;right:0;padding:9px;background:#91551b;color:white;text-align:center;font: bold 14px sans-serif'>DEMO — محاكاة فقط<\/div>\n  <div class=\"shop\" id=\"shop\"><\/div>\n  <div class=\"hello\" id=\"hello\">تأكّد من رقمك والمبلغ قبل الإرسال 🙏<\/div>\n  <div class=\"card\">\n    <div class=\"label\" id=\"label\">رقم الهاتف<\/div>\n    <div class=\"num\" id=\"num\"><span class=\"ph\">—<\/span><\/div>\n    <div id=\"opWrap\"><\/div>\n    <div class=\"amt\" id=\"amt\"><span class=\"ph\">—<\/span><\/div>\n    <div class=\"type\" id=\"type\"><\/div>\n    <div class=\"check\" id=\"check\">في انتظار العملية…<\/div>\n  <\/div>\n  <div class=\"foot\" id=\"foot\">GSM Flexy Pro · شاشة الزبون<\/div>\n  <div class=\"credit\">برمجة وتطوير الأستاذ بن شريف عبد الكريم · أبسط مما ترى وأعمق مما تظن<\/div>\n<script>\n  (function () {\n    var CL = {\n      ar: { dir: 'rtl', hello: 'تأكّد من رقمك والمبلغ قبل الإرسال 🙏', label: 'رقم الهاتف', typeWord: 'نوع: ', waiting: 'في انتظار العملية…', confirm: 'تأكّد من المعلومات أعلاه 👆', done: 'تمّت العملية ✓', debt: 'سُجّلت كدين', pending: 'غير مؤكدة', cur: 'دج', foot: 'GSM Flexy Pro · شاشة الزبون', nobc: 'المتصفّح لا يدعم الشاشة المزدوجة.' },\n      fr: { dir: 'ltr', hello: 'Vérifiez votre numéro et le montant avant l’envoi 🙏', label: 'Numéro de téléphone', typeWord: 'Type : ', waiting: 'En attente de l’opération…', confirm: 'Vérifiez les informations ci-dessus 👆', done: 'Opération effectuée ✓', debt: 'Enregistrée en dette', pending: 'Non confirmée', cur: 'DA', foot: 'GSM Flexy Pro · Écran client', nobc: 'Le navigateur ne gère pas le double écran.' },\n      en: { dir: 'ltr', hello: 'Check your number and amount before sending 🙏', label: 'Phone number', typeWord: 'Type: ', waiting: 'Waiting for the operation…', confirm: 'Check the information above 👆', done: 'Operation done ✓', debt: 'Recorded as debt', pending: 'Unconfirmed', cur: 'DA', foot: 'GSM Flexy Pro · Customer screen', nobc: 'This browser does not support dual display.' },\n    };\n    var lang = 'ar';\n    function applyLang(lg) {\n      lang = CL[lg] ? lg : 'ar'; var L = CL[lang];\n      document.documentElement.lang = lang; document.documentElement.dir = L.dir;\n      document.getElementById('hello').textContent = L.hello;\n      document.getElementById('label').textContent = L.label;\n      document.getElementById('foot').textContent = L.foot;\n    }\n    var hasBC = 'BroadcastChannel' in window;\n    var bc = hasBC ? new BroadcastChannel('flexy-retail-demo-display') : null;\n    var fmt = function (n) { return (Number(n) || 0).toLocaleString('en-US'); };\n    function render(d) {\n      if (d.lang) applyLang(d.lang);\n      var L = CL[lang];\n      document.getElementById('shop').textContent = d.shop || '';\n      var num = document.getElementById('num');\n      num.innerHTML = d.phone ? d.phone.replace(/<\/g, '&lt;') : '<span class=\"ph\">—<\/span>';\n      var ow = document.getElementById('opWrap');\n      ow.innerHTML = d.op ? '<span class=\"op\" style=\"background:' + (d.color || '#1f6f4a') + '\">' + String(d.op).replace(/<\/g, '&lt;') + '<\/span>' : '';\n      var amt = document.getElementById('amt');\n      amt.innerHTML = d.amount ? (fmt(d.amount) + ' <small>' + (d.cur || L.cur) + '<\/small>') : '<span class=\"ph\">—<\/span>';\n      document.getElementById('type').textContent = d.typeLabel ? (L.typeWord + d.typeLabel) : '';\n      var ch = document.getElementById('check');\n      if (d.t === 'done') {\n        var ok = d.status === 'done';\n        ch.className = 'done' + (ok ? '' : ' bad');\n        ch.textContent = ok ? L.done : (d.status === 'debt' ? L.debt : L.pending);\n      } else {\n        ch.className = 'check';\n        ch.textContent = (d.phone || d.amount) ? L.confirm : L.waiting;\n      }\n    }\n    var doneUntil = 0;\n    if (bc) {\n      bc.onmessage = function (e) {\n        if (!e || !e.data) return;\n        var d = e.data;\n        if (d.t === 'done') { doneUntil = Date.now() + 4000; render(d); return; }\n        if (d.t === 'live' && Date.now() < doneUntil && !d.phone && !d.amount) return; // لا تمحُ نتيجة «تمّت» فورًا\n        render(d);\n      };\n      try { bc.postMessage({ t: 'hello' }); } catch (x) {}\n    } else {\n      document.getElementById('check').textContent = CL.ar.nobc;\n    }\n  })();\n<\/script>\n<\/body>\n<\/html>\n");w.document.close();}
+  if (!w) return toast(t('disp.popup'), 'err');
+  setTimeout(postDisplay, 500);
+  toast(t('disp.opened'));
+}
+function liveScreen() { if (tab === 'charge') { const amtIn = $('#amtIn'); const f = document.activeElement === amtIn; drawCharge(); if (f) { const n = $('#amtIn'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); } } }
+function keypad(k) {
+  if (k === 'back') charge.phone = charge.phone.slice(0, -1);
+  else if (k === 'clear') charge.phone = '';
+  else if (charge.phone.length < 10) charge.phone += k;
+  charge.op = '';
+}
+function recordCharge(status) {
+  if (!L.isValidPhone(charge.phone)) return toast(t('err.badPhone'), 'err');
+  const amt = Number(charge.amount);
+  if(!Number.isSafeInteger(amt)||amt<=0||amt>9999999999)return toast(t('err.noAmount'),'err');
+  const op = charge.op || L.detectOperator(charge.phone, state.settings.operators);
+  if (!op) return toast(t('err.noOpPick'), 'err');
+  if(state.txns.some(v=>v.status==='pending'&&v.phone===L.normalizePhone(charge.phone)&&Number(v.amount)===amt))return toast(gl('pending'),'err');
+  if(status==='debt'&&!state.customers.some(c=>c.id===charge.customerId))return toast(gl('selectCustomer'),'err');
+  if (status === 'done' && L.isDuplicate(state.txns, charge.phone, amt)) {
+    if (!confirm(t('confirm.dupRec'))) return;
+  }
+  const tx = { id: S.uid(), ts: Date.now(), phone: L.normalizePhone(charge.phone), op, amount: amt, profit: G.customerProfit(state.gros,charge.customerId||'',amt,state.settings.operators[op]?.profit), status, customerId: charge.customerId || '', type: charge.type || 'normal' };
+  try{mutate(()=>{state.txns.unshift(tx);
+  G.audit(state.gros,'transfer_manual',tx.id,{amount:amt,status});
+  if(status==='debt'&&charge.customerId)state.ledger.unshift({id:S.uid(),txId:tx.id,ts:Date.now(),customerId:charge.customerId,type:'debt',amount:amt,note:'شحن '+opName(op)});});}
+  catch(e){return toast(e.message==='stale'?gerror(I.getLang(),e):gl('saveFail'),'err');}
+  displayDone(status);
+  charge = { phone: '', amount: '', op: '', customerId: '', type: 'normal', credit:false };
+  toast(status === 'debt' ? t('rec.debt') : status === 'pending' ? t('rec.pending') : t('rec.done'));
+  render();
+  if (status === 'done' && state.settings.receiptAuto) printReceipt(tx.id);
+}
+
+// ===================== السجل =====================
+let logFilter = 'day';
+function vLog() {
+  const from = L.rangeStart(logFilter === 'all' ? '' : logFilter);
+  const list = state.txns.filter(tx=>Number(tx.ts)>=from&&(!logSearch||[tx.phone,tx.amount,tx.status,tx.id].some(v=>String(v).toLowerCase().includes(logSearch.toLowerCase()))));
+  const r=L.report(state.txns,logFilter==='all'?'':logFilter);const pg=G.page(list,logPage,50);logPage=pg.p;
+  app.innerHTML=`<section class="pad"><div class="tabs2">${['day','week','month','all'].map(k=>`<button data-f="${k}" class="${k===logFilter?'on':''}">${t('f.'+k)}</button>`).join('')}</div>
+  <form data-log-search class="gfilters"><input name="q" value="${esc(logSearch)}" placeholder="${esc(gl('search'))}"><button class="btn alt">${esc(gl('search'))}</button></form>
+  <div class="sumbar">${t('log.sum',{n:`<b>${r.count}</b>`,s:`<b>${dz(r.sales)}</b>`,p:`<b class="green">${dz(r.profit)}</b>`})}</div>
+  ${pg.items.length?pg.items.map(rowTxn).join(''):`<p class="empty">${t('log.empty')}</p>`}
+  <div class="gpage"><button class="mini" data-page="-1">${esc(gl('prev'))}</button><b>${pg.p+1} / ${pg.n} · ${pg.total}</b><button class="mini" data-page="1">${esc(gl('next'))}</button></div></section>`;
+  app.onsubmit=e=>{const f=e.target.closest('form[data-log-search]');if(!f)return;e.preventDefault();logSearch=String(new FormData(f).get('q')||'');logPage=0;render();};
+  app.onclick=e=>{const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.f){logFilter=b.dataset.f;logPage=0;render();}
+    else if(b.dataset.page){logPage+=Number(b.dataset.page);render();}
+    else if(b.dataset.done)settlePending(b.dataset.done,'done');
+    else if(b.dataset.cancel)settlePending(b.dataset.cancel,'cancelled');
+    else if(b.dataset.print)printReceipt(b.dataset.print);
+  };
+}
+function rowTxn(tx) {
+  const badge = { done: `<span class="b ok">${t('b.done')}</span>`, pending: `<span class="b warn">${t('b.pending')}</span>`, debt: `<span class="b debt">${t('b.debt')}</span>`, cancelled: `<span class="b">${t('b.cancelled')}</span>` }[tx.status] || '';
+  return `<div class="row">
+    <div class="rmain"><span class="dot" style="background:${opColor(tx.op)}"></span>
+      <div><b dir="ltr">${esc(tx.phone)}</b><small>${opName(tx.op)} · ${fmtTime(tx.ts)}</small></div></div>
+    <div class="rend"><b>${dz(tx.amount)}</b>${badge}${tx.creditSale?`<span class="b debt">${esc(gl('debt'))}</span>`:''}
+      ${tx.status==='pending'?`<small>${esc(gl('pending'))}</small><button class="mini" data-done="${esc(tx.id)}">${t('row.confirm')}</button><button class="mini del" data-cancel="${esc(tx.id)}">${t('b.cancelled')}</button>`:''}
+      ${['done','debt'].includes(tx.status)?`<button class="mini" data-print="${esc(tx.id)}" title="${esc(t('row.print'))}">🖨️</button>`:''}</div>
+  </div>`;
+}
+
+// ===================== الزبائن =====================
+function vCustomers() {
+  app.innerHTML = `
+  <section class="pad">
+    <div class="addbox">
+      <input id="cName" placeholder="${esc(t('cust.namePH'))}">
+      <input id="cPhone" inputmode="numeric" placeholder="${esc(t('cust.phonePH'))}">
+      <button class="btn main" id="cAdd">${t('cust.add')}</button>
+    </div>
+    ${state.customers.length ? state.customers.map((c) => {
+      const bal = customerDebt(c.id);
+      return `<div class="row"><div class="rmain"><div><b>${esc(c.name)}</b>${c.phone ? `<small dir="ltr">${esc(c.phone)}</small>` : ''}</div></div>
+        <div class="rend">${bal > 0 ? `<span class="b debt">${t('cust.debt', { v: dz(bal) })}</span>` : `<span class="b ok">${t('cust.clear')}</span>`}
+        <button class="mini del" data-del="${c.id}">${t('row.del')}</button></div></div>`;
+    }).join('') : `<p class="empty">${t('cust.empty')}</p>`}
+  </section>`;
+  $('#cAdd').onclick = () => {
+    const name = $('#cName').value.trim(); if (!name) return toast(t('toast.nameAsk'), 'err');
+    state.customers.push({ id: S.uid(), name, phone: L.normalizePhone($('#cPhone').value), note: '' });
+    toast(t('toast.custAdded')); commit();
+  };
+  app.onclick = (e) => { const b = e.target.closest('button[data-del]'); if(b&&confirm(t('confirm.delCust'))){const k=b.dataset.del;if(state.txns.some(x=>x.customerId===k)||state.ledger.some(x=>x.customerId===k)||state.gros.sales.some(x=>x.customerId===k)||state.gros.services.some(x=>x.customerId===k))return toast(gl('reject'),'err');state.customers=state.customers.filter(c=>c.id!==k);commit();} };
+}
+
+// ===================== الديون =====================
+function vDebts() {
+  const debtors = state.customers.map((c) => ({ c, bal: customerDebt(c.id) })).filter((x) => x.bal !== 0);
+  const total = debtors.reduce((s, x) => s + Math.max(0, x.bal), 0);
+  app.innerHTML = `
+  <section class="pad">
+    <div class="sumbar">${t('debts.total')} <b class="debtc">${dz(total)}</b></div>
+    ${debtors.length ? debtors.map(({ c, bal }) => `
+      <div class="row"><div class="rmain"><div><b>${esc(c.name)}</b><small>${esc((state.ledger.filter((e) => e.customerId === c.id).slice(0, 1)[0] || {}).note || '')}</small></div></div>
+      <div class="rend"><b class="debtc">${dz(bal)}</b>
+        <button class="mini" data-pay="${c.id}">${t('debts.pay')}</button></div></div>`).join('') : `<p class="empty">${t('debts.empty')}</p>`}
+    <p class="hint">${t('debts.hint')}</p>
+  </section>`;
+  app.onclick = (e) => {
+    const b = e.target.closest('button[data-pay]'); if (!b) return;
+    const c = state.customers.find((x) => x.id === b.dataset.pay); const bal = customerDebt(c.id);
+    const v = prompt(t('debts.payPrompt', { c: c.name, bal, cur: I.currency() }), String(bal));
+    if(v==null)return;let amt;try{amt=G.da(G.cents(v));if(amt>bal)throw Error('overpay');}catch(e){return toast(gerror(I.getLang(),e),'err');}
+    state.ledger.unshift({ id: S.uid(), ts: Date.now(), customerId: c.id, type: 'pay', amount: amt, note: t('debts.pay') });
+    toast(t('toast.paid')); commit();
+  };
+}
+
+// ===================== التقارير =====================
+function vReports() {
+  const cards = ['day', 'week', 'month'].map((p) => ({ p, nm: t('f.' + p), r: L.report(state.txns, p) }));
+  const all = L.report(state.txns, '');
+  const grp = (r) => `<div class="repg"><div><b>${dz(r.sales)}</b><small>${t('rep.sales')}</small></div><div><b class="green">${dz(r.profit)}</b><small>${t('rep.profit')}</small></div><div><b>${r.count}</b><small>${t('rep.count')}</small></div></div>`;
+  app.innerHTML = `
+  <section class="pad">
+    ${cards.map(({ nm, r }) => `<div class="rep"><h3>${nm}</h3>
+      ${grp(r)}
+      ${Object.keys(r.byOp).length ? `<div class="ops">${Object.entries(r.byOp).map(([k, v]) => `<span class="opill" style="border-color:${opColor(k)}">${opName(k)}: ${dz(v.sales)} (${v.count})</span>`).join('')}</div>` : ''}
+    </div>`).join('')}
+    <div class="rep"><h3>${t('rep.total')}</h3>${grp(all)}</div>
+    <button class="btn main" id="csv">${t('rep.csv')}</button>
+  </section>`;
+  $('#csv').onclick = () => downloadFile('DEMO-flexy-' + new Date().toISOString().slice(0, 10) + '.csv', '\uFEFF' + L.toCsv(state.txns), 'text/csv');
+}
+
+// ===================== الإعدادات =====================
+function vSettings() {
+  const st = state.settings;
+  const ls = Lic.getStatus();
+  const lsText = ls.state === 'active' ? (ls.lifetime ? t('lic.activeLife') : t('lic.activeUntil', { d: Lic.fmtExp(ls.exp) })) : ls.state === 'trial' ? t('lic.trialLeft', { h: Lic.trialHoursLeft() }) : ls.state === 'expired' ? t('lic.expiredTitle') : t('lic.lockTitle');
+  app.innerHTML = `
+  <section class="pad">
+    <div class="licbox"><div><b>${t('lic.statusLabel')}</b><div class="licstate">${lsText}</div></div><button class="btn alt" id="manageLic">${t('lic.manage')}</button></div>
+    <div class="field"><label>${t('set.shop')}</label><input id="shop" value="${esc(st.shop)}" placeholder="${esc(t('setup.ph'))}"></div>
+    <div class="field"><label>${t('set.lang')}</label>
+      <select id="lang">${I.LANGS.map(([k, n]) => `<option value="${k}" ${I.getLang() === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+    <div class="field"><label>${t('set.sendMode')}</label>
+      <select id="mode">
+        <option value="auto" ${st.sendModeAuto !== false ? 'selected' : ''}>${t('set.auto')}</option>
+        <option value="phone" ${st.sendModeAuto === false && st.sendMode === 'phone' ? 'selected' : ''}>${t('set.phone')}</option>
+        <option value="modem" ${st.sendModeAuto === false && st.sendMode === 'modem' ? 'selected' : ''}>${t('set.modem')}</option>
+        <option value="wallet" ${st.sendModeAuto === false && st.sendMode === 'wallet' ? 'selected' : ''}>${t('set.wallet')}</option>
+      </select>
+      <p class="hint">${st.sendModeAuto !== false ? (isMobileDevice() ? t('set.autoPhone') : t('set.autoPC')) : t('set.manual')}</p></div>
+    <div class="field"><label>${t('set.theme')}</label>
+      <select id="theme">${themeOptions()}</select><div class="theme-grid">${themeCards()}</div></div>
+    <div class="support-card"><div><b>${t('d.contactDev')}</b><small dir="ltr">${Lic.SUPPORT_PHONE}</small></div><a class="btn main wa-action" href="${supportLink()}" target="_blank" rel="noopener noreferrer">WhatsApp</a><a class="btn alt" href="${waLink()}" target="_blank" rel="noopener noreferrer">${t('lic.order')}</a></div>
+    <h3 class="sh">${t('set.operators')}</h3>
+    ${L.OP_KEYS.map((k) => { const o = st.operators[k]; const ports = ['', ...bridge.ports, 'SIM']; return `<div class="opcard" style="border-color:${o.color}">
+      <b>${esc(opName(k))}</b>
+      <div class="opg">
+        <label>${t('op.ussd')}<input data-op="${k}" data-f="ussd" value="${esc(o.ussd)}"></label>
+        <label>${t('op.pin')}<input type="password" data-op="${k}" data-f="pin" value="${esc(o.pin)}"></label>
+        <label>${t('op.profit')}<input data-op="${k}" data-f="profit" inputmode="decimal" value="${esc(o.profit)}"></label>
+        ${`<label>${esc(gl('success'))}<input data-op="${k}" data-f="successPhrase" value="${esc(o.successPhrase||'')}"></label>`}<label>${t('op.bal')}<input data-op="${k}" data-f="balUssd" value="${esc(o.balUssd || '')}" placeholder="*222#"></label>
+        <label>${t('op.sub')}<input data-op="${k}" data-f="ussdSub" value="${esc(o.ussdSub || '')}" placeholder="—"></label>
+        <label>${t('op.intl')}<input data-op="${k}" data-f="ussdIntl" value="${esc(o.ussdIntl || '')}" placeholder="—"></label>
+        <label>${t('op.port')}<select data-opport="${k}">${ports.map((p) => `<option value="${esc(p)}" ${p === (st.opPorts[k] || '') ? 'selected' : ''}>${p === '' ? t('op.default') : p === 'SIM' ? t('modem.sim') : esc(p)}</option>`).join('')}</select></label>
+      </div></div>`; }).join('')}
+    <div class="field"><label>${t('set.lowBal', { cur: I.currency() })}</label><input id="lowBal" inputmode="numeric" value="${esc(st.lowBalance)}"></div>
+    <p class="hint">${t('set.ussdHint', { n: '<code>{n}</code>', a: '<code>{a}</code>', pin: '<code>{pin}</code>' })}</p>
+    <h3 class="sh">${t('set.receipt')}</h3>
+    <div class="field"><label>${t('set.shopPhone')}</label><input id="shopPhone" inputmode="tel" value="${esc(st.shopPhone || '')}" placeholder="${esc(t('set.shopPhonePH'))}"></div>
+    <div class="field"><label>${t('set.rwidth')}</label>
+      <select id="rwidth"><option value="58" ${Number(st.receiptWidth) !== 80 ? 'selected' : ''}>${t('set.w58')}</option><option value="80" ${Number(st.receiptWidth) === 80 ? 'selected' : ''}>${t('set.w80')}</option></select></div>
+    <label class="chk"><input type="checkbox" id="rauto" ${st.receiptAuto ? 'checked' : ''}> ${t('set.rauto')}</label>
+    <label class="chk"><input type="checkbox" id="rprofit" ${st.receiptProfit ? 'checked' : ''}> ${t('set.rprofit')} <span class="muted">${t('set.rprofitNote')}</span></label>
+    <button class="btn alt" id="rprev" style="width:100%;margin-top:8px">${t('set.rprev')}</button>
+    <p class="hint">${t('set.printerHint')}</p>
+    <h3 class="sh">${t('set.installShare')}</h3>
+    <div class="send">
+      <button class="btn main" id="installApp">${t('set.install')}</button>
+      <button class="btn alt" id="shareApp">${t('set.share')}</button>
+    </div>
+    <a class="btn alt" id="dlBridge" href="bridge/flexy-modem-bridge.zip" download style="width:100%;margin-top:8px">${t('set.dlBridge')}</a>
+    <p class="hint">${t('set.bridgeHint')}</p>
+    <h3 class="sh">${t('set.backup')}</h3>
+    <div class="send">
+      <button class="btn alt" id="backup">${t('set.save')}</button>
+      <button class="btn alt" id="restoreBtn">${t('set.restore')}</button>
+      <input type="file" id="restore" accept="application/json" hidden>
+    </div>
+    <button class="btn danger" id="reset">${t('set.reset')}</button>
+    <p class="ver">${t('set.ver')}</p>
+  </section>`;
+  const ml = document.getElementById('manageLic'); if (ml) {ml.disabled=true; ml.textContent='DEMO';} app.querySelectorAll('input[data-op],select[data-opport]').forEach(x=>x.disabled=true);
+  $('#shop').onchange = (e) => { state.settings.shop = e.target.value; S.save(state); };
+  $('#lang').onchange = (e) => { I.setLang(e.target.value); state.settings.lang = e.target.value; S.save(state); render(); };
+  $('#mode').disabled=true; $('#mode').onchange = (e) => {
+    const v = e.target.value;
+    if (v === 'auto') { state.settings.sendModeAuto = true; state.settings.sendMode = autoSendMode(); }
+    else { state.settings.sendModeAuto = false; state.settings.sendMode = v; }
+    commit(); toast(t('toast.saved'));
+  };
+  $('#theme').onchange = (e) => { setTheme(e.target.value); };
+  app.querySelectorAll('[data-theme-choice]').forEach(b => b.onclick = () => setTheme(b.dataset.themeChoice));
+  app.querySelectorAll('input[data-op]').forEach((inp) => { inp.onchange = () => { const o = state.settings.operators[inp.dataset.op]; o[inp.dataset.f] = inp.dataset.f === 'profit' ? Number(inp.value) || 0 : inp.value; S.save(state); toast(t('toast.opSaved')); }; });
+  app.querySelectorAll('select[data-opport]').forEach((sel) => { sel.onchange = () => { state.settings.opPorts[sel.dataset.opport] = sel.value; S.save(state); toast(t('toast.portSaved')); }; });
+  $('#lowBal').onchange = (e) => { state.settings.lowBalance = Number(String(e.target.value).replace(/\D/g, '')) || 0; S.save(state); toast(t('toast.saved')); };
+  $('#shopPhone').onchange = (e) => { state.settings.shopPhone = e.target.value; S.save(state); };
+  $('#rwidth').onchange = (e) => { state.settings.receiptWidth = Number(e.target.value); S.save(state); };
+  $('#rauto').onchange = (e) => { state.settings.receiptAuto = e.target.checked; S.save(state); };
+  $('#rprofit').onchange = (e) => { state.settings.receiptProfit = e.target.checked; S.save(state); };
+  $('#rprev').onclick = previewReceipt;
+  $('#installApp').disabled=true; $('#installApp').onclick = () => {}; $('#dlBridge').removeAttribute('href'); $('#dlBridge').textContent = 'DEMO — المودم غير متصل'; $('#dlBridge').setAttribute('aria-disabled','true'); $('#shareApp').disabled=true;
+  $('#shareApp').onclick = async () => {
+    const url = location.origin + location.pathname;
+    try { if (navigator.share) await navigator.share({ title: 'GSM Flexy Pro', text: t('subtitle'), url }); else { await navigator.clipboard.writeText(url); toast(t('toast.codeCopied')); } } catch {}
+  };
+  $('#backup').onclick = () => downloadFile('DEMO-flexy-backup-' + new Date().toISOString().slice(0, 10) + '.json', S.exportJson(state), 'application/json');
+  $('#restoreBtn').onclick = () => {if(sending||sendQ.length||balBusy)return toast(gl('pending'),'err');$('#restore').click();};
+  $('#restore').onchange = (e) => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { const oldRev=state.revision; state = S.importJson(r.result);state.revision=oldRev; I.setLang(state.settings.lang || 'ar'); commit(); toast(t('toast.restored')); } catch { toast(t('toast.badFile'), 'err'); } }; r.readAsText(f); };
+  $('#reset').onclick = () => { if(sending||sendQ.length||balBusy)return toast(gl('pending'),'err');if (confirm(t('confirm.reset'))) { const oldRev=state.revision; state = S.FRESH();state.revision=oldRev; I.setLang(state.settings.lang || 'ar'); commit(); toast(t('toast.wiped')); } };
+}
+
+// ---- طباعة وصل حراري ----
+function receiptFor(tx) {
+  return R.receiptHtml({
+    shop: 'DEMO - ' + state.settings.shop,
+    shopPhone: state.settings.shopPhone,
+    op: opName(tx.op),
+    phone: tx.phone,
+    amount: tx.amount,
+    status: tx.status,
+    date: fmtTime(tx.ts),
+    rno: String(tx.id).slice(-6).toUpperCase(),
+    profit: tx.profit,
+    showProfit: !!state.settings.receiptProfit,
+    width: state.settings.receiptWidth || 58,
+    lang: I.getLang(),
+  });
+}
+function printHtml(html) {
+  const f = document.createElement('iframe');
+  f.setAttribute('aria-hidden', 'true');
+  f.style.cssText = 'position:fixed;right:-9999px;bottom:0;width:0;height:0;border:0';
+  f.srcdoc = html;
+  f.onload = () => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch { /* */ } setTimeout(() => f.remove(), 1500); };
+  document.body.appendChild(f);
+}
+function printReceipt(id) { const tx = state.txns.find((x) => x.id === id); if (tx) printHtml(receiptFor(tx)); }
+function previewReceipt() {
+  printHtml(receiptFor({ id: 'SAMPLE01', ts: Date.now(), phone: '0712345678', op: 'djezzy', amount: 500, profit: 25, status: 'done' }));
+}
+
+// ---- مشترك ----
+function downloadFile(name, text, type) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+nav.addEventListener('click', (e) => { const b = e.target.closest('button[data-tab]'); if (b) { tab = b.dataset.tab; render(); } });
+
+// إعادة الرسم عند عبور حدّ العرض بين الهاتف وسطح المكتب
+let _wasWide = isWide();
+window.addEventListener('resize', () => { const w = isWide(); if (w !== _wasWide) { _wasWide = w; render(); } });
+
+// ---- أزرار الرأس ----
+const langBtn = document.getElementById('langBtn'); if (langBtn) langBtn.onclick = cycleLang;
+const themeBtn = document.getElementById('themeBtn'); if (themeBtn) themeBtn.onclick = () => setTheme(THEMES[(THEMES.indexOf(selectedTheme()) + 1) % THEMES.length]);
+
+// ---- تثبيت التطبيق (PWA) ----
+let deferredInstall = null;
+const installBtn = document.getElementById('installBtn');
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstall = e; if (installBtn) installBtn.hidden = false; });
+window.addEventListener('appinstalled', () => { deferredInstall = null; if (installBtn) installBtn.hidden = true; toast(t('toast.installed')); });
+async function installApp() {
+  if (deferredInstall) { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; if (installBtn) installBtn.hidden = true; }
+  else if (/iPhone|iPad|iPod/i.test(navigator.userAgent)) alert(t('install.ios'));
+  else toast(t('install.menu'), 'err');
+}
+if (installBtn) installBtn.onclick = installApp;
+
+// تسجيل الـ Service Worker للعمل دون إنترنت
+// Offline standalone trial: no service worker.
+
+// الإقلاع: تحقّق من الترخيص/التجربة ثم ارسم
+Lic.init().then((s) => {
+  render();
+  if (s && s.fresh) toast(t('lic.welcome'));
+}).catch(() => { render(); });
+
+return {installApp};
+})();
+</script>
+</body>
+</html>
