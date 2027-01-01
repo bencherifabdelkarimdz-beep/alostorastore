@@ -1,9 +1,10 @@
-import { backend as server, STREAMS, LEVELS, KINDS, TERMS, LINKS, REQ_TYPES, REQ_LABEL, HW, isHwReq, ASK, COURSES, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, TRIAL_DAYS, UNIT_NAMES } from './core.js';
+import { backend as server, STREAMS, LEVELS, KINDS, TERMS, LINKS, REQ_TYPES, REQ_LABEL, HW, isHwReq, solAsk, ASK, COURSES, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, TRIAL_DAYS, UNIT_NAMES } from './core.js';
 import { titleHtml, numText } from './names.js';
 import { curriculum, unitsIn, findUnit, place, scopeOf, SCOPE_NAMES, TERM_KEYS, weekAt, termAt, weeksText, shelf, BOXES, BAC_BOXES, BAC_TERM, FUNC_BOXES, FUNC_TERM } from './curriculum.js';
 import { parseCode, findByCode, keepCode, keptCode } from './rumuz.js';
 import { FIELDS, PAPERS as WITH_PAPER, fieldName, markOf, showMark, isDob, packDob, parseBareme, CLS, parseJoin } from './marks.js';
 import { packDev, thisDevice, trusted, devCode, DEV, NOID, isDevReq } from './device.js';
+import { discOf, isOut, showDay, WHY, RULE, MAX_HW, MAX_ABS } from './disc.js';
 import { saveOffline, loadOffline, clearOffline } from './offline.js';
 import { syncProgress, touchProgress, stopProgress } from './progress.js';
 import { report, watchErrors, repair } from './errors.js';
@@ -189,7 +190,7 @@ function deviceId() {
   try { let d = localStorage.getItem('alo-device'); if (!d && (d = adoptDevice())) localStorage.setItem('alo-device', d); if (!d) { d = (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2)); localStorage.setItem('alo-device', d); } return d; } catch (e) { return 'nolocalstorage'; }
 }
 /* ---------- الواجبات المنزلية والإشعارات ---------- */
-const isHw = (n) => n.kind === 'hw', isMark = (n) => n.kind === 'mark';
+const isHw = (n) => n.kind === 'hw', isMark = (n) => n.kind === 'mark', isWarn = (n) => n.kind === 'warn';
 const hwReqs = (n) => S.reqs.filter((r) => r.type === HW + n.id);
 const hwTodo = () => S.notes.filter((n) => isHw(n) && !hwReqs(n).length);
 const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
@@ -203,15 +204,36 @@ function watchNotes() {
     const before = new Set(S.notes.map((n) => n.id));
     S.notes = ns;
     const fresh = ns.filter((n) => !n.read && !told.has(n.id));
-    fresh.forEach((n) => { told.add(n.id); toast(n.text, isHw(n) ? 'ok' : ''); if (!isHw(n) && !isMark(n)) backend.markRead(n.id).catch(() => {}); });
+    fresh.forEach((n) => { if (isWarn(n)) return; told.add(n.id); toast(n.text, isHw(n) ? 'ok' : ''); if (!isHw(n) && !isMark(n)) backend.markRead(n.id).catch(() => {}); });
     if (S.topics) saveOffline(uid, S);
     // وصل واجب أو قبول أو فتح والمنصة مفتوحة: نعيد قراءة المواضيع كي لا تبقى مقفلة أمام التلميذ حتى يعيد فتح المنصة
-    const at = /^#\/topic\/(.+)$/.exec(location.hash), shut = () => !!at && (S.topics || []).some((t) => t.id === decodeURIComponent(at[1]) && t.locked), was = shut();
+    const at = /^#\/topic\/(.+)$/.exec(location.hash), shut = () => !!at && (S.topics || []).some((t) => t.id === decodeURIComponent(at[1]) && t.locked), was = shut(), solved = pageSol();
     if (S.topics && ns.some((n) => !before.has(n.id) && (isHw(n) ? !S.topics.some((t) => t.id === n.topicId && !t.locked) : !n.read))) {
-      try { const pr = await backend.getProfile(uid), tp = await backend.listTopicsForStudent(pr); S.profile = pr; S.topics = tp; saveOffline(uid, S); } catch (e) { /* عند الزيارة التالية */ }
+      try { const pr = await backend.getProfile(uid); if (pr && pr.status !== 'approved') { S.profile = pr; clearOffline(uid); const d = document.querySelector('.warnbox'); if (d) d.close(); return render(); } const tp = await backend.listTopicsForStudent(pr); S.profile = pr; S.topics = tp; saveOffline(uid, S); } catch (e) { /* عند الزيارة التالية */ }
     }
-    if ((/^#\/(homework|mine|plan|me|marks)?$/.test(location.hash || '#/') || (was && !shut())) && !typing()) render();
+    // بعد تحديث الملف: إنذار سبق إعادة التلميذ إلى المنصة لا يظهر له من جديد
+    warnDialog(ns.filter((n) => isWarn(n) && !n.read && (!n.createdAt || n.createdAt > ((S.profile.disc || {}).clr || 0))));
+    if ((/^#\/(homework|mine|plan|me|marks)?$/.test(location.hash || '#/') || (was && !shut()) || (!solved && pageSol())) && !typing()) render();
   });
+}
+// هل فُتح الحل المفصل لموضوع الصفحة المعروضة (صفحة الواجب أو موضوعه)؟
+const pageSol = () => { const m = /^#\/(hw|topic)\/(.+)$/.exec(location.hash); if (!m) return false; const k = decodeURIComponent(m[2]), id = m[1] === 'hw' ? (S.notes.find((n) => n.id === k) || {}).topicId : k; return (S.topics || []).some((t) => t.id === id && t.solOpen); };
+// الإنذار يظهر في نافذة عند فتح المنصة، ويبقى يظهر حتى يضغط التلميذ «قرأت الإنذار»
+function warnDialog(L) {
+  if (!L.length || S.profile.status !== 'approved' || document.querySelector('dialog[open]')) return;
+  const d = document.createElement('dialog'); d.className = 'pickbox warnbox';
+  d.innerHTML = `<form method="dialog"><h3>${L.length > 1 ? 'إنذارات من الأستاذ' : 'رسالة من الأستاذ'}</h3>${L.map((n) => `<p>${esc(n.text)}<small class="meta">${fmtDate(n.createdAt)}</small></p>`).join('')}<div class="pickgo"><button class="btn pri">قرأت الإنذار</button></div></form>`;
+  document.body.append(d);
+  d.addEventListener('close', () => { d.remove(); L.forEach((n) => { n.read = true; backend.markRead(n.id).catch(() => {}); }); });
+  d.showModal();
+}
+// عدد الواجبات غير المسلّمة والغيابات، في الرئيسية وفي «حسابي» ما دام هناك شيء مسجل
+function discBox() {
+  const D = discOf(S.profile); if (!D.hw.length && !D.un) return '';
+  return `<section class="warnb"><h2>${D.due ? '⛔ بلغت حد الشطب من المنصة' : '⚠️ إنذاراتك'}</h2>
+   <p class="wn"><span>واجبات لم تسلّمها: <b>${D.hw.length}</b> من ${MAX_HW}</span><span>غيابات غير مبررة: <b>${D.un}</b>، والمسموح ${MAX_ABS}</span></p>
+   <details><summary>التفاصيل</summary><ul>${D.hw.map((x) => `<li>واجب لم تسلّمه: ${esc(x.t)}</li>`).join('')}${D.abs.map((x) => `<li>غياب يوم <bdi>${showDay(x.d)}</bdi>${x.s ? '، ' + esc(x.s) : ''}: ${x.j ? 'مبرر' : 'غير مبرر'}</li>`).join('')}</ul></details>
+   <p class="meta">${D.due ? 'راجع الأستاذ في أقرب وقت قبل أن يشطب حسابك.' : RULE}</p></section>`;
 }
 const quick = (p, t = 9000) => Promise.race([p, new Promise((_, no) => setTimeout(() => no({ code: 'unavailable' }), t))]);
 const isNet = (e) => navigator.onLine === false || ['unavailable', 'auth/network-request-failed'].includes(e && e.code);
@@ -325,6 +347,7 @@ async function draw() {
   if (!S.profile && S.noNet) return viewState('📴', 'لا يوجد اتصال بالإنترنت', S.noNet === 'stale' ? 'مرّت مدة طويلة دون اتصال. اتصل بالإنترنت مرة واحدة لتُجدَّد مواضيعك المحفوظة.' : 'اتصل بالإنترنت لفتح المنصة. بعد أول دخول تبقى مواضيعك المفتوحة محفوظة على جهازك.');
   if (!S.profile) return viewComplete();
   if (S.profile.status === 'pending') return viewWelcome();
+  if (isOut(S.profile)) return viewState('⛔', 'شُطبت من منصة الأسطورة', `السبب: ${WHY[S.profile.disc.out.why] || 'قرار الأستاذ'}. لا تُفتح لك مواضيع المنصة ولا مزاياها. لإعادة حسابك تواصل مع الأستاذ.`);
   if (S.profile.status === 'blocked') return viewState('🚫', 'لم يُقبل طلبك', 'تواصل مع الأستاذ إن كنتَ ترى أنّ في الأمر خطأ.');
   // قفل الحساب على جهاز واحد: يُربط بأول جهاز يدخل منه بعد القبول
   if (!S.profile.preview) {
@@ -808,6 +831,7 @@ function viewDash() {
    </div></section>
    <div class="wrap">
    ${sub(p).active ? '' : subBanner(p)}
+   ${discBox()}
    ${newMarks().length ? marksBox() : ''}
    ${S.topics ? browseBox() : ''}
    <section class="gift"><h2>${!S.topics ? 'جارٍ التحميل…' : now ? `📖 درس اليوم: <a href="#/unit/${now.term}/${now.k}">${esc(unitTitle(now.k, now.term))}</a>` : '📖 مواضيعك'}</h2>
@@ -844,6 +868,7 @@ function viewMe() {
   <main class="wrap me"><div class="vh band"><h1 class="kuf">${esc(p.name)}</h1><p><span class="chip gold">${LEVELS[p.level] || ''}</span> <span class="chip gold">${STREAMS[p.stream] || ''}</span></p></div>
    <p class="mst"><b>${n}</b> من ${all.length} موضوعًا أنجزتها<span>${st.streak || 1} يوم متتالٍ، ${xp} نقطة، المستوى ${Math.floor(xp / 100) + 1}</span></p>
    ${subBanner(p)}
+   ${discBox()}
    <div class="rows">
     ${row('#/homework', 'inbox', 'واجباتي المنزلية', todo ? count(todo, ['واجب ينتظر حلك', 'واجبان ينتظران حلك', 'واجبات تنتظر حلك', 'واجبًا ينتظر حلك']) : 'لا واجب ينتظر حلك')}
     ${p.cls ? row('#/marks', 'cap', 'علاماتي', 'قسم ' + esc(p.clsName || '') + ' بالثانوية') : ''}
@@ -1018,8 +1043,8 @@ function viewKutub() {
 function notesBox() {
   const L = (S.notes || []).filter((n) => !isHw(n) && n.kind !== 'cls').sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 6);
   if (!L.length) return '';
-  const to = (n) => (n.topicId ? '#/topic/' + encodeURIComponent(n.topicId) : isMark(n) && S.profile.cls ? '#/marks' : '');
-  const row = (n) => `<${to(n) ? `a href="${to(n)}"` : 'div'} class="noteItem"><span class="nok">✓</span><div class="grow"><span>${esc(n.text)}</span><small class="meta">${fmtDate(n.createdAt)}</small></div></${to(n) ? 'a' : 'div'}>`;
+  const to = (n) => (n.topicId ? '#/topic/' + encodeURIComponent(n.topicId) : isMark(n) && S.profile.cls ? '#/marks' : isWarn(n) ? '#/me' : '');
+  const row = (n) => `<${to(n) ? `a href="${to(n)}"` : 'div'} class="noteItem"><span class="nok">${isWarn(n) ? '!' : '✓'}</span><div class="grow"><span>${esc(n.text)}</span><small class="meta">${fmtDate(n.createdAt)}</small></div></${to(n) ? 'a' : 'div'}>`;
   return `<div class="notesbox"><div class="nbh"><b>🔔 إشعاراتك</b></div>${row(L[0])}
    ${L.length > 1 ? `<details><summary>إشعارات سابقة (${L.length - 1})</summary>${L.slice(1).map(row).join('')}</details>` : ''}</div>`;
 }
@@ -1105,19 +1130,37 @@ function viewJoin(c) {
 }
 
 /* ---------- واجباتي المنزلية ---------- */
-const hwState = (n) => { const rs = hwReqs(n); return !rs.length ? ['pending', 'لم ترسل حلك بعد'] : rs.every((r) => r.status === 'done') ? ['approved', 'راجعه الأستاذ'] : ['approved', 'وصل حلك إلى الأستاذ']; };
+const hwState = (n) => { const rs = hwReqs(n); return !rs.length ? (n.due && n.due < Date.now() ? ['blocked', 'انتهى الأجل ولم تسلّم'] : ['pending', 'لم ترسل حلك بعد']) : rs.every((r) => r.status === 'done') ? ['approved', 'راجعه الأستاذ'] : ['approved', 'وصل حلك إلى الأستاذ']; };
+const dueLine = (n) => (n.due ? `<small class="due${n.due < Date.now() ? ' late' : ''}">${n.due < Date.now() ? 'انتهى أجل التسليم يوم' : 'آخر أجل للتسليم:'} ${fmtDate(n.due)}</small>` : '');
 function hwBanner() {
   const L = hwTodo(); if (!L.length) return '';
   const n = L[0];
-  return `<a class="promo hwb" href="#/hw/${encodeURIComponent(n.id)}"><div><b>📬 ${n.read ? 'واجب منزلي ينتظر حلك' : 'وصلك واجب منزلي جديد'}: ${esc(n.title)}</b><span>${esc(n.message)}</span></div><span class="btn pri">افتح الواجب</span></a>${L.length > 1 ? `<p class="meta" style="margin:-6px 6px 14px"><a href="#/homework">لديك ${L.length} واجبات لم ترسل حلها</a></p>` : ''}`;
+  return `<a class="promo hwb" href="#/hw/${encodeURIComponent(n.id)}"><div><b>📬 ${n.read ? 'واجب منزلي ينتظر حلك' : 'وصلك واجب منزلي جديد'}: ${esc(n.title)}</b><span>${esc(n.message)}</span>${dueLine(n)}</div><span class="btn pri">افتح الواجب</span></a>${L.length > 1 ? `<p class="meta" style="margin:-6px 6px 14px"><a href="#/homework">لديك ${L.length} واجبات لم ترسل حلها</a></p>` : ''}`;
 }
 const pageHead = (back, title) => `${top()}<main class="wrap"><div class="vh band"><a class="btn sm" href="${back}">${ic('back', 16)} ${back === '#/me' ? 'حسابي' : 'واجباتي'}</a><h1 style="margin-top:14px">${title}</h1>`;
 function viewHomework() {
   const L = S.notes.filter(isHw);
   root.innerHTML = `${pageHead('#/me', 'واجباتي المنزلية')}</div>
-   <div class="list">${L.map((n) => { const [c, t] = hwState(n); return `<a class="item hwi" href="#/hw/${encodeURIComponent(n.id)}"><div class="grow"><b>${n.read ? '' : '🔴 '}${esc(n.title)}</b><small>${esc(n.message)}</small></div><span class="st ${c}">${t}</span><small>${fmtDate(n.createdAt)}</small></a>`; }).join('') || '<div class="empty">لا واجبات بعد. يظهر هنا كل واجب يرسله إليك الأستاذ.</div>'}</div></main>${footer()}`;
+   <div class="list">${L.map((n) => { const [c, t] = hwState(n); return `<a class="item hwi" href="#/hw/${encodeURIComponent(n.id)}"><div class="grow"><b>${n.read ? '' : '🔴 '}${esc(n.title)}</b><small>${esc(n.message)}</small>${hwReqs(n).length ? '' : dueLine(n)}</div><span class="st ${c}">${t}</span><small>${fmtDate(n.createdAt)}</small></a>`; }).join('') || '<div class="empty">لا واجبات بعد. يظهر هنا كل واجب يرسله إليك الأستاذ.</div>'}</div><p class="meta" style="text-align:center">${RULE}</p></main>${footer()}`;
   acts({ logout: doLogout });
 }
+// الحل المفصل للواجب: يُسلّم التلميذ حله، ثم يطلبه، ثم يوافق الأستاذ فيُفتح له وحده
+function solBox(n, t) {
+  const sent = hwReqs(n).length, asked = S.reqs.some((r) => r.type === solAsk(n.id));
+  const body = t.solution || t.solutionUrl ? `<p>الحل المفصل مفتوح لك.</p><button class="btn pri" data-act="gosol">افتح الحل المفصل</button>`
+    : !sent ? '<p>سلّم حلك أولًا، ثم اطلب الحل المفصل من هنا.</p>'
+    : asked ? '<p role="status"><b>✅ وصل طلبك إلى الأستاذ.</b> حين يوافق يصلك إشعار ويُفتح الحل هنا.</p>'
+    : `<p>سلّمت حلك. اطلب الآن الحل المفصل، ويُفتح لك بعد موافقة الأستاذ.</p><button class="btn pri" data-act="asksol">اطلب الحل المفصل</button>`;
+  return `<div class="panel hwp solb noprint"><h3>الحل المفصل</h3>${body}</div>`;
+}
+const solActs = (n, t, again) => ({
+  gosol: () => { S.curTopic = t.id; S.vtab = 'sol'; const h = '#/topic/' + encodeURIComponent(t.id); if (location.hash === h) viewTopic(t.id); else location.hash = h; },
+  asksol: async (el) => {
+    el.disabled = true;
+    const r = { uid: S.user.uid, name: S.profile.name, email: S.user.email, phone: S.profile.phone || '', type: solAsk(n.id), message: 'أطلب الحل المفصل: ' + n.title };
+    try { await sendReq(r); S.reqs = [{ ...r, id: 'l' + Date.now(), status: 'new', createdAt: Date.now() }, ...S.reqs]; saveOffline(S.user.uid, S); toast('✅ وصل طلبك إلى الأستاذ', 'ok'); again(); } catch (e) { toast(arErr(e), 'err'); el.disabled = false; }
+  }
+});
 const linkify = (s) => esc(s).replace(/https:\/\/[^\s<]+/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`).replace(/\n/g, '<br>');
 function viewHw(id) {
   const n = S.notes.find((x) => x.id === id && isHw(x));
@@ -1128,14 +1171,15 @@ function viewHw(id) {
   }
   if (!n.read && !S.offline) { n.read = true; backend.markRead(n.id).catch(() => {}); }
   const rs = hwReqs(n), [c, st] = hwState(n), t = (S.topics || []).find((x) => x.id === n.topicId), dk = 'alo-draft-' + id;
-  root.innerHTML = `${pageHead('#/homework', esc(n.title))}<span class="st ${c}">${st}</span> <small class="meta">${fmtDate(n.createdAt)}</small></div>
+  root.innerHTML = `${pageHead('#/homework', esc(n.title))}<span class="st ${c}">${st}</span> <small class="meta">${fmtDate(n.createdAt)}</small>${rs.length ? '' : dueLine(n)}</div>
    <div class="panel hwp"><h3>رسالة الأستاذ</h3><p>${linkify(n.message)}</p>
     ${t ? `<a class="btn pri" href="#/topic/${encodeURIComponent(t.id)}">${ic('file')} افتح موضوع الواجب</a>` : '<p class="meta">الموضوع غير متاح الآن. راجع الأستاذ.</p>'}</div>
    ${rs.length ? `<div class="panel hwp"><h3>ما أرسلته</h3>${rs.map((r) => `<div class="hws">${linkify(r.message)}<small class="meta">${fmtDate(r.createdAt)}</small></div>`).join('')}</div>` : ''}
+   ${t && t.hwOf ? solBox(n, t) : ''}
    <form class="panel hwp" id="hwf"><h3>${rs.length ? 'أرسل إضافة أو تصحيحًا' : 'أرسل حلك إلى الأستاذ'}</h3>
     <label for="hwt">حلك</label><textarea id="hwt" name="message" required minlength="2" maxlength="20000" placeholder="اكتب خطوات الحل والنتائج. ويمكنك لصق رابط صورة حلك من Google Drive."></textarea>
     <button class="btn pri">إرسال الحل</button></form></main>${footer()}`;
-  acts({ logout: doLogout });
+  acts({ logout: doLogout, ...(t ? solActs(n, t, () => viewHw(id)) : {}) });
   root.querySelectorAll('.hws,.hwp p').forEach(typeset);
   const f = root.querySelector('#hwf'), ta = f.message, btn = f.querySelector('button');
   try { ta.value = localStorage.getItem(dk) || ''; } catch (e) { /* لا مسودة */ }
@@ -1256,7 +1300,7 @@ function viewTopic(id) {
      <h1>${tname(t)}</h1><div class="titlestamp"><span class="tag ${t.kind}">${KINDS[t.kind] || ''}</span> <span class="chip gold">${goldText(t)}</span>${t.access === 'vip' ? STAMP : ''}${dateStamp(t)}</div></div>
    ${hasSol ? `<div class="seg noprint"><button class="${showSol ? '' : 'on'}" aria-pressed="${!showSol}" data-act="tab" data-t="st">${inBook ? 'الكتاب' : lesson ? 'الدرس' : 'نص الموضوع'}</button><button class="${showSol ? 'on' : ''}" aria-pressed="${showSol}" data-act="tab" data-t="sol">${unlocked && !todo ? '' : ic('lock', 15) + ' '}الحل المفصل</button></div>` : ''}
    ${hw ? `<a class="promo hwb noprint" href="#/hw/${encodeURIComponent(hw.id)}"><div><b>📬 واجب منزلي من الأستاذ</b><span>${esc(hw.message)}</span></div><span class="btn sm pri">${hwReqs(hw).length ? '✓ أرسلتَ حلك' : 'أرسل حلك'}</span></a>` : ''}
-   ${t.hwOf && !hasSol ? '<p class="meta noprint">الحل غير مرفق بهذا الواجب. ينشره الأستاذ لاحقًا، ويصلك إشعار عند نشره.</p>' : ''}
+   ${t.hwOf && !hasSol ? (hw ? solBox(hw, t) : '<p class="meta noprint">الحل غير مرفق بهذا الواجب.</p>') : ''}
    ${S.timer && S.timer.id === id ? '<div class="timerbar">⏱ الوقت المتبقي: <b id="tm">--:--:--</b> <button class="btn sm" data-act="stopt">إيقاف</button></div>' : ''}
    ${showSol && todo ? `<div class="doc quiz" style="text-align:center"><h3>الحل يُفتح بعد أن ترسل حلك</h3><p class="meta">هذا الموضوع واجب منزلي. أرسل محاولتك للأستاذ أولًا.</p><a class="btn pri" style="width:auto" href="#/hw/${encodeURIComponent(hw.id)}">أرسل حلك</a></div>`
      : showSol && !unlocked ? quizHtml(t)
@@ -1275,7 +1319,7 @@ function viewTopic(id) {
   window.scrollTo(0, 0);
   startTimer(id);
   acts({
-    logout: doLogout,
+    logout: doLogout, ...(hw ? solActs(hw, t, () => viewTopic(id)) : {}),
     tab: (el) => { S.vtab = el.dataset.t; viewTopic(id); },
     zin: () => { if (bk) return bkZoom(0.2); S.zoom = Math.min(1.6, +(S.zoom + 0.1).toFixed(2)); viewTopic(id); },
     zout: () => { if (bk) return bkZoom(-0.2); S.zoom = Math.max(0.7, +(S.zoom - 0.1).toFixed(2)); viewTopic(id); },

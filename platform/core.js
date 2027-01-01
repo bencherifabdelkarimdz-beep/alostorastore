@@ -57,6 +57,12 @@ export const REQ_LABEL = (t) => (isAskReq({ type: t }) ? 'تفعيل موضوع'
 // حل واجب منزلي: يُحفظ في requests بنوع hw:<معرّف الواجب>، فلا يحتاج إلى تغيير قواعد Firestore
 export const HW = 'hw:';
 export const isHwReq = (r) => String(r.type || '').startsWith(HW);
+// طلب الحل المفصل بعد تسليم الواجب: hw:<معرّف الواجب>:sol ، فيصل مع الحلول ولا يظهر مع طلبات الخدمات
+export const solAsk = (id) => HW + id + ':sol';
+export const isSolAsk = (r) => /^hw:.+:sol$/.test(r.type || '');
+// الحل وثيقة وحده، تُفتح لمن وافق له الأستاذ (vipTopics)، فلا يصل إلى جهاز من لم يسلّم. معرّفها من معرّف نسخة الواجب
+export const solId = (id) => 'sol_' + id;
+const withSol = (L) => { const S = L.filter((t) => t.solOf); return S.length ? L.filter((t) => !t.solOf).map((t) => { const s = S.find((x) => x.solOf === t.id); return s ? { ...t, solution: s.solution || '', solutionUrl: s.solutionUrl || '', solOpen: true } : t; }) : L; };
 export const REQ_TYPES = { course: 'فتح دورة الدوال الحصرية', zoom: 'حصة خاصة عن بُعد (Zoom)', books: 'نسخة من مؤلفات الأستاذ', plan: 'خطة عمل ودراسة لوحدة من المنهج' };
 export const streamsForLevel = (l) => {
   if (l === 'univ') return ['all'];           // جامعي: عام
@@ -280,7 +286,7 @@ async function firebaseBackend() {
       const priv = await Promise.all([...mine].filter((id) => !seen.has(id)).map(async (id) => {
         try { const t = topic(await S.getDocFromServer(S.doc(db, 'topics', id))); return t.access === 'vip' ? t : null; } catch (e) { if (e.code === 'unavailable') throw e; return null; }
       }));
-      return sortT([...rs.flatMap((r) => r.docs).map(topic), ...vips, ...priv.filter(Boolean)]);
+      return sortT(withSol([...rs.flatMap((r) => r.docs).map(topic), ...vips, ...priv.filter(Boolean)]));
     },
     // فتح/سحب دورة عن بعد من لوحة المشرف (المشرف مسجَّل دخوله، فلا حاجة لكلمة سر)
     setCourse: (uid, course, on) => S.updateDoc(S.doc(db, 'users', uid), { courses: on ? S.arrayUnion(course) : S.arrayRemove(course) }),
@@ -344,14 +350,15 @@ async function firebaseBackend() {
     watchNotifications: (uid, cb) => S.onSnapshot(S.query(S.collection(db, 'notifications'), S.where('uid', '==', uid)),
       (s) => { if (!s.metadata.fromCache) cb(s.docs.map((d) => ({ id: d.id, ...d.data(), createdAt: ms(d.data().createdAt) })).sort((a, b) => b.createdAt - a.createdAt)); }, () => {}),
     // ---- الواجبات المنزلية: وثيقة إشعار لكل تلميذ، ومعها فتح الموضوع له إن كان مقفلًا ----
-    async sendHomework(items, message) {
-      const batch = rid();
+    // due: آخر أجل للتسليم بالميلي ثانية، أو 0
+    async sendHomework(items, message, due) {
+      const batch = rid(), body = message + (due ? '\nآخر أجل للتسليم: ' + fmtDate(due) : '');
       for (let i = 0; i < items.length; i += 150) {
         const b = S.writeBatch(db), out = [];
         for (const x of items.slice(i, i + 150)) {
           const ref = S.doc(S.collection(db, 'notifications'));
-          out.push({ uid: x.uid, title: '📬 واجب منزلي: ' + x.title, body: message, url: '#/hw/' + ref.id });
-          b.set(ref, { uid: x.uid, kind: 'hw', batch, topicId: x.topicId, title: x.title, message, text: '📬 واجب منزلي جديد: ' + x.title, read: false, createdAt: S.serverTimestamp() });
+          out.push({ uid: x.uid, title: '📬 واجب منزلي: ' + x.title, body, url: '#/hw/' + ref.id });
+          b.set(ref, { uid: x.uid, kind: 'hw', batch, topicId: x.topicId, title: x.title, message, ...(due ? { due } : {}), text: '📬 واجب منزلي جديد: ' + x.title, read: false, createdAt: S.serverTimestamp() });
           if (x.grant) b.update(S.doc(db, 'users', x.uid), { vipTopics: S.arrayUnion(x.topicId) });
           if (x.shut) b.update(S.doc(db, 'users', x.uid), { vipTopics: S.arrayRemove(x.shut) });
         }
@@ -366,8 +373,37 @@ async function firebaseBackend() {
     async deleteHomework(rows) {
       for (let i = 0; i < rows.length; i += 200) {
         const b = S.writeBatch(db);
-        for (const x of rows.slice(i, i + 200)) { b.delete(S.doc(db, 'notifications', x.id)); if (x.revoke) b.update(S.doc(db, 'users', x.uid), { vipTopics: S.arrayRemove(x.topicId) }); }
+        for (const x of rows.slice(i, i + 200)) { b.delete(S.doc(db, 'notifications', x.id)); if (x.revoke) b.update(S.doc(db, 'users', x.uid), { vipTopics: S.arrayRemove(x.topicId, solId(x.topicId)) }); }
         await b.commit();
+      }
+    },
+    // فتح الحل لمن سلّم الواجب: الفتح وإشعاره وإغلاق طلبه معا. rows = [{ uid, topicId, title, reqs }]
+    async openSol(rows) {
+      for (let i = 0; i < rows.length; i += 100) {
+        const b = S.writeBatch(db), out = [];
+        for (const x of rows.slice(i, i + 100)) {
+          const text = '✅ وافق الأستاذ على طلبك: الحل المفصل مفتوح لك الآن. ' + x.title;
+          b.update(S.doc(db, 'users', x.uid), { vipTopics: S.arrayUnion(solId(x.topicId)) });
+          b.set(S.doc(S.collection(db, 'notifications')), { uid: x.uid, kind: 'sol', topicId: x.topicId, text, read: false, createdAt: S.serverTimestamp() });
+          x.reqs.forEach((id) => b.update(S.doc(db, 'requests', id), { status: 'done' }));
+          out.push({ uid: x.uid, title: 'منصة الأسطورة', body: text, url: '#/topic/' + encodeURIComponent(x.topicId) });
+        }
+        await b.commit();
+        pushed(out);
+      }
+    },
+    // الإنذارات والغيابات والشطب (disc.js): التغيير وإشعاره معا. items = [{ uid, set: { 'disc.abs.x': {…} أو null }, text }]
+    async setDisc(items) {
+      for (let i = 0; i < items.length; i += 150) {
+        const b = S.writeBatch(db), out = [];
+        for (const x of items.slice(i, i + 150)) {
+          b.update(S.doc(db, 'users', x.uid), Object.fromEntries(Object.entries(x.set).map(([k, v]) => [k, v === null ? S.deleteField() : v])));
+          if (!x.text) continue;
+          b.set(S.doc(S.collection(db, 'notifications')), { uid: x.uid, kind: x.kind || 'warn', text: x.text, read: false, createdAt: S.serverTimestamp() });
+          out.push({ uid: x.uid, title: 'منصة الأسطورة', body: x.text, url: '#/me' });
+        }
+        await b.commit();
+        if (out.length) pushed(out);
       }
     },
     // ---- أقسام الأستاذ بالثانوية: القسم وثيقة في notifications باسم المشرف (لا يقرؤها تلميذ)، فلا يلزم تغيير قواعد Firestore ----
@@ -630,8 +666,8 @@ function demoBackend() {
     async listTopicsForStudent(p) {
       await wait();
       const mine = new Set(p.vipTopics || []);
-      return sortT(data.topics.filter((t) => t.published && t.level === p.level && fitsStream(t.stream, p.stream) && (((t.access || 'free') === 'free') || (t.access === 'vip' && (!t.private || mine.has(t.id))) || (t.access === 'course' && (p.courses || []).includes(t.course || 'functions'))))
-        .map((t) => (t.access === 'vip' && !mine.has(t.id) ? { ...t, locked: true, statement: '', solution: '' } : t)));
+      return sortT(withSol(data.topics.filter((t) => t.published && t.level === p.level && fitsStream(t.stream, p.stream) && (((t.access || 'free') === 'free') || (t.access === 'vip' && (!t.private || mine.has(t.id))) || (t.access === 'course' && (p.courses || []).includes(t.course || 'functions'))))
+        .map((t) => (t.access === 'vip' && !mine.has(t.id) ? { ...t, locked: true, statement: '', solution: '' } : t))));
     },
     async setCourse(uid, course, on) { const pr = data.users[uid].profile; const st = new Set(pr.courses || []); on ? st.add(course) : st.delete(course); pr.courses = [...st]; save(); },
     async bindDevice(uid, deviceId) { data.users[uid].profile.deviceId = deviceId; save(); },
@@ -645,10 +681,10 @@ function demoBackend() {
     async myNotifications(uid) { return JSON.parse(localStorage.getItem('alo_nt') || '[]').filter((n) => n.uid === uid).sort((a, b) => b.createdAt - a.createdAt); },
     async markRead(id) { const a = JSON.parse(localStorage.getItem('alo_nt') || '[]'); a.forEach((n) => { if (n.id === id) n.read = true; }); localStorage.setItem('alo_nt', JSON.stringify(a)); },
     watchNotifications: (uid, cb) => watch(() => jget('alo_nt').filter((n) => n.uid === uid).sort((a, b) => b.createdAt - a.createdAt), cb),
-    async sendHomework(items, message) {
+    async sendHomework(items, message, due) {
       await wait(); const batch = rid(), a = jget('alo_nt');
       for (const x of items) {
-        a.push({ id: 'n' + rid(), uid: x.uid, kind: 'hw', batch, topicId: x.topicId, title: x.title, message, text: '📬 واجب منزلي جديد: ' + x.title, read: false, createdAt: Date.now() });
+        a.push({ id: 'n' + rid(), uid: x.uid, kind: 'hw', batch, topicId: x.topicId, title: x.title, message, ...(due ? { due } : {}), text: '📬 واجب منزلي جديد: ' + x.title, read: false, createdAt: Date.now() });
         if (x.grant) { const p = data.users[x.uid].profile; p.vipTopics = [...new Set([...(p.vipTopics || []), x.topicId])].filter((t) => t !== x.shut); }
       }
       jset('alo_nt', a); save();
@@ -656,7 +692,20 @@ function demoBackend() {
     async listHomework() { return jget('alo_nt').filter((n) => n.kind === 'hw').sort((a, b) => b.createdAt - a.createdAt); },
     async deleteHomework(rows) {
       const ids = rows.map((x) => x.id); jset('alo_nt', jget('alo_nt').filter((n) => !ids.includes(n.id)));
-      for (const x of rows) if (x.revoke) { const p = data.users[x.uid].profile; p.vipTopics = (p.vipTopics || []).filter((t) => t !== x.topicId); } save();
+      for (const x of rows) if (x.revoke) { const p = data.users[x.uid].profile; p.vipTopics = (p.vipTopics || []).filter((t) => t !== x.topicId && t !== solId(x.topicId)); } save();
+    },
+    async openSol(rows) {
+      const a = jget('alo_nt'), q = jget('alo_req');
+      for (const x of rows) { const p = data.users[x.uid].profile; p.vipTopics = [...new Set([...(p.vipTopics || []), solId(x.topicId)])]; a.push({ id: 'n' + rid(), uid: x.uid, kind: 'sol', topicId: x.topicId, text: '✅ وافق الأستاذ على طلبك: الحل المفصل مفتوح لك الآن. ' + x.title, read: false, createdAt: Date.now() }); q.forEach((r) => { if (x.reqs.includes(r.id)) r.status = 'done'; }); }
+      save(); jset('alo_nt', a); jset('alo_req', q);
+    },
+    async setDisc(items) {
+      const a = jget('alo_nt');
+      for (const x of items) {
+        for (const [k, v] of Object.entries(x.set)) { const ks = k.split('.'), l = ks.pop(); let o = data.users[x.uid].profile; for (const s of ks) o = o[s] = o[s] || {}; if (v === null) delete o[l]; else o[l] = v; }
+        if (x.text) a.push({ id: 'n' + rid(), uid: x.uid, kind: x.kind || 'warn', text: x.text, read: false, createdAt: Date.now() });
+      }
+      save(); jset('alo_nt', a);
     },
     async listClasses() { return jget('alo_cls').sort((a, b) => a.name.localeCompare(b.name, 'ar')); },
     async saveClass({ cid, name, level, stream, fid, roster }, uids) { const c = { cid: cid || rid(), name, level, stream, fid, roster }; jset('alo_cls', [...jget('alo_cls').filter((x) => x.cid !== c.cid), c]); uids.forEach((u) => { data.users[u].profile.clsName = name; }); save(); return c; },
@@ -688,7 +737,7 @@ function demoBackend() {
     async listAllTopics() { await wait(); return sortT([...data.topics]); },
     async saveTopic(t) {
       const { id, ...rest } = t;
-      if (id) { const i = data.topics.findIndex((x) => x.id === id); data.topics[i] = { ...data.topics[i], ...rest, updatedAt: Date.now() }; save(); return id; }
+      if (id) { let i = data.topics.findIndex((x) => x.id === id); if (i < 0) i = data.topics.push({ id, createdAt: Date.now() }) - 1; data.topics[i] = { ...data.topics[i], ...rest, updatedAt: Date.now() }; save(); return id; }
       const nid = 't_' + Math.random().toString(36).slice(2, 9);
       data.topics.push({ id: nid, ...rest, createdAt: Date.now(), updatedAt: Date.now() }); save(); return nid;
     },
