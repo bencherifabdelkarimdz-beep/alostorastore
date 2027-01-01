@@ -447,6 +447,9 @@ async function firebaseBackend() {
     },
     watchSubmissions: (cb) => S.onSnapshot(S.query(S.collection(db, 'requests'), S.where('type', '>=', HW), S.where('type', '<', 'hw;')),
       (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data(), createdAt: ms(d.data().createdAt) })).sort((a, b) => b.createdAt - a.createdAt)), () => {}),
+    // طلبات فتح المواضيع، مباشرة ما دامت لوحة المشرف مفتوحة (من مسح الباركود في الحصة مثلا)
+    watchAsks: (cb) => S.onSnapshot(S.query(S.collection(db, 'requests'), S.where('type', '>=', ASK), S.where('type', '<', 'ask;')),
+      (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data(), createdAt: ms(d.data().createdAt) }))), () => {}),
     markRead: (id) => S.updateDoc(S.doc(db, 'notifications', id), { read: true }),
     // الأستاذ يدخل رمزه السري على جهاز التلميذ: يُفتح حسابه مؤقتًا في تطبيق ثانوي ويُمنح التلميذ الدورة، ولا يُحفظ الرمز
     // المنح (الدورات) يتم من لوحة المشرف فقط عبر setCourse بحساب المشرف المسجَّل.
@@ -677,6 +680,7 @@ function demoBackend() {
       save(); jset('alo_nt', a);
     },
     watchSubmissions: (cb) => watch(() => jget('alo_req').filter(isHwReq).sort((a, b) => b.createdAt - a.createdAt), cb),
+    watchAsks: (cb) => watch(() => jget('alo_req').filter(isAskReq), cb),
     async shutVip(uid, ids) { const p = data.users[uid].profile; p.vipTopics = (p.vipTopics || []).filter((x) => !ids.includes(x)); save(); },
     async setVipTopics(uid, ids) { const p = data.users[uid].profile; p.vipTopics = [...new Set([...(p.vipTopics || []), ...ids])]; save(); },
     async syncVipIndex() { return 0; },

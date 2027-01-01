@@ -1,6 +1,6 @@
 import { sameDevice, devCode, devReqs, isDevReq, DEV } from './device.js';
 import { twinGroups } from './twins.js';
-import { backend, COURSES, STREAMS, fitsStream, LEVELS, KINDS, TERMS, STATUS, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, REQ_LABEL, HW, ASK, isAskReq, UNIT_NAMES, announce } from './core.js?v=publish17';
+import { backend, COURSES, STREAMS, fitsStream, LEVELS, KINDS, TERMS, STATUS, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, REQ_LABEL, HW, ASK, isAskReq, UNIT_NAMES, announce } from './core.js?v=publish18';
 import { missingNumbers, titleHtml, numText } from './names.js';
 import { codeLink } from './rumuz.js';
 import { TEMPLATES, PHRASES, holes } from './templates.js';
@@ -22,8 +22,8 @@ backend.onAuth(async (u) => {
   A.user = u; A.isAdmin = false; A.users = null; A.topics = null;
   if (u) A.isAdmin = await backend.isAdmin(u.uid);
   A.ready = true; render();
-  if (stopSols) { stopSols(); stopSols = null; }
-  if (A.isAdmin) { stopSols = backend.watchSubmissions(gotSols); resumePush(); }
+  if (stopSols) { stopSols(); stopAsks(); stopSols = null; }
+  if (A.isAdmin) { stopSols = backend.watchSubmissions(gotSols); stopAsks = backend.watchAsks(gotAsks); resumePush(); }
 });
 /* وصول حل من تلميذ: تنبيه فوري ما دامت اللوحة مفتوحة، ورقم على تبويب الواجبات */
 let stopSols = null, solsKnown = null;
@@ -32,6 +32,17 @@ function gotSols(list) {
   solsKnown = new Set(list.map((r) => r.id)); A.sols = list;
   fresh.forEach((r) => toast('📥 وصل حل واجب من ' + nameOf(r.uid, r.name), 'ok'));
   if (A.users && A.topics && !A.edit && !A.send && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '')) viewMain();
+}
+/* طلب فتح موضوع: يظهر فورا والرقم على تبويب الطلبات يتغير، دون إعادة فتح اللوحة */
+let stopAsks = null, asksKnown = null;
+function gotAsks(list) {
+  const first = !asksKnown, fresh = first ? [] : list.filter((r) => r.status === 'new' && !asksKnown.has(r.id));
+  asksKnown = new Set(list.map((r) => r.id));
+  if (first || !A.reqs) return;
+  A.reqs = [...list, ...A.reqs.filter((r) => !isAskReq(r))].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  if (!fresh.length) return;
+  toast(fresh.length > 1 ? `🔔 وصل ${fresh.length} طلبات لفتح مواضيع` : '🔔 ' + nameOf(fresh[0].uid, fresh[0].name) + ' يطلب فتح: ' + ((askedTopic(fresh[0]) || {}).title || 'موضوع'), 'ok');
+  if (A.users && A.topics && !A.edit && !A.send && !A.busy && !document.querySelector('dialog[open]') && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '')) viewMain();
 }
 const nameOf = (uid, alt) => { const u = (A.users || []).find((x) => x.uid === uid); return u ? u.name : (alt || 'تلميذ'); };
 
@@ -165,7 +176,7 @@ const askFor = (u) => forUser(u).filter((t) => t.access === 'vip' && t.ask);
 const hasTopic = (u, id) => (u.vipTopics || []).includes(id);
 async function activate(u, t) {
   await backend.setVipTopics(u.uid, [t.id]);
-  await backend.notify(u.uid, 'فتح لك الأستاذ 🎉 ' + t.title, t.id).catch(() => {});
+  await backend.notify(u.uid, '✅ تم الفتح، ابدأ التصفح الآن: ' + t.title, t.id).catch(() => {});
 }
 /* ---------- ما يُفتح لكل تلميذ: لا شيء يُفتح وحده، بل ما يختاره الأستاذ ---------- */
 // نافذة اختيار واحدة: rows = [{ id, name, sub, on, group }]. ok(on) تصله المعرّفات المختارة، ونص الزر يتبع الاختيار
@@ -530,13 +541,30 @@ async function closeAsks(u, t) {
   await loadReqs();
 }
 
+// طلبات الحصة: كل من مسح باركود الموضوع نفسه يُفتح لهم بضغطة واحدة
+function askGroups() {
+  const g = new Map();
+  for (const r of A.reqs || []) {
+    const t = r.status !== 'done' && askedTopic(r), u = t && A.users.find((x) => x.uid === r.uid && x.status === 'approved');
+    if (u) g.set(t, (g.get(t) || new Set()).add(u));
+  }
+  return [...g].map(([t, us]) => ({ t, us: [...us] })).filter((x) => x.us.length > 1);
+}
 function paneSvc(pane) {
+  const G = askGroups();
   const rs = (A.reqs || []).filter((r) => r.status !== 'done' && !isClsReq(r) && !isDevReq(r));
   pane.innerHTML = `<p class="help">الطلبات الجديدة التي تنتظر معالجتك. عند الضغط «تمّت المعالجة» يصل إشعار للتلميذ وينتقل الطلب إلى «الطلبات المقبولة». في طلب فتح موضوع اضغط «افتحه له»، فيُفتح ذلك الموضوع وحده ويصل إشعار إلى التلميذ.</p>
+   ${G.length ? `<div class="list askall">${G.map(({ t, us }, i) => `<div class="item"><div class="grow"><small class="askw">طلبات الفتح: ${us.length}</small><b class="askt">${tname(t)}</b><small>${esc(us.map((u) => u.name).join('، '))}</small></div><button class="btn grn" data-askall="${i}">🔓 افتحه لهم جميعًا (${us.length})</button></div>`).join('')}</div>` : ''}
    <div class="list">${rs.length ? rs.map((r) => `<div class="item"><div class="grow">${reqText(r)}</div>
     <span class="st pending">جديد</span>
     ${isOpenReq(r) ? openPick(r) : ''}<button class="btn sm ${isOpenReq(r) ? '' : 'grn'}" data-id="${r.id}" data-u="${esc(r.uid || '')}" data-t="${esc(r.type)}">${isOpenReq(r) ? 'رفض' : 'تمّت المعالجة'}</button></div>`).join('') : '<div class="empty">لا طلبات جديدة. 🎉</div>'}</div>`;
   wireOpen(pane);
+  pane.querySelectorAll('[data-askall]').forEach((b) => b.addEventListener('click', async () => {
+    const { t, us } = G[+b.dataset.askall]; b.disabled = true; A.busy = true; let n = 0;
+    try { for (const u of us) { b.textContent = `جارٍ الفتح… ${n + 1} من ${us.length}`; await activate(u, t); await closeAsks(u, t); n++; } toast(`فُتح لـ ${n} من التلاميذ: ${t.title}`, 'ok'); }
+    catch (e) { toast(`فُتح لـ ${n} من ${us.length}. ${arErr(e)}`, 'err'); }
+    A.busy = false; await loadUsers().catch(() => {}); viewMain();
+  }));
   pane.querySelectorAll('button[data-id]').forEach((b) => b.addEventListener('click', async () => { await backend.setRequestStatus(b.dataset.id, 'done'); if (b.dataset.u) { try { await backend.notify(b.dataset.u, isOpenReq({ type: b.dataset.t }) ? 'لم يُقبل طلبك: ' + ((askedTopic({ type: b.dataset.t }) || {}).title || REQ_LABEL(b.dataset.t)) + '. تواصل مع الأستاذ.' : 'تمّت معالجة طلبك: ' + REQ_LABEL(b.dataset.t) + ' ✅ سيتواصل معك الأستاذ قريبًا.'); } catch (e) { /* قواعد الإشعارات غير منشورة بعد */ } } await loadReqs(); toast('تمّت المعالجة'); viewMain(); }));
 }
 

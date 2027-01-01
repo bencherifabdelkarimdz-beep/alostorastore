@@ -1,6 +1,6 @@
 // نافذة الأستاذ: يرفق نص الفرض أو الاختبار وحله المفصل وتنقيطه أسفل العلامة. تُحمَّل هذه الوحدة عند فتح النافذة فقط
 // كل ملف PDF أو صورة يصير صفحات خفيفة قبل الرفع، فيفتحها هاتف التلميذ بسرعة ودون قارئ PDF
-import { backend, TERMS, KINDS, esc, toast, arErr } from './core.js?v=publish17';
+import { backend, TERMS, KINDS, esc, toast, arErr } from './core.js?v=publish18';
 import { fieldName, parseBareme, clsCourse } from './marks.js';
 
 const WIDTH = 1240, SMALL = 300e3, LIMIT = 900e3, MAXP = 20;
