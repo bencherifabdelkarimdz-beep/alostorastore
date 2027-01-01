@@ -490,3 +490,10 @@ body.fresh::before{content:"";position:fixed;top:0;inset-inline:0;height:3px;z-i
 .tcm{font-weight:400;opacity:.85}.tdf{font-weight:800}
 .askt{font-size:1.1rem;line-height:1.7}.item .askw{display:block;margin-bottom:4px}
 .item[hidden]{display:none}
+/* الواجبات والانضباط: الأجل، والحل بالموافقة، والإنذارات */
+.due{display:block;font-weight:700;color:var(--gold)}.due.late{color:var(--red)}
+.hwdo{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.hwdo:empty{display:none}
+.disch{margin:24px 0 10px}.disch.red{color:var(--red)}
+.warnb{background:#fdeceb;border:2px solid #c0271d;color:#14161c;border-radius:16px;padding:14px 18px;margin:0 0 18px}
+.warnb h2{margin:0 0 8px;color:#8c1d18;font-size:1.2rem}.warnb .wn{display:flex;gap:6px 24px;flex-wrap:wrap;margin:0 0 6px}.warnb summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700}.warnb ul{margin:0 0 8px;padding-inline-start:22px}.warnb .meta{color:#4b2a28;margin:0}
+.warnbox p{padding:12px 14px;border-radius:12px;background:#fdeceb;border:1px solid #c0271d;color:#14161c}.warnbox p small{display:block;margin-top:4px;color:#4b2a28}.warnbox form{overflow:auto}

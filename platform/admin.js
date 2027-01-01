@@ -1,6 +1,7 @@
 import { sameDevice, devCode, devReqs, isDevReq, DEV } from './device.js';
 import { twinGroups } from './twins.js';
-import { backend, COURSES, STREAMS, fitsStream, LEVELS, KINDS, TERMS, STATUS, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, REQ_LABEL, HW, ASK, isAskReq, UNIT_NAMES, announce } from './core.js?v=publish18';
+import { backend, COURSES, STREAMS, fitsStream, LEVELS, KINDS, TERMS, STATUS, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, REQ_LABEL, HW, solAsk, isSolAsk, solId, ASK, isAskReq, UNIT_NAMES, announce } from './core.js?v=publish19';
+import { discOf, isOut, hwWarn } from './disc.js';
 import { missingNumbers, titleHtml, numText } from './names.js';
 import { codeLink } from './rumuz.js';
 import { TEMPLATES, PHRASES, holes } from './templates.js';
@@ -30,7 +31,7 @@ let stopSols = null, solsKnown = null;
 function gotSols(list) {
   const fresh = solsKnown ? list.filter((r) => !solsKnown.has(r.id)) : [];
   solsKnown = new Set(list.map((r) => r.id)); A.sols = list;
-  fresh.forEach((r) => toast('📥 وصل حل واجب من ' + nameOf(r.uid, r.name), 'ok'));
+  fresh.forEach((r) => toast((isSolAsk(r) ? '🔑 طلب الحل المفصل: ' : '📥 وصل حل واجب من ') + nameOf(r.uid, r.name), 'ok'));
   if (A.users && A.topics && !A.edit && !A.send && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '')) viewMain();
 }
 /* طلب فتح موضوع: يظهر فورا والرقم على تبويب الطلبات يتغير، دون إعادة فتح اللوحة */
@@ -102,15 +103,15 @@ function viewDenied() {
 /* ---------- الواجهة الرئيسية ---------- */
 function viewMain() {
   const pend = A.users.filter((u) => u.status === 'pending').length;
-  const ndev = devReqs(A.reqs).length;
+  const ndev = devReqs(A.reqs).length, ndue = A.users.filter((u) => u.status === 'approved' && discOf(u).due).length;
   const nsol = A.sols.filter((r) => r.status === 'new').length;
   const nreq = (A.reqs || []).filter((r) => r.status === 'new' && !isClsReq(r) && !isDevReq(r)).length, ncls = joinReqs(A.reqs).length;
-  const tabs = [['req', 'طلبات التسجيل'], ['cur', 'المنهج'], ['top', 'المواضيع'], ['hw', 'الواجبات المنزلية'], ['qism', 'أقسامي في الثانوية'], ['subs', 'الاشتراكات والأكواد'], ['svc', 'طلبات الخدمات'], ['acc', 'الطلبات المقبولة ✅'], ['ov', 'نظرة عامة']];
+  const tabs = [['req', 'طلبات التسجيل'], ['cur', 'المنهج'], ['top', 'المواضيع'], ['hw', 'الواجبات المنزلية'], ['disc', 'الغيابات والإنذارات'], ['qism', 'أقسامي في الثانوية'], ['subs', 'الاشتراكات والأكواد'], ['svc', 'طلبات الخدمات'], ['acc', 'الطلبات المقبولة ✅'], ['ov', 'نظرة عامة']];
   root.innerHTML = `${demoBar()}${header('<a class="btn sm" href="./" target="_blank">صفحة التلاميذ</a><button class="btn sm" data-act="out">خروج</button>')}
-  <main class="wrap"><div class="atabs">${tabs.map(([k, v]) => `<button class="${A.tab === k ? 'on' : ''}" data-act="tab" data-t="${k}">${v}${k === 'req' && pend + ndev ? `<b>${pend + ndev}</b>` : ''}${k === 'hw' && nsol ? `<b>${nsol}</b>` : ''}${k === 'qism' && ncls ? `<b>${ncls}</b>` : ''}${k === 'svc' && nreq ? `<b>${nreq}</b>` : ''}</button>`).join('')}</div>
+  <main class="wrap"><div class="atabs">${tabs.map(([k, v]) => `<button class="${A.tab === k ? 'on' : ''}" data-act="tab" data-t="${k}">${v}${k === 'req' && pend + ndev ? `<b>${pend + ndev}</b>` : ''}${k === 'hw' && nsol ? `<b>${nsol}</b>` : ''}${k === 'disc' && ndue ? `<b>${ndue}</b>` : ''}${k === 'qism' && ncls ? `<b>${ncls}</b>` : ''}${k === 'svc' && nreq ? `<b>${nreq}</b>` : ''}</button>`).join('')}</div>
   <div id="pane"></div></main>`;
   bind({ out: () => backend.signOut(), tab: (el) => { A.tab = el.dataset.t; viewMain(); } });
-  ({ req: paneReq, cur: paneCur, top: paneTop, hw: paneHw, subs: paneSubs, svc: paneSvc, acc: paneAcc, qism: async (p) => (await import('./qism.js')).paneQism(p, { users: A.users, reqs: A.reqs, topics: A.topics, pack: () => { const x = A.pack; A.pack = ''; return x; }, pickBox, devLine, twinAsk, again: viewMain, reload: () => Promise.all([loadUsers(), loadReqs()]) }), ov: paneOv })[A.tab](root.querySelector('#pane'));
+  ({ req: paneReq, cur: paneCur, top: paneTop, hw: paneHw, subs: paneSubs, svc: paneSvc, acc: paneAcc, disc: async (p) => (await import('./inzar.js')).paneDisc(p, { users: A.users, pickBox, again: viewMain, reload: loadUsers }), qism: async (p) => (await import('./qism.js')).paneQism(p, { users: A.users, reqs: A.reqs, topics: A.topics, pack: () => { const x = A.pack; A.pack = ''; return x; }, pickBox, devLine, twinAsk, again: viewMain, reload: () => Promise.all([loadUsers(), loadReqs()]) }), ov: paneOv })[A.tab](root.querySelector('#pane'));
 }
 
 function subRow(u) {
@@ -255,6 +256,7 @@ function acceptBox(u) {
     help: 'اختر ما تفتحه له الآن. ما لا تختاره يبقى مقفلًا، وتفتحه له متى شئت من زر «مواضيعه».',
     label: (on) => (on.length ? 'اقبله وافتح له ' + on.length : 'اقبله دون فتح أي موضوع'),
     async ok(on) {
+      if (isOut(u)) await backend.setDisc([{ uid: u.uid, set: { 'disc.out': null, 'disc.clr': Date.now() } }]); // كان مشطوبا: يعود ويبدأ العد من جديد
       await backend.setStatus(u.uid, 'approved');
       try { await backend.startTrial(u.uid); } catch (e) { /* التجربة */ }
       const { add } = await applyAccess(u, on);
@@ -347,6 +349,7 @@ function twinPanel() {
     ${g.users.map((u) => `<div class="twu"><div class="grow"><b>${esc(u.name)} <span class="st ${u.status}">${STATUS[u.status]}</span></b><small>${LEVELS[u.level] || ''} · <span dir="ltr">${esc(u.email)}</span> · ${fmtDate(u.createdAt)}</small>${u.dev ? `<small>📱 <bdi>${esc(u.dev.name)}</bdi></small>` : ''}</div><button class="btn sm red" data-act="st" data-u="${u.uid}" data-s="blocked">ارفض هذا الحساب</button></div>`).join('')}
     <button class="btn sm grn" data-act="twok" data-n="${n}">أشخاص مختلفون، اسمح بهم</button></section>`).join('')}</details>`;
 }
+const discLine = (u) => { const D = discOf(u); return D.hw.length || D.un ? `<small class="dvs">⚠ واجبات لم يسلّمها: ${D.hw.length}، غيابات غير مبررة: ${D.un}</small>` : ''; };
 function paneReq(pane) {
   const q = A.fq.trim().toLowerCase();
   const rows = A.users.filter((u) => (A.fStatus === 'all' || u.status === A.fStatus) && (!q || (u.name + u.email).toLowerCase().includes(q)));
@@ -354,7 +357,7 @@ function paneReq(pane) {
    <input id="fq" type="search" placeholder="بحث بالاسم أو البريد" value="${esc(A.fq)}"></div>
    ${devPanel()}${twinPanel()}
    ${relockable().length ? `<div class="item"><div class="grow"><b>لـ ${relockable().length} من تلاميذك المقبولين مواضيع أو دورات مفتوحة</b><small>لتغيير مواضيع تلميذ واحد اضغط «مواضيعه» أمام اسمه.</small></div><button class="btn sm red" data-act="relock">🔒 أعد القفل</button></div>` : ''}
-   <div class="list">${rows.length ? rows.map((u) => `<div class="item"><div class="grow"><b>${esc(u.name)} <span class="st ${u.status}">${STATUS[u.status]}</span></b>
+   <div class="list">${rows.length ? rows.map((u) => `<div class="item"><div class="grow"><b>${esc(u.name)} <span class="st ${u.status}">${isOut(u) ? 'مشطوب' : STATUS[u.status]}</span></b>${discLine(u)}
      <small><b class="gold">${LEVELS[u.level] || ''} · ${STREAMS[u.stream] || ''}</b> · <span dir="ltr">${esc(u.email)}</span>${u.phone ? ` · <span dir="ltr">${esc(u.phone)}</span>` : ''} · ${fmtDate(u.createdAt)}</small>${u.status === 'approved' ? openLine(u) : ''}${devLine(A.users, u)}</div>
      ${u.status !== 'approved' ? `<button class="btn sm grn" data-act="accept" data-u="${u.uid}">✓ قبول</button>` : ''}
      ${u.status !== 'blocked' ? `<button class="btn sm red" data-act="st" data-u="${u.uid}" data-s="blocked">رفض</button>` : ''}
@@ -633,14 +636,16 @@ function onlyText(s) {
 const hasSol = (t) => !!(t.solution || t.solutionUrl);
 // هل يصل التلميذ الآن إلى الموضوع الأصلي وفيه حله؟
 const openNow = (t, us) => (t.published && t.access !== 'vip') || us.some((u) => t.id && (u.vipTopics || []).includes(t.id));
+const dayOf = (n) => { const d = new Date(Date.now() + n * 864e5); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-'); };
 function hwBox(box, getTopics, onChange) {
   const st = { to: 'all', ids: new Set(), q: '' };
   const pool = () => A.users.filter((u) => getTopics().some((t) => fitsUser(t, u)));
   const chosen = () => pool().filter((u) => (st.to === 'all' ? true : st.to === 'pick' ? st.ids.has(u.uid) : u.stream === st.to));
   box.innerHTML = `<label for="hwto">خاص بـ</label><select id="hwto"></select><div id="hwpick"></div>
     <label for="hwm">الرسالة التي تصل إلى التلاميذ</label><textarea id="hwm" maxlength="2000" style="min-height:110px">وصلك واجب منزلي جديد. حلّه على ورقتك، ثم أرسل حلك من صفحة «واجباتي».</textarea>
-    <label class="chk big" style="margin-top:14px"><input type="checkbox" id="hwns" checked> أرسل النص فقط، دون الحل</label>
-    <div id="hwnb"><p class="help">الحل لا يصل إلى أجهزة التلاميذ. يبقى عندك، وتنشره لهم متى أردت من تبويب «الواجبات المنزلية».</p>
+    <label for="hwd">آخر أجل للتسليم</label><input type="date" id="hwd" min="${dayOf(0)}" value="${dayOf(7)}"><p class="help">بعده تستطيع إنذار من لم يسلّم من تبويب «الواجبات المنزلية».</p>
+    <label class="chk big" style="margin-top:14px"><input type="checkbox" id="hwns" checked> أرسل النص فقط، والحل بموافقتك بعد التسليم</label>
+    <div id="hwnb"><p class="help">الحل لا يصل إلى أجهزة التلاميذ. من سلّم حله يطلب الحل المفصل، وتوافق له من تبويب «الواجبات المنزلية».</p>
      <label class="chk" id="hwlk"><input type="checkbox" checked><span>الموضوع الأصلي مفتوح للتلاميذ ومعه الحل. أقفله حتى لا يرجعوا إليه.</span></label>
      <label class="chk" id="hwpdf"><input type="checkbox"><span>أرفق ملف PDF الخاص بالموضوع (فعّله فقط إن كان الملف دون حل)</span></label>
      <details class="hwpv"><summary>عاين ما يصل إلى التلميذ</summary><p class="help" id="hwcut">حُذف من النص جزء عنوانه «الحل».</p><div class="doc pv"></div></details></div>
@@ -669,7 +674,7 @@ function hwBox(box, getTopics, onChange) {
   sel.addEventListener('change', () => { st.to = sel.value; draw(); });
   draw();
   return { draw, users: chosen, message: () => box.querySelector('#hwm').value.trim(),
-    opts: () => ({ noSol: ns.checked, lock: !lk.hidden && lk.querySelector('input').checked, pdf: !pdf.hidden && pdf.querySelector('input').checked }) };
+    opts: () => ({ due: +new Date(box.querySelector('#hwd').value + 'T23:59:59') || 0, noSol: ns.checked, lock: !lk.hidden && lk.querySelector('input').checked, pdf: !pdf.hidden && pdf.querySelector('input').checked }) };
 }
 // يرسل الواجب، وينشر الموضوع إن كان مسودة لأن التلميذ لا يفتح إلا المنشور
 // دون الحل: يُرسل نسخة فيها النص وحده، لأن وثيقة الموضوع الأصلي تحمل الحل معها إلى الجهاز
@@ -685,7 +690,7 @@ async function sendTextOnly(topics, users, message, o) {
       copy.set(t.id, await backend.saveTopic({ title: t.title, level: t.level, stream: t.stream, kind: t.kind || 'serie', year: t.year || '', term: t.term || '', unit, order: t.order || 0,
         statement: onlyText(t.statement), statementUrl: (o.pdf && t.statementUrl) || '', solution: '', solutionUrl: '', quiz: [], access: 'vip', private: true, published: true, hwOf: t.id }));
     }
-    await backend.sendHomework(pairs.map(([u, t]) => ({ uid: u.uid, topicId: copy.get(t.id), title: t.title, grant: true, ...(o.lock && (u.vipTopics || []).includes(t.id) ? { shut: t.id } : {}) })), message);
+    await backend.sendHomework(pairs.map(([u, t]) => ({ uid: u.uid, topicId: copy.get(t.id), title: t.title, grant: true, ...(o.lock && (u.vipTopics || []).includes(t.id) ? { shut: t.id } : {}) })), message, o.due);
   } catch (e) { for (const id of copy.values()) await backend.deleteTopic(id).catch(() => {}); for (const t of locked) await backend.saveTopic({ id: t.id, access: t.access || 'free', private: !!t.private }).catch(() => {}); throw e; }
 }
 async function sendHw(topics, users, message, o) {
@@ -695,7 +700,7 @@ async function sendHw(topics, users, message, o) {
   }
   const items = users.map((u) => { const t = topics.find((x) => fitsUser(x, u)); return { uid: u.uid, topicId: t.id, title: t.title, grant: t.access === 'vip' }; });
   for (const t of topics) if (!t.published && items.some((i) => i.topicId === t.id)) await backend.saveTopic({ id: t.id, published: true });
-  await backend.sendHomework(items, message);
+  await backend.sendHomework(items, message, o.due);
   A.hw = null; A.tab = 'hw';
   toast('📬 أُرسل الواجب إلى ' + items.length + ' من التلاميذ', 'ok');
 }
@@ -716,21 +721,59 @@ function viewSend() {
     try { await sendHw(L, us, msg, box.opts()); A.send = null; await Promise.all([loadTopics(), loadUsers()]); render(); } catch (er) { toast(arErr(er), 'err'); btn.disabled = false; }
   });
 }
+/* ---------- الحل المفصل لمن سلّم، والإنذار لمن لم يسلّم ---------- */
+const solsOf = (n) => A.sols.filter((r) => r.type === HW + n.id && r.uid === n.uid);
+const asksOf = (n) => A.sols.filter((r) => r.type === solAsk(n.id) && r.uid === n.uid && r.status === 'new');
+const userOf = (n) => A.users.find((u) => u.uid === n.uid && u.status === 'approved');
+// نسخة الواجب التي أُرسلت دون حل، وأصلها فيه الحل: يُفتح بالموافقة
+const solSrc = (n) => { const t = A.topics.find((x) => x.id === n.topicId), o = t && t.hwOf && !hasSol(t) && A.topics.find((x) => x.id === t.hwOf); return o && hasSol(o) ? [t, o] : null; };
+const solOn = (n) => { const u = userOf(n); return !!u && (u.vipTopics || []).includes(solId(n.topicId)); };
+const canApprove = (n) => !!(userOf(n) && solsOf(n).length && !solOn(n) && solSrc(n));
+async function approveSol(L) {
+  for (const id of new Set(L.map((n) => n.topicId))) {
+    const [t, o] = solSrc(L.find((n) => n.topicId === id));
+    await backend.saveTopic({ id: solId(id), title: t.title, level: t.level, stream: t.stream, kind: t.kind || 'serie', year: t.year || '', term: t.term || '', unit: t.unit || '', order: t.order || 0,
+      statement: '', statementUrl: '', solution: o.solution || '', solutionUrl: o.solutionUrl || '', quiz: [], access: 'vip', private: true, published: true, hwOf: t.hwOf, solOf: id });
+  }
+  await backend.openSol(L.map((n) => ({ uid: n.uid, topicId: n.topicId, title: n.title, reqs: asksOf(n).map((r) => r.id) })));
+  A.sols.forEach((r) => { if (L.some((n) => r.uid === n.uid && r.type === solAsk(n.id))) r.status = 'done'; });
+  await Promise.all([loadTopics(), loadUsers()]);
+}
+const warned = (n) => { const u = userOf(n); return !!u && !!(((u.disc || {}).hw || {})[n.id]); };
+const lazy = (L) => L.filter((n) => userOf(n) && !solsOf(n).length && !warned(n));
+function warnBox(L) {
+  const N = lazy(L), due = L[0].due, early = due && due > Date.now();
+  pickBox({
+    title: 'إنذار من لم يسلّم', warn: true, search: true, all: true, none: 'كل من أُرسل إليه سلّم حله أو أُنذر من قبل.',
+    help: (early ? 'انتبه: لم ينته أجل التسليم بعد، آخره ' + fmtDate(due) + '. ' : '') + 'يصل الإنذار إلى من تحددهم ويُحسب عليهم. الواجب الثاني يبلغ بالتلميذ حد الشطب، والشطب نفسه لا يتم إلا بضغطة منك.',
+    rows: N.map((n) => { const u = userOf(n), k = discOf(u).hw.length, on = subInfo(u).active; return { id: n.id, name: u.name, sub: [n.read ? 'فتح الواجب ولم يسلّم' : 'لم يفتح الواجب', on ? '' : 'اشتراكه منتهٍ فلا يستطيع فتحه', k ? 'سُجل عليه من قبل: ' + k : ''].filter(Boolean).join('، '), on }; }),
+    label: (on) => (on.length ? 'أنذر ' + on.length : 'لم تحدد أحدًا'),
+    async ok(on) {
+      if (!on.length) throw new Error('حدد من تنذره، أو أغلق النافذة.');
+      await backend.setDisc(N.filter((n) => on.includes(n.id)).map((n) => ({ uid: n.uid, set: { ['disc.hw.' + n.id]: { t: n.title, at: Date.now() } }, text: hwWarn(discOf(userOf(n)).hw.length + 1, n.title) })));
+      return 'وصل الإنذار إلى ' + on.length + ' من التلاميذ';
+    }
+  });
+}
 function paneHw(pane) {
   if (!A.hw) { backend.listHomework().then((h) => { A.hw = h; if (A.tab === 'hw' && !A.edit && !A.send) viewMain(); }).catch((e) => toast(arErr(e), 'err')); pane.innerHTML = '<div class="empty">جارٍ التحميل…</div>'; return; }
   const groups = [...A.hw.reduce((m, n) => m.set(n.batch, [...(m.get(n.batch) || []), n]), new Map()).entries()];
-  const solsOf = (n) => A.sols.filter((r) => r.type === HW + n.id && r.uid === n.uid);
   pane.innerHTML = `<p class="help">لإرسال واجب جديد: من تبويب «المواضيع» اضغط «📬 أرسله كواجب» أمام الموضوع، أو أضف موضوعًا جديدًا وفعّل خيار الواجب.</p>
   <div class="list">${groups.map(([b, L]) => {
-    const done = L.filter((n) => solsOf(n).length), fresh = L.reduce((k, n) => k + solsOf(n).filter((r) => r.status === 'new').length, 0);
+    const done = L.filter((n) => solsOf(n).length), fresh = L.reduce((k, n) => k + solsOf(n).filter((r) => r.status === 'new').length, 0), asks = L.filter((n) => asksOf(n).length && canApprove(n)).length, ready = L.filter(canApprove).length, late = lazy(L).length, over = L[0].due && L[0].due < Date.now();
     const own = [...new Set(L.map((n) => n.topicId))].map((id) => A.topics.find((t) => t.id === id)).filter((t) => t && t.hwOf), shut = own.some((t) => !hasSol(t)), can = shut && own.some((t) => { const o = A.topics.find((x) => x.id === t.hwOf); return o && hasSol(o); });
     return `<details class="item hwg" data-b="${b}" ${A.openHw.has(b) ? 'open' : ''}><summary><b>${esc(L[0].title)}</b><small>${esc(L[0].message)}</small>
-      <span class="hwc"><span class="chip">${fmtDate(L[0].createdAt)}</span><span class="chip">أُرسل إلى ${L.length}</span><span class="chip">فتحه ${L.filter((n) => n.read).length}</span><span class="chip">وصل حل ${done.length}</span>${own.length ? `<span class="chip">${shut ? 'أُرسل دون الحل' : 'نُشر الحل'}</span>` : ''}${fresh ? `<span class="st pending">${fresh} حل جديد</span>` : ''}</span></summary>
-      ${[...L].sort((x, y) => solsOf(y).length - solsOf(x).length).map((n) => { const S = solsOf(n); return `<div class="hwr"><b>${esc(nameOf(n.uid))}</b> <span class="st ${S.length ? 'approved' : 'pending'}">${S.length ? 'أرسل حله' : n.read ? 'فتح الواجب' : 'لم يفتحه بعد'}</span>
+      <span class="hwc"><span class="chip">${fmtDate(L[0].createdAt)}</span><span class="chip">أُرسل إلى ${L.length}</span><span class="chip">فتحه ${L.filter((n) => n.read).length}</span><span class="chip">وصل حل ${done.length}</span>${own.length ? `<span class="chip">${shut ? 'الحل بموافقتك' : 'نُشر الحل للجميع'}</span>` : ''}${L[0].due ? `<span class="chip">${over ? 'انتهى الأجل' : 'آخر أجل'} ${fmtDate(L[0].due)}</span>` : ''}${asks ? `<span class="st pending">يطلبون الحل: ${asks}</span>` : ''}${fresh ? `<span class="st pending">${fresh} حل جديد</span>` : ''}</span></summary>
+      <div class="hwdo">${ready ? `<button class="btn sm grn" data-act="okall" data-b="${b}">وافق على الحل لكل من سلّم (${ready})</button>` : ''}${late ? `<button class="btn sm red" data-act="warnhw" data-b="${b}">أنذر من لم يسلّم (${late})</button>` : ''}</div>${shut && !can ? '<p class="help">لا حل في الموضوع الأصلي لتفتحه لهم. أضف الحل إليه من تبويب «المواضيع».</p>' : ''}
+      ${[...L].sort((x, y) => solsOf(y).length - solsOf(x).length).map((n) => { const S = solsOf(n); return `<div class="hwr"><b>${esc(nameOf(n.uid))}</b> <span class="st ${S.length ? 'approved' : 'pending'}">${S.length ? 'أرسل حله' : n.read ? 'فتح الواجب' : 'لم يفتحه بعد'}</span>${n.due && S.length && Math.min(...S.map((r) => r.createdAt)) > n.due ? ' <span class="st pending">بعد الأجل</span>' : ''}${warned(n) ? ' <span class="st blocked">أُنذر</span>' : ''}${solOn(n) ? ' <span class="st approved">الحل مفتوح له</span>' : canApprove(n) ? ` <button class="btn sm grn" data-act="oksol" data-n="${n.id}">${asksOf(n).length ? 'يطلب الحل: وافق له' : 'افتح له الحل'}</button>` : ''}
         ${S.map((r) => `<div class="hws">${esc(r.message).replace(/https:\/\/[^\s<]+/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`).replace(/\n/g, '<br>')}<small class="meta">${fmtDate(r.createdAt)}</small>${r.status === 'new' ? `<button class="btn sm grn" data-act="ok" data-id="${r.id}" data-u="${n.uid}" data-n="${n.id}">✓ راجعته</button>` : '<small class="meta">راجعتَه</small>'}</div>`).join('')}</div>`; }).join('')}
-      ${can ? `<button class="btn sm grn" data-act="solhw" data-b="${b}">انشر الحل لتلاميذ هذا الواجب</button> ` : ''}<button class="btn sm red" data-act="delhw" data-b="${b}">سحب هذا الواجب</button></details>`; }).join('') || '<div class="empty">لم ترسل أي واجب بعد.</div>'}</div>`;
+      ${can ? `<button class="btn sm grn" data-act="solhw" data-b="${b}">انشر الحل للجميع، حتى من لم يسلّم</button> ` : ''}<button class="btn sm red" data-act="delhw" data-b="${b}">سحب هذا الواجب</button></details>`; }).join('') || '<div class="empty">لم ترسل أي واجب بعد.</div>'}</div>`;
   pane.querySelectorAll('.hws').forEach(typeset);
   pane.querySelectorAll('details').forEach((d) => d.addEventListener('toggle', () => (d.open ? A.openHw.add(d.dataset.b) : A.openHw.delete(d.dataset.b))));
+  const approve = (b, L, msg) => { b.disabled = true; approveSol(L).then(() => { toast(msg, 'ok'); viewMain(); }).catch((e) => { toast(arErr(e), 'err'); b.disabled = false; }); };
+  pane.querySelectorAll('[data-act=oksol]').forEach((b) => b.addEventListener('click', () => { const n = A.hw.find((x) => x.id === b.dataset.n); approve(b, [n], 'فُتح الحل المفصل لـ ' + nameOf(n.uid) + '، ووصله إشعار'); }));
+  pane.querySelectorAll('[data-act=okall]').forEach((b) => b.addEventListener('click', () => { const L = A.hw.filter((n) => n.batch === b.dataset.b && canApprove(n)); approve(b, L, 'فُتح الحل المفصل لـ ' + L.length + ' ممن سلّموا، ووصلهم إشعار'); }));
+  pane.querySelectorAll('[data-act=warnhw]').forEach((b) => b.addEventListener('click', () => warnBox(A.hw.filter((n) => n.batch === b.dataset.b))));
   pane.querySelectorAll('[data-act=ok]').forEach((b) => b.addEventListener('click', async () => {
     b.disabled = true;
     try {
@@ -746,16 +789,18 @@ function paneHw(pane) {
     b.disabled = true;
     try {
       for (const id of new Set(L.map((n) => n.topicId))) { const t = A.topics.find((x) => x.id === id), o = t && A.topics.find((x) => x.id === t.hwOf); if (o) await backend.saveTopic({ id, solution: o.solution || '', solutionUrl: o.solutionUrl || '', solOpen: true }); }
+      for (const r of L.flatMap(asksOf)) { await backend.setRequestStatus(r.id, 'done'); r.status = 'done'; }
       await Promise.all(L.map((n) => backend.notify(n.uid, '📖 نشر الأستاذ حل الواجب: ' + n.title).catch(() => {})));
       await loadTopics(); toast('نُشر الحل، ووصل إشعار إلى التلاميذ', 'ok'); viewMain();
     } catch (e) { toast(arErr(e), 'err'); b.disabled = false; }
   }));
   pane.querySelectorAll('[data-act=delhw]').forEach((b) => b.addEventListener('click', async () => {
     const L = A.hw.filter((n) => n.batch === b.dataset.b);
-    if (!confirm('سحب الواجب من ' + L.length + ' من التلاميذ؟ يختفي من صفحاتهم، ولا تظهر لك الحلول التي وصلت منه.')) return;
+    if (!confirm('سحب الواجب من ' + L.length + ' من التلاميذ؟ يختفي من صفحاتهم، ولا تظهر لك الحلول التي وصلت منه، وتُلغى إنذارات من لم يسلّمه.')) return;
     // الموضوع الخاص بالواجب يُقفل معه، إلا إن وصل التلميذ في واجب آخر. أما غيره فيبقى مفتوحًا كما هو
     const rows = L.map((n) => ({ ...n, revoke: A.topics.some((t) => t.id === n.topicId && t.private) && !A.hw.some((x) => x.batch !== n.batch && x.uid === n.uid && x.topicId === n.topicId) }));
-    try { await backend.deleteHomework(rows); for (const id of new Set(L.map((n) => n.topicId))) if (A.topics.some((t) => t.id === id && t.hwOf) && !A.hw.some((x) => x.batch !== b.dataset.b && x.topicId === id)) await backend.deleteTopic(id); A.hw = null; await loadTopics(); await loadUsers(); toast('سُحب الواجب'); viewMain(); } catch (e) { toast(arErr(e), 'err'); }
+    const undo = L.filter((n) => A.users.some((u) => u.uid === n.uid && ((u.disc || {}).hw || {})[n.id])).map((n) => ({ uid: n.uid, set: { ['disc.hw.' + n.id]: null } }));
+    try { await backend.deleteHomework(rows); await backend.setDisc(undo); for (const id of new Set(L.map((n) => n.topicId))) if (A.topics.some((t) => t.id === id && t.hwOf) && !A.hw.some((x) => x.batch !== b.dataset.b && x.topicId === id)) { await backend.deleteTopic(id); if (A.topics.some((t) => t.id === solId(id))) await backend.deleteTopic(solId(id)); } A.hw = null; await loadTopics(); await loadUsers(); toast('سُحب الواجب'); viewMain(); } catch (e) { toast(arErr(e), 'err'); }
   }));
 }
 
