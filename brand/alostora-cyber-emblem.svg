@@ -1,22 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 356" role="img" aria-label="ALOSTORA TECHNOLOGIE — 3301 · 13 · 17 · secure cicada"><title>ALOSTORA TECHNOLOGIE — 3301 · 13 · 17 · secure cicada</title><rect x="1" y="1" width="558" height="354" rx="23" fill="#0a1928" stroke="#27534e" stroke-width="2"/>
-<g fill="none" stroke="#43695f" stroke-width="1.2"><circle cx="280" cy="151" r="123" opacity=".6"/><path d="M280 20V286M34 151H526" stroke-dasharray="4 8" opacity=".6"/><path d="M280 39 416 93v83c0 48-48 93-136 126-88-33-136-78-136-126V93Z" stroke="#2bc994" stroke-width="1.5" opacity=".45"/></g>
-<g transform="translate(40 23)">
-<g stroke-linecap="round" stroke-linejoin="round">
- <g fill="none" stroke="#dce9ef" stroke-width="10">
-  <path d="M177 112 135 80 30 91 8 132 138 134 166 143"/>
-  <path d="M166 151 118 155 49 220 133 215 175 173"/>
-  <path d="M218 72 195 36 157 27"/>
-  <g transform="translate(480 0) scale(-1 1)"><path d="M177 112 135 80 30 91 8 132 138 134 166 143"/><path d="M166 151 118 155 49 220 133 215 175 173"/><path d="M218 72 195 36 157 27"/></g>
- </g>
- <g fill="none" stroke="#e7bd68" stroke-width="5.5">
-   <path d="M56 111 H108 L130 125 H160"/><path d="M90 194 H121 L145 174 H168"/>
-   <g transform="translate(480 0) scale(-1 1)"><path d="M56 111 H108 L130 125 H160"/><path d="M90 194 H121 L145 174 H168"/></g>
- </g>
- <g fill="#0a1928" stroke="#e7bd68" stroke-width="5"><circle cx="56" cy="111" r="7"/><circle cx="90" cy="194" r="7"/><circle cx="424" cy="111" r="7"/><circle cx="390" cy="194" r="7"/></g>
- <path fill="#2bc994" fill-rule="evenodd" d="M240 42 315 214 283 214 270 182 210 182 197 214 165 214ZM240 103 221 153 259 153Z"/>
- <path fill="#2bc994" d="M213 194H267L240 265Z"/>
- <g fill="none" stroke="#0a1928" stroke-width="4.5"><path d="M233 218v-4a7 7 0 0 1 14 0v4"/></g>
- <rect x="230" y="217" width="20" height="17" rx="3.5" fill="#0a1928"/><circle cx="240" cy="223.5" r="2.4" fill="#e7bd68"/><path d="M240 224v5" stroke="#e7bd68" stroke-width="2.1" stroke-linecap="round"/>
-</g></g>
-<g fill="#e7bd68" font-family="Georgia,serif" font-size="16" text-anchor="middle"><text x="81" y="50">13</text><text x="479" y="50">17</text></g>
-<g font-family="Arial,sans-serif" text-anchor="middle"><path d="M183 320h58m78 0h58" stroke="#e7bd68" stroke-width="1.4"/><text x="280" y="326" fill="#e7bd68" font-size="18" font-weight="700" letter-spacing="2">3301</text></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 356" role="img" aria-label="ALOSTORA TECHNOLOGIE — 3301"><title>ALOSTORA TECHNOLOGIE — 3301</title><rect x="1" y="1" width="558" height="354" rx="23" fill="#f9fbfa" stroke="#dce7df" stroke-width="2"/><g transform="translate(25 35) scale(1.02)"><g>
+<path fill="#0b1a2c" d="M6 70H151Q162 70 169 76L190 96L183 108L151 91H43L80 129H65Z"/>
+<path fill="#07804d" d="M67 106H131Q141 106 150 113L181 137L142 126H89Z M79 170L101 141H173L165 152Z"/>
+<g transform="translate(500 0) scale(-1 1)"><path fill="#0b1a2c" d="M6 70H151Q162 70 169 76L190 96L183 108L151 91H43L80 129H65Z"/><path fill="#07804d" d="M67 106H131Q141 106 150 113L181 137L142 126H89Z M79 170L101 141H173L165 152Z"/></g>
+<path fill="#07804d" d="M250 161H281L290 178H250C230 178 218 189 218 199S227 210 243 210H276L263 229H226C200 229 187 218 189 201C192 177 221 161 250 161Z"/>
+<path fill="#0b1a2c" d="M236 42H264L355 212L306 209L250 95L194 209L146 212Z"/>
+<path fill="#be9631" d="M250 9L266 32H234Z"/>
+<circle fill="#0b1a2c" cx="250" cy="127" r="9"/><path fill="#0b1a2c" d="M246 132H254L257 151H243Z"/>
+</g></g><g text-anchor="middle" font-family="Arial,sans-serif"><path d="M180 313H241M319 313H380" stroke="#b59c52" stroke-width="1.5"/><text x="280" y="319" fill="#122538" font-size="19" font-weight="700" letter-spacing="2">3301</text></g></svg>
