@@ -1,7 +1,8 @@
 import { sameDevice, devCode, devReqs, isDevReq, DEV } from './device.js';
 import { twinGroups } from './twins.js';
-import { backend, COURSES, STREAMS, fitsStream, LEVELS, KINDS, TERMS, STATUS, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, REQ_LABEL, HW, ASK, isAskReq, UNIT_NAMES, announce } from './core.js?v=publish17';
+import { backend, COURSES, STREAMS, fitsStream, LEVELS, KINDS, TERMS, STATUS, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, REQ_LABEL, HW, ASK, isAskReq, UNIT_NAMES, announce } from './core.js?v=publish18';
 import { missingNumbers, titleHtml, numText } from './names.js';
+import { codeLink } from './rumuz.js';
 import { TEMPLATES, PHRASES, holes } from './templates.js';
 import { pushPane, resumePush } from './push-send.js';
 import { isClsReq, isClsCourse, joinReqs } from './marks.js';
@@ -21,8 +22,8 @@ backend.onAuth(async (u) => {
   A.user = u; A.isAdmin = false; A.users = null; A.topics = null;
   if (u) A.isAdmin = await backend.isAdmin(u.uid);
   A.ready = true; render();
-  if (stopSols) { stopSols(); stopSols = null; }
-  if (A.isAdmin) { stopSols = backend.watchSubmissions(gotSols); resumePush(); }
+  if (stopSols) { stopSols(); stopAsks(); stopSols = null; }
+  if (A.isAdmin) { stopSols = backend.watchSubmissions(gotSols); stopAsks = backend.watchAsks(gotAsks); resumePush(); }
 });
 /* وصول حل من تلميذ: تنبيه فوري ما دامت اللوحة مفتوحة، ورقم على تبويب الواجبات */
 let stopSols = null, solsKnown = null;
@@ -31,6 +32,17 @@ function gotSols(list) {
   solsKnown = new Set(list.map((r) => r.id)); A.sols = list;
   fresh.forEach((r) => toast('📥 وصل حل واجب من ' + nameOf(r.uid, r.name), 'ok'));
   if (A.users && A.topics && !A.edit && !A.send && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '')) viewMain();
+}
+/* طلب فتح موضوع: يظهر فورا والرقم على تبويب الطلبات يتغير، دون إعادة فتح اللوحة */
+let stopAsks = null, asksKnown = null;
+function gotAsks(list) {
+  const first = !asksKnown, fresh = first ? [] : list.filter((r) => r.status === 'new' && !asksKnown.has(r.id));
+  asksKnown = new Set(list.map((r) => r.id));
+  if (first || !A.reqs) return;
+  A.reqs = [...list, ...A.reqs.filter((r) => !isAskReq(r))].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  if (!fresh.length) return;
+  toast(fresh.length > 1 ? `🔔 وصل ${fresh.length} طلبات لفتح مواضيع` : '🔔 ' + nameOf(fresh[0].uid, fresh[0].name) + ' يطلب فتح: ' + ((askedTopic(fresh[0]) || {}).title || 'موضوع'), 'ok');
+  if (A.users && A.topics && !A.edit && !A.send && !A.busy && !document.querySelector('dialog[open]') && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '')) viewMain();
 }
 const nameOf = (uid, alt) => { const u = (A.users || []).find((x) => x.uid === uid); return u ? u.name : (alt || 'تلميذ'); };
 
@@ -164,7 +176,7 @@ const askFor = (u) => forUser(u).filter((t) => t.access === 'vip' && t.ask);
 const hasTopic = (u, id) => (u.vipTopics || []).includes(id);
 async function activate(u, t) {
   await backend.setVipTopics(u.uid, [t.id]);
-  await backend.notify(u.uid, 'فتح لك الأستاذ 🎉 ' + t.title, t.id).catch(() => {});
+  await backend.notify(u.uid, '✅ تم الفتح، ابدأ التصفح الآن: ' + t.title, t.id).catch(() => {});
 }
 /* ---------- ما يُفتح لكل تلميذ: لا شيء يُفتح وحده، بل ما يختاره الأستاذ ---------- */
 // نافذة اختيار واحدة: rows = [{ id, name, sub, on, group }]. ok(on) تصله المعرّفات المختارة، ونص الزر يتبع الاختيار
@@ -192,6 +204,25 @@ function pickBox({ title, help, rows, none, label, ok, warn, search, all }) {
   });
   paint();
   d.showModal();
+}
+// باركود الموضوع: صورة جاهزة للطباعة أو النشر، يمسحها التلميذ فيُفتح له الموضوع مباشرة
+async function qrBox(t) {
+  if (!window.qrcode) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'vendor/qrcode/qrcode.js'; s.onload = ok; s.onerror = () => no({ code: 'unavailable' }); document.head.append(s); });
+  const url = codeLink(t.no), q = window.qrcode(0, 'M'); q.addData(url); q.make();
+  const W = 900, n = q.getModuleCount(), u = Math.floor(700 / (n + 4)), c = document.createElement('canvas'), g = c.getContext('2d'), F = '"Reem Kufi", Cairo, sans-serif';
+  const wrap = (s) => s.split(' ').reduce((L, w) => { const x = L[L.length - 1] + ' ' + w; if (L[L.length - 1] && g.measureText(x).width > W - 90) L.push(w); else L[L.length - 1] = x.trim(); return L; }, ['']);
+  g.font = '700 38px ' + F; const lines = wrap(t.title), top = 110 + lines.length * 54, size = u * (n + 4);
+  c.width = W; c.height = top + size + 150; g.fillStyle = '#fff'; g.fillRect(0, 0, W, c.height); g.strokeStyle = '#0a7d3b'; g.lineWidth = 10; g.strokeRect(14, 14, W - 28, c.height - 28);
+  g.textAlign = 'center'; g.direction = 'rtl'; g.fillStyle = '#d3121b'; g.font = '700 42px ' + F; g.fillText('موضوع رقم ' + t.no, W / 2, 82);
+  g.fillStyle = '#0f4c5c'; g.font = '700 38px ' + F; lines.forEach((l, i) => g.fillText(l, W / 2, 140 + i * 54));
+  const x0 = (W - size) / 2; g.fillStyle = '#000'; for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) g.fillRect(x0 + (k + 2) * u, top + (r + 2) * u, u, u);
+  g.fillStyle = '#0a7d3b'; g.font = '700 38px ' + F; g.fillText('امسح الباركود ليفتح لك الموضوع وحلّه', W / 2, top + size + 40);
+  g.fillStyle = '#0f4c5c'; g.font = '700 32px ' + F; g.fillText('منصة الأسطورة، الأستاذ بن شريف عبد الكريم', W / 2, top + size + 92);
+  const d = document.createElement('dialog'), png = c.toDataURL('image/png'); d.className = 'pickbox qrbox';
+  d.innerHTML = `<form method="dialog"><h3>باركود ${esc(numText(t))}</h3><p class="help">يفتح الموضوع مباشرة لمن قبلته وفتحته له. ومن لم يُقبل بعد يسجّل أولا، ثم يُفتح له الموضوع بعد قبولك.</p>
+   <img src="${png}" alt="باركود: ${esc(t.title)}" style="display:block;max-width:100%;max-height:52vh;margin:0 auto 12px"><p class="help" dir="ltr" style="word-break:break-all;text-align:center">${esc(url)}</p>
+   <div class="pickgo"><a class="btn pri" download="barcode-${t.no}.png" href="${png}">حمّل الصورة</a><button class="btn" value="x">إغلاق</button></div></form>`;
+  document.body.append(d); d.addEventListener('close', () => d.remove()); d.showModal();
 }
 const newest = (a, b) => (b.createdAt || 0) - (a.createdAt || 0);
 const vipOf = (u) => forUser(u).filter((t) => t.access === 'vip').sort(newest);
@@ -449,7 +480,7 @@ function paneTop(pane) {
     <label class="uset">الوحدة <select data-unit="${t.id}">${unitOptions(t.level, t.stream, t.unit || '', 'تلقائي: ' + spot({ ...t, unit: '' }))}</select></label></div>
     <span class="st ${t.published ? 'approved' : 'pending'}">${t.published ? 'منشور' : 'مسودة'}</span>
     ${t.private ? '<span class="st pending">واجب خاص</span>' : ''}<button class="btn sm grn" data-act="hw" data-id="${t.id}">📬 أرسله كواجب</button>${t.published && t.access === 'vip' && !t.private && !t.hwOf ? `<button class="btn sm" data-act="who" data-id="${t.id}">🔑 لمن أفتحه</button>` : ''}
-    <button class="btn sm" data-act="edit" data-id="${t.id}">تعديل</button></div>`).join('') : '<div class="empty">لا مواضيع بعد. اضغط «موضوع جديد».</div>'}</div>`;
+    ${t.no && t.published && !t.private ? `<button class="btn sm" data-act="qr" data-id="${t.id}">🔳 باركود</button>` : ''}<button class="btn sm" data-act="edit" data-id="${t.id}">تعديل</button></div>`).join('') : '<div class="empty">لا مواضيع بعد. اضغط «موضوع جديد».</div>'}</div>`;
   const tq = pane.querySelector('#tq'), sift = () => { A.tq = tq.value; const q = tq.value.trim().toLowerCase(); pane.querySelectorAll('[data-top]').forEach((el, i) => { el.hidden = !!q && !(numText(rows[i]) + ' ' + rows[i].title).toLowerCase().includes(q); }); };
   tq.addEventListener('input', sift); sift();
   pane.querySelector('#fl').addEventListener('change', (e) => { A.fl = e.target.value; viewMain(); });
@@ -483,6 +514,7 @@ function paneTop(pane) {
     A.edit = blank({});
     render();
   });
+  pane.querySelectorAll('[data-act=qr]').forEach((b) => b.addEventListener('click', () => qrBox(A.topics.find((x) => x.id === b.dataset.id)).catch((e) => toast(arErr(e), 'err'))));
   pane.querySelectorAll('[data-act=who]').forEach((b) => b.addEventListener('click', () => topicBox(A.topics.find((x) => x.id === b.dataset.id))));
   pane.querySelectorAll('[data-act=hw]').forEach((b) => b.addEventListener('click', () => { const t = A.topics.find((x) => x.id === b.dataset.id); A.send = A.topics.filter((x) => !x.hwOf && x.title === t.title && x.level === t.level); render(); }));
   pane.querySelectorAll('[data-act=edit]').forEach((b) => b.addEventListener('click', () => { A.edit = { ...A.topics.find((t) => t.id === b.dataset.id) }; render(); }));
@@ -509,13 +541,30 @@ async function closeAsks(u, t) {
   await loadReqs();
 }
 
+// طلبات الحصة: كل من مسح باركود الموضوع نفسه يُفتح لهم بضغطة واحدة
+function askGroups() {
+  const g = new Map();
+  for (const r of A.reqs || []) {
+    const t = r.status !== 'done' && askedTopic(r), u = t && A.users.find((x) => x.uid === r.uid && x.status === 'approved');
+    if (u) g.set(t, (g.get(t) || new Set()).add(u));
+  }
+  return [...g].map(([t, us]) => ({ t, us: [...us] })).filter((x) => x.us.length > 1);
+}
 function paneSvc(pane) {
+  const G = askGroups();
   const rs = (A.reqs || []).filter((r) => r.status !== 'done' && !isClsReq(r) && !isDevReq(r));
   pane.innerHTML = `<p class="help">الطلبات الجديدة التي تنتظر معالجتك. عند الضغط «تمّت المعالجة» يصل إشعار للتلميذ وينتقل الطلب إلى «الطلبات المقبولة». في طلب فتح موضوع اضغط «افتحه له»، فيُفتح ذلك الموضوع وحده ويصل إشعار إلى التلميذ.</p>
+   ${G.length ? `<div class="list askall">${G.map(({ t, us }, i) => `<div class="item"><div class="grow"><small class="askw">طلبات الفتح: ${us.length}</small><b class="askt">${tname(t)}</b><small>${esc(us.map((u) => u.name).join('، '))}</small></div><button class="btn grn" data-askall="${i}">🔓 افتحه لهم جميعًا (${us.length})</button></div>`).join('')}</div>` : ''}
    <div class="list">${rs.length ? rs.map((r) => `<div class="item"><div class="grow">${reqText(r)}</div>
     <span class="st pending">جديد</span>
     ${isOpenReq(r) ? openPick(r) : ''}<button class="btn sm ${isOpenReq(r) ? '' : 'grn'}" data-id="${r.id}" data-u="${esc(r.uid || '')}" data-t="${esc(r.type)}">${isOpenReq(r) ? 'رفض' : 'تمّت المعالجة'}</button></div>`).join('') : '<div class="empty">لا طلبات جديدة. 🎉</div>'}</div>`;
   wireOpen(pane);
+  pane.querySelectorAll('[data-askall]').forEach((b) => b.addEventListener('click', async () => {
+    const { t, us } = G[+b.dataset.askall]; b.disabled = true; A.busy = true; let n = 0;
+    try { for (const u of us) { b.textContent = `جارٍ الفتح… ${n + 1} من ${us.length}`; await activate(u, t); await closeAsks(u, t); n++; } toast(`فُتح لـ ${n} من التلاميذ: ${t.title}`, 'ok'); }
+    catch (e) { toast(`فُتح لـ ${n} من ${us.length}. ${arErr(e)}`, 'err'); }
+    A.busy = false; await loadUsers().catch(() => {}); viewMain();
+  }));
   pane.querySelectorAll('button[data-id]').forEach((b) => b.addEventListener('click', async () => { await backend.setRequestStatus(b.dataset.id, 'done'); if (b.dataset.u) { try { await backend.notify(b.dataset.u, isOpenReq({ type: b.dataset.t }) ? 'لم يُقبل طلبك: ' + ((askedTopic({ type: b.dataset.t }) || {}).title || REQ_LABEL(b.dataset.t)) + '. تواصل مع الأستاذ.' : 'تمّت معالجة طلبك: ' + REQ_LABEL(b.dataset.t) + ' ✅ سيتواصل معك الأستاذ قريبًا.'); } catch (e) { /* قواعد الإشعارات غير منشورة بعد */ } } await loadReqs(); toast('تمّت المعالجة'); viewMain(); }));
 }
 

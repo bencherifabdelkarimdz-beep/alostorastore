@@ -1,6 +1,7 @@
 import { backend as server, STREAMS, LEVELS, KINDS, TERMS, LINKS, REQ_TYPES, REQ_LABEL, HW, isHwReq, ASK, COURSES, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, TRIAL_DAYS, UNIT_NAMES } from './core.js';
 import { titleHtml, numText } from './names.js';
 import { curriculum, unitsIn, findUnit, place, scopeOf, SCOPE_NAMES, TERM_KEYS, weekAt, termAt, weeksText, shelf, BOXES, BAC_BOXES, BAC_TERM, FUNC_BOXES, FUNC_TERM } from './curriculum.js';
+import { parseCode, findByCode, keepCode, keptCode } from './rumuz.js';
 import { FIELDS, PAPERS as WITH_PAPER, fieldName, markOf, showMark, isDob, packDob, parseBareme, CLS, parseJoin } from './marks.js';
 import { packDev, thisDevice, trusted, devCode, DEV, NOID, isDevReq } from './device.js';
 import { saveOffline, loadOffline, clearOffline } from './offline.js';
@@ -317,6 +318,7 @@ async function draw() {
   leaveInstall();
   if (h === '#/check') { root.innerHTML = `${demoBar()}${header('')}${checkHtml()}`; return runCheck(root); }
   if (parseJoin(h)) joinKeep(h);
+  if (parseCode(h)) keepCode(parseCode(h));
   if (!S.user) return viewAuth();
   // قبل كل الأقفال: من لم يُقبل بعد، أو رُفض، أو غيّر جهازه، يستطيع حذف حسابه أيضا
   if (h === '#/delete') return viewDelete();
@@ -346,6 +348,9 @@ async function draw() {
     S.loadingTopics = false;
     return early && !S.offline && location.hash === h ? undefined : render();
   }
+  // باركود موضوع: يُفتح موضوعه مباشرة، ومن مسحه قبل قبوله يصل إليه عند أول دخول بعده
+  const code = S.topics && (parseCode(h) || (h === '#/' && keptCode()));
+  if (code) { const t = findByCode(code, S.topics); keepCode(''); if (t) { history.replaceState(null, '', '#/topic/' + encodeURIComponent(t.id)); await render(); return scanAsk(t); } if (parseCode(h)) return viewNoCode(); }
   // صفحة جديدة تبدأ من أعلاها، والعودة إلى البرنامج ترجع إلى حيث كان التلميذ
   if (S.route !== h) { S.route = h; if (h.startsWith('#/units/')) S.tview = 'unit'; setTimeout(() => window.scrollTo(0, h === '#/' ? S.homeY : 0), 0); }
   const pl = h.match(/^#\/plan(?:\/(\w+))?(?:\/(\w+))?$/);
@@ -375,6 +380,14 @@ async function draw() {
   if (m && S.topics) return viewTopic(decodeURIComponent(m[1]));
   viewDash();
 }
+
+function viewNoCode() {
+  root.innerHTML = `${top()}
+  <main class="wrap"><div class="state"><div class="big">🔎</div><h2>هذا الموضوع غير موجود في قسمك</h2><p>قد يكون لشعبة أو سنة أخرى، أو لم ينشره الأستاذ بعد. أنت مسجل في ${LEVELS[S.profile.level] || ''}، ${STREAMS[S.profile.stream] || ''}.</p>
+  <p><a class="btn pri" href="#/all">كل المواضيع</a> <a class="btn" href="#/">الرئيسية</a></p></div></main>${footer()}`;
+  acts({ logout: doLogout });
+}
+const codeNote = (txt) => (keptCode() ? `<div class="note2 codenote" role="status">📌 ${txt}</div>` : '');
 
 /* بوابة الاشتراك في صفحات الأستاذ: تظهر مرة واحدة لكل حساب على هذا الجهاز */
 const FOLLOW = [['fb', 'فيسبوك', 'facebook'], ['tg', 'تيليغرام', 'telegram'], ['ig', 'إنستغرام', 'instagram'], ['tt', 'تيك توك', 'tiktok']];
@@ -410,6 +423,7 @@ function viewAuth() {
   const lvl = document.getElementById('lvl') ? document.getElementById('lvl').value : S.lvl;
   root.innerHTML = `${demoBar()}${header(PLAY ? '' : '<a class="btn sm" href="../">المتجر</a>')}
   ${inAppBar()}<main class="wrap auth">
+   ${codeNote('وصلت من باركود موضوع. ادخل إلى حسابك أو سجّل، فيصل طلب فتحه إلى الأستاذ مباشرة بعد قبولك.')}
    <section class="hero">
      <img class="logo-badge logo-hero" src="logo-h.png" alt="Alostoramath" height="150">
      <div class="hero-stamp"><span class="dstamp">✦ منصة الأسطورة · معتمدة ✦</span></div>
@@ -481,6 +495,7 @@ function viewWelcome() {
   <main class="wrap"><section class="welcome"><img class="logo-badge" src="logo-h.png" alt="الأستاذ بن شريف عبد الكريم">
    <p class="w1">تهانينا</p><h1>${esc(S.profile.name)}</h1><p class="w2">مرحبًا بك مع أشبال الأسطورة</p>
    <div class="w3"><b>طلبك وصل، وهو الآن عند الأستاذ</b><span>عندما يقبله تفتح لك دروس وتمارين ${esc(STREAMS[S.profile.stream] || 'شعبتك')}، ${LEVELS[S.profile.level] || ''}. تُفتح المنصة هنا وحدها عند قبوله.</span></div>
+   ${codeNote('الموضوع الذي مسحت باركوده محفوظ لك، ويصل طلب فتحه إلى الأستاذ وحده بعد قبولك.')}
    ${accs().length > 1 ? '<div class="note">على هذا الجهاز أكثر من حساب، فلا يُقبل حسابك إلا بعد أن يتأكد الأستاذ من صاحبه.</div>' : ''}
    ${joinSaved() && !S.profile.dob ? `<form class="panel jdob">${dobField()}<button class="btn">أرسل تاريخ الميلاد</button></form>` : ''}
    ${pushCard()}
@@ -595,6 +610,10 @@ async function reqAsk(t, after = () => viewTopic(t.id)) {
   const r = { uid: S.user.uid, name: S.profile.name, email: S.user.email, phone: S.profile.phone || '', type: ASK + t.id, message: 'أرجو فتح: ' + (t.no ? numText(t) + '، ' : '') + t.title };
   try { await sendReq(r); S.reqs = [{ ...r, id: 'l' + Date.now(), status: 'new', createdAt: Date.now() }, ...S.reqs]; toast('✅ وصل طلبك إلى الأستاذ. سيصلك إشعار عند فتح الموضوع.', 'ok'); after(); }
   catch (e) { toast(arErr(e), 'err'); }
+}
+// مسح باركود موضوع مقفل: يصل طلب فتحه إلى الأستاذ دون ضغط أي زر، ويُفتح أمام التلميذ حين يقبله الأستاذ
+async function scanAsk(t) {
+  if (t.locked && !S.offline && !S.profile.preview && !askPending(t)) await reqAsk(t, () => { if (location.hash === '#/topic/' + encodeURIComponent(t.id)) viewTopic(t.id); });
 }
 // زر «أرسل طلبًا» أمام الموضوع في القوائم: يتحول إلى «طلبك عند الأستاذ» دون مغادرة الصفحة
 const rowReq = { rowreq: (el) => {
@@ -1206,12 +1225,11 @@ function viewTopic(id) {
      <h1 style="margin-top:14px">${tname(t)}</h1>${STAMP}</div>
      <div class="panel" style="max-width:520px;margin:24px auto;text-align:center">
       <div style="font-size:2.4em;line-height:1">${ic('lock', 44)}</div>
-      <h3>هذا الموضوع مقفل</h3>
-      ${t.ask ? `<p>${askPending(t) ? 'طلبك عند الأستاذ. سيصلك إشعار عند تفعيل الموضوع.' : 'يُفعَّل هذا الموضوع بطلب منك. اضغط الزر، ويصلك إشعار حين يفعّله الأستاذ لحسابك.'}</p>
-      <button class="btn pri" style="width:auto" data-act="reqask" ${askPending(t) ? 'disabled' : ''}>${ic('key', 16)} ${askPending(t) ? 'أُرسل الطلب' : 'اطلب التفعيل'}</button>` : `<p>${askPending(t) ? 'طلبك عند الأستاذ. سيصلك إشعار عند فتح الموضوع.' : 'يُفتح لك من الأستاذ بعد حضورك الحصة. اضغط الزر، فيصله طلبك باسم هذا الموضوع.'}</p>
-      <button class="btn pri" style="width:auto" data-act="reqask" ${askPending(t) ? 'disabled' : ''}>${ic('key', 16)} ${askPending(t) ? 'أُرسل الطلب' : 'اطلب فتح هذا الموضوع'}</button>`}
+      <h3>${askPending(t) ? 'ينتظر فتح الأستاذ' : 'هذا الموضوع مقفل'}</h3>
+      ${askPending(t) ? `<p class="askok" role="status"><b>✅ وصل طلبك إلى الأستاذ</b><br>حين يفتحه لك يصلك إشعار «ابدأ التصفح»، ويُفتح الموضوع بحله في هذه الصفحة وحده.</p>${pushCard()}` : `<p>${t.ask ? 'يُفعَّل هذا الموضوع بطلب منك. اضغط الزر، ويصلك إشعار حين يفعّله الأستاذ لحسابك.' : 'يُفتح لك من الأستاذ بعد حضورك الحصة. اضغط الزر، فيصله طلبك باسم هذا الموضوع.'}</p>
+      <button class="btn pri" style="width:auto" data-act="reqask">${ic('key', 16)} ${t.ask ? 'اطلب التفعيل' : 'اطلب فتح هذا الموضوع'}</button>`}
      </div></main>${footer()}`;
-    acts({ reqask: () => reqAsk(t), logout: doLogout });
+    acts({ reqask: () => reqAsk(t), logout: doLogout }); if (askPending(t)) wirePush(root, S.user.uid, render);
     return;
   }
   const sb = sub(S.profile);
