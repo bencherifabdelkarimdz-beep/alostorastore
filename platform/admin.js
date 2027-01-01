@@ -2,6 +2,7 @@ import { sameDevice, devCode, devReqs, isDevReq, DEV } from './device.js';
 import { twinGroups } from './twins.js';
 import { backend, COURSES, STREAMS, fitsStream, LEVELS, KINDS, TERMS, STATUS, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, REQ_LABEL, HW, ASK, isAskReq, UNIT_NAMES, announce } from './core.js?v=publish17';
 import { missingNumbers, titleHtml, numText } from './names.js';
+import { codeLink } from './rumuz.js';
 import { TEMPLATES, PHRASES, holes } from './templates.js';
 import { pushPane, resumePush } from './push-send.js';
 import { isClsReq, isClsCourse, joinReqs } from './marks.js';
@@ -192,6 +193,25 @@ function pickBox({ title, help, rows, none, label, ok, warn, search, all }) {
   });
   paint();
   d.showModal();
+}
+// باركود الموضوع: صورة جاهزة للطباعة أو النشر، يمسحها التلميذ فيُفتح له الموضوع مباشرة
+async function qrBox(t) {
+  if (!window.qrcode) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'vendor/qrcode/qrcode.js'; s.onload = ok; s.onerror = () => no({ code: 'unavailable' }); document.head.append(s); });
+  const url = codeLink(t.no), q = window.qrcode(0, 'M'); q.addData(url); q.make();
+  const W = 900, n = q.getModuleCount(), u = Math.floor(700 / (n + 4)), c = document.createElement('canvas'), g = c.getContext('2d'), F = '"Reem Kufi", Cairo, sans-serif';
+  const wrap = (s) => s.split(' ').reduce((L, w) => { const x = L[L.length - 1] + ' ' + w; if (L[L.length - 1] && g.measureText(x).width > W - 90) L.push(w); else L[L.length - 1] = x.trim(); return L; }, ['']);
+  g.font = '700 38px ' + F; const lines = wrap(t.title), top = 110 + lines.length * 54, size = u * (n + 4);
+  c.width = W; c.height = top + size + 150; g.fillStyle = '#fff'; g.fillRect(0, 0, W, c.height); g.strokeStyle = '#0a7d3b'; g.lineWidth = 10; g.strokeRect(14, 14, W - 28, c.height - 28);
+  g.textAlign = 'center'; g.direction = 'rtl'; g.fillStyle = '#d3121b'; g.font = '700 42px ' + F; g.fillText('موضوع رقم ' + t.no, W / 2, 82);
+  g.fillStyle = '#0f4c5c'; g.font = '700 38px ' + F; lines.forEach((l, i) => g.fillText(l, W / 2, 140 + i * 54));
+  const x0 = (W - size) / 2; g.fillStyle = '#000'; for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) g.fillRect(x0 + (k + 2) * u, top + (r + 2) * u, u, u);
+  g.fillStyle = '#0a7d3b'; g.font = '700 38px ' + F; g.fillText('امسح الباركود ليفتح لك الموضوع وحلّه', W / 2, top + size + 40);
+  g.fillStyle = '#0f4c5c'; g.font = '700 32px ' + F; g.fillText('منصة الأسطورة، الأستاذ بن شريف عبد الكريم', W / 2, top + size + 92);
+  const d = document.createElement('dialog'), png = c.toDataURL('image/png'); d.className = 'pickbox qrbox';
+  d.innerHTML = `<form method="dialog"><h3>باركود ${esc(numText(t))}</h3><p class="help">يفتح الموضوع مباشرة لمن قبلته وفتحته له. ومن لم يُقبل بعد يسجّل أولا، ثم يُفتح له الموضوع بعد قبولك.</p>
+   <img src="${png}" alt="باركود: ${esc(t.title)}" style="display:block;max-width:100%;max-height:52vh;margin:0 auto 12px"><p class="help" dir="ltr" style="word-break:break-all;text-align:center">${esc(url)}</p>
+   <div class="pickgo"><a class="btn pri" download="barcode-${t.no}.png" href="${png}">حمّل الصورة</a><button class="btn" value="x">إغلاق</button></div></form>`;
+  document.body.append(d); d.addEventListener('close', () => d.remove()); d.showModal();
 }
 const newest = (a, b) => (b.createdAt || 0) - (a.createdAt || 0);
 const vipOf = (u) => forUser(u).filter((t) => t.access === 'vip').sort(newest);
@@ -449,7 +469,7 @@ function paneTop(pane) {
     <label class="uset">الوحدة <select data-unit="${t.id}">${unitOptions(t.level, t.stream, t.unit || '', 'تلقائي: ' + spot({ ...t, unit: '' }))}</select></label></div>
     <span class="st ${t.published ? 'approved' : 'pending'}">${t.published ? 'منشور' : 'مسودة'}</span>
     ${t.private ? '<span class="st pending">واجب خاص</span>' : ''}<button class="btn sm grn" data-act="hw" data-id="${t.id}">📬 أرسله كواجب</button>${t.published && t.access === 'vip' && !t.private && !t.hwOf ? `<button class="btn sm" data-act="who" data-id="${t.id}">🔑 لمن أفتحه</button>` : ''}
-    <button class="btn sm" data-act="edit" data-id="${t.id}">تعديل</button></div>`).join('') : '<div class="empty">لا مواضيع بعد. اضغط «موضوع جديد».</div>'}</div>`;
+    ${t.no && t.published && !t.private ? `<button class="btn sm" data-act="qr" data-id="${t.id}">🔳 باركود</button>` : ''}<button class="btn sm" data-act="edit" data-id="${t.id}">تعديل</button></div>`).join('') : '<div class="empty">لا مواضيع بعد. اضغط «موضوع جديد».</div>'}</div>`;
   const tq = pane.querySelector('#tq'), sift = () => { A.tq = tq.value; const q = tq.value.trim().toLowerCase(); pane.querySelectorAll('[data-top]').forEach((el, i) => { el.hidden = !!q && !(numText(rows[i]) + ' ' + rows[i].title).toLowerCase().includes(q); }); };
   tq.addEventListener('input', sift); sift();
   pane.querySelector('#fl').addEventListener('change', (e) => { A.fl = e.target.value; viewMain(); });
@@ -483,6 +503,7 @@ function paneTop(pane) {
     A.edit = blank({});
     render();
   });
+  pane.querySelectorAll('[data-act=qr]').forEach((b) => b.addEventListener('click', () => qrBox(A.topics.find((x) => x.id === b.dataset.id)).catch((e) => toast(arErr(e), 'err'))));
   pane.querySelectorAll('[data-act=who]').forEach((b) => b.addEventListener('click', () => topicBox(A.topics.find((x) => x.id === b.dataset.id))));
   pane.querySelectorAll('[data-act=hw]').forEach((b) => b.addEventListener('click', () => { const t = A.topics.find((x) => x.id === b.dataset.id); A.send = A.topics.filter((x) => !x.hwOf && x.title === t.title && x.level === t.level); render(); }));
   pane.querySelectorAll('[data-act=edit]').forEach((b) => b.addEventListener('click', () => { A.edit = { ...A.topics.find((t) => t.id === b.dataset.id) }; render(); }));

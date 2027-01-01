@@ -1,6 +1,7 @@
 import { backend as server, STREAMS, LEVELS, KINDS, TERMS, LINKS, REQ_TYPES, REQ_LABEL, HW, isHwReq, ASK, COURSES, streamsForLevel, renderRich, typeset, esc, toast, arErr, fmtDate, subInfo, TERM_DAYS, SUB_PRICE, TRIAL_DAYS, UNIT_NAMES } from './core.js';
 import { titleHtml, numText } from './names.js';
 import { curriculum, unitsIn, findUnit, place, scopeOf, SCOPE_NAMES, TERM_KEYS, weekAt, termAt, weeksText, shelf, BOXES, BAC_BOXES, BAC_TERM, FUNC_BOXES, FUNC_TERM } from './curriculum.js';
+import { parseCode, findByCode, keepCode, keptCode } from './rumuz.js';
 import { FIELDS, PAPERS as WITH_PAPER, fieldName, markOf, showMark, isDob, packDob, parseBareme, CLS, parseJoin } from './marks.js';
 import { packDev, thisDevice, trusted, devCode, DEV, NOID, isDevReq } from './device.js';
 import { saveOffline, loadOffline, clearOffline } from './offline.js';
@@ -317,6 +318,7 @@ async function draw() {
   leaveInstall();
   if (h === '#/check') { root.innerHTML = `${demoBar()}${header('')}${checkHtml()}`; return runCheck(root); }
   if (parseJoin(h)) joinKeep(h);
+  if (parseCode(h)) keepCode(parseCode(h));
   if (!S.user) return viewAuth();
   // قبل كل الأقفال: من لم يُقبل بعد، أو رُفض، أو غيّر جهازه، يستطيع حذف حسابه أيضا
   if (h === '#/delete') return viewDelete();
@@ -346,6 +348,9 @@ async function draw() {
     S.loadingTopics = false;
     return early && !S.offline && location.hash === h ? undefined : render();
   }
+  // باركود موضوع: يُفتح موضوعه مباشرة، ومن مسحه قبل قبوله يصل إليه عند أول دخول بعده
+  const code = S.topics && (parseCode(h) || (h === '#/' && keptCode()));
+  if (code) { const t = findByCode(code, S.topics); keepCode(''); if (t) { history.replaceState(null, '', '#/topic/' + encodeURIComponent(t.id)); return render(); } if (parseCode(h)) return viewNoCode(); }
   // صفحة جديدة تبدأ من أعلاها، والعودة إلى البرنامج ترجع إلى حيث كان التلميذ
   if (S.route !== h) { S.route = h; if (h.startsWith('#/units/')) S.tview = 'unit'; setTimeout(() => window.scrollTo(0, h === '#/' ? S.homeY : 0), 0); }
   const pl = h.match(/^#\/plan(?:\/(\w+))?(?:\/(\w+))?$/);
@@ -375,6 +380,14 @@ async function draw() {
   if (m && S.topics) return viewTopic(decodeURIComponent(m[1]));
   viewDash();
 }
+
+function viewNoCode() {
+  root.innerHTML = `${top()}
+  <main class="wrap"><div class="state"><div class="big">🔎</div><h2>هذا الموضوع غير موجود في قسمك</h2><p>قد يكون لشعبة أو سنة أخرى، أو لم ينشره الأستاذ بعد. أنت مسجل في ${LEVELS[S.profile.level] || ''}، ${STREAMS[S.profile.stream] || ''}.</p>
+  <p><a class="btn pri" href="#/all">كل المواضيع</a> <a class="btn" href="#/">الرئيسية</a></p></div></main>${footer()}`;
+  acts({ logout: doLogout });
+}
+const codeNote = (txt) => (keptCode() ? `<div class="note2 codenote" role="status">📌 ${txt}</div>` : '');
 
 /* بوابة الاشتراك في صفحات الأستاذ: تظهر مرة واحدة لكل حساب على هذا الجهاز */
 const FOLLOW = [['fb', 'فيسبوك', 'facebook'], ['tg', 'تيليغرام', 'telegram'], ['ig', 'إنستغرام', 'instagram'], ['tt', 'تيك توك', 'tiktok']];
@@ -410,6 +423,7 @@ function viewAuth() {
   const lvl = document.getElementById('lvl') ? document.getElementById('lvl').value : S.lvl;
   root.innerHTML = `${demoBar()}${header(PLAY ? '' : '<a class="btn sm" href="../">المتجر</a>')}
   ${inAppBar()}<main class="wrap auth">
+   ${codeNote('وصلت من باركود موضوع. ادخل إلى حسابك أو سجّل، فيُفتح لك الموضوع مباشرة بعد قبولك.')}
    <section class="hero">
      <img class="logo-badge logo-hero" src="logo-h.png" alt="Alostoramath" height="150">
      <div class="hero-stamp"><span class="dstamp">✦ منصة الأسطورة · معتمدة ✦</span></div>
@@ -481,6 +495,7 @@ function viewWelcome() {
   <main class="wrap"><section class="welcome"><img class="logo-badge" src="logo-h.png" alt="الأستاذ بن شريف عبد الكريم">
    <p class="w1">تهانينا</p><h1>${esc(S.profile.name)}</h1><p class="w2">مرحبًا بك مع أشبال الأسطورة</p>
    <div class="w3"><b>طلبك وصل، وهو الآن عند الأستاذ</b><span>عندما يقبله تفتح لك دروس وتمارين ${esc(STREAMS[S.profile.stream] || 'شعبتك')}، ${LEVELS[S.profile.level] || ''}. تُفتح المنصة هنا وحدها عند قبوله.</span></div>
+   ${codeNote('الموضوع الذي مسحت باركوده محفوظ لك، ويُفتح وحده بعد قبولك.')}
    ${accs().length > 1 ? '<div class="note">على هذا الجهاز أكثر من حساب، فلا يُقبل حسابك إلا بعد أن يتأكد الأستاذ من صاحبه.</div>' : ''}
    ${joinSaved() && !S.profile.dob ? `<form class="panel jdob">${dobField()}<button class="btn">أرسل تاريخ الميلاد</button></form>` : ''}
    ${pushCard()}
